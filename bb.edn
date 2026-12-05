@@ -15,6 +15,11 @@
           :task (let [{:keys [fail error]} (t/run-tests 'tasks.latest-test
                                                         'tasks.local-test)]
                   (System/exit (if (zero? (+ fail error)) 0 1)))},
+    dirs {:doc
+            "Declares the :hephaistox/dir of the deps of monorepo target and its dependencies lacking it, found by a search of their sibling repo",
+          :requires [[auto-build.echo :refer [level1-header]]
+                     [tasks.dirs :as td]],
+          :task (td/run level1-header *command-line-args*)},
     local
       {:doc
          "References of monorepo target and its dependencies are moved to local version",

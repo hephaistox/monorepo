@@ -5,7 +5,8 @@
              [project-dir extract-project is-git-repo? git-subdir-data]]
             [auto-build.project.deps :as pd :refer [update-deps-edn]]
             [clojure.set]
-            [tasks.common :refer [local-root monorepo-deps retrieve-local-git]]
+            [tasks.common :refer
+             [local-root missing-dir-msg monorepo-deps retrieve-local-git]]
             [tasks.projects :refer [print-repos]]))
 
 (defn local-dep
@@ -46,7 +47,7 @@
 
 (defn move-to-local
   "Points the hephaistox dependencies of `target-dir`, and transitively of its hephaistox dependencies, at their
-  sibling repos. A dependency whose repo can't be found is told and left as is."
+  directory, their `:hephaistox/dir`. A dependency without one is told and left as is."
   [{:keys [normalln errorln uri-str subtitle], :as printers} target-dir]
   (normalln "Target project:" (uri-str target-dir))
   (loop [[local-app-dir & rlocal-app-dirs] #{target-dir}
@@ -61,10 +62,9 @@
           (cond is-local? (normalln (format
                                       "`%s` is already targeting local version"
                                       dep-alias))
-                (nil? dir) (errorln
-                             (format
-                               "`%s` has no sibling repo, left as is - add `:hephaistox/dir`"
-                               dep-alias))
+                (nil? dir) (errorln (format "`%s` has no directory, left as is - %s"
+                                            dep-alias
+                                            missing-dir-msg))
                 :else (let [{:keys [hephaistox/root]} dep
                             ;; `:dir` includes the sub project root, the local root adds it back
                             repo-dir (if root
