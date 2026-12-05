@@ -36,10 +36,19 @@ matches `com.github.hephaistox` coords) and rewrites **only `deps.edn`**:
 - `bb latest <p>` — reverse: drops `:local/root`, re-pins `:git/sha` to each sibling's
   **current local commit** (`actual-sha`), restoring `:git/url`/`:deps/root`. Use before
   pushing to publish-and-pin.
+- `bb latest <p> --remote` (or `-r`) — same walk, but each dep is pinned on the **latest
+  commit of `main` on its remote** (`git ls-remote <url> refs/heads/main`): only published,
+  merged commits, whatever the local checkouts. The url is `:hephaistox/url`, else
+  `:git/url`, else `https://github.com/hephaistox/<project>.git`. Use it to re-pin consumers
+  after merging a lib, e.g. in a worktree from `origin/main`.
+- Either way, a dep whose sha can't be found (no `:hephaistox/dir` in local mode, unreadable
+  remote) is reported and left as is; a dep without declared url gets no `:git/url`
+  (tools.deps derives it from the `com.github` coordinate). The transitive walk only follows
+  deps declaring `:hephaistox/dir` (today: landing, auto_web submodules).
 
 Both also rewrite the `auto-build` tooling pin in each scanned project's **`bb.edn`**
 (`:deps com.github.hephaistox/auto-build`): `local` → `:local/root "../auto_build"`,
-`latest` → `:git/sha <auto_build HEAD>` (see below).
+`latest` → `:git/sha <auto_build HEAD>`, or its remote `main` with `--remote` (see below).
 
 **Publish→pin loop (cadence: on demand).** When a shared lib changes: commit & push it,
 then re-pin its sha in every consumer (run `bb latest` on the consumer, commit & push
@@ -76,9 +85,13 @@ unrelated names). After pushing a lib, re-pin its sha in consumers (above).
                            flag any `:local/root` deps. Run before pushing.
 - `bb local <p>`         — point `<p>`'s hephaistox deps at local siblings (dev).
 - `bb latest <p>`        — re-pin `<p>`'s hephaistox deps to siblings' latest commits (publish).
+- `bb latest <p> --remote` — re-pin them on the latest commit of each remote `main`.
+- `bb test`              — tests of the monorepo tasks (`monorepo/test`).
 
 `<p>` is a project **directory name** (e.g. `auto_opti`, `landing`).
 
 ## Notes
 
 - `bb format` is idempotent on edn — safe to run after `local`/`latest` rewrites.
+- The root `.zprintrc` (copy of auto_build's) lets zprint format the files `local`/`latest`
+  rewrite from here: without one above its directory, zprint crashes.
