@@ -5,10 +5,10 @@
   (:require [auto-build.os.cmd :as build-cmd]
             [auto-build.project.cfg-mgt :refer
              [project-dir extract-project is-git-repo? git-subdir-data]]
-            [auto-build.project.deps :as pd :refer
-             [extract-paths-to-deps flatten-deps update-deps-edn]]
+            [auto-build.project.deps :as pd :refer [update-deps-edn]]
             [auto-build.tasks.maintenance :refer [parse-ls-remote]]
             [clojure.set]
+            [tasks.common :refer [monorepo-deps]]
             [tasks.projects :refer [print-repos]]))
 
 (def remote-options
@@ -73,7 +73,7 @@
                                     file)
                             (if remote?
                               ""
-                              "- its directory is unknown, add `:hephaistox/dir`"))
+                              "- no sibling directory, add `:hephaistox/dir`"))
         (and (= sha (:git/sha dep)) (not (:local/root dep)))
           (normalln (format "`%s` (%s) is already on sha %s"
                             dep-alias
@@ -87,14 +87,6 @@
                                       (uri-str (:git/sha dep)))
                                     (uri-str sha)))
                   (update-fn local-app-dir path (pinned-dep dep sha)))))
-
-(defn- monorepo-deps
-  "The hephaistox dependencies of the `deps.edn` of `local-app-dir`."
-  [local-app-dir printers]
-  (-> (pd/read printers local-app-dir)
-      :edn
-      extract-paths-to-deps
-      (flatten-deps local-app-dir)))
 
 (defn bb-deps-to-latest
   "Pins the hephaistox tooling dependencies (e.g. `auto-build`) of the `bb.edn` of `local-app-dir`, which is not part

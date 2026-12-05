@@ -43,8 +43,11 @@ matches `com.github.hephaistox` coords) and rewrites **only `deps.edn`**:
   after merging a lib, e.g. in a worktree from `origin/main`.
 - Either way, a dep whose sha can't be found (no `:hephaistox/dir` in local mode, unreadable
   remote) is reported and left as is; a dep without declared url gets no `:git/url`
-  (tools.deps derives it from the `com.github` coordinate). The transitive walk only follows
-  deps declaring `:hephaistox/dir` (today: landing, auto_web submodules).
+  (tools.deps derives it from the `com.github` coordinate).
+- A dep's directory is its `:hephaistox/dir` (+ `:hephaistox/root`), otherwise the sibling repo
+  named after its alias (`com.github.hephaistox/auto-core` → `auto_core`), when it exists
+  (`tasks.common/monorepo-deps`, shared by `local`, `latest` and `status`). `bb local` tells and
+  leaves as is a dep with neither (e.g. a sub project without `:hephaistox/dir`).
 
 Both also rewrite the `auto-build` tooling pin in each scanned project's **`bb.edn`**
 (`:deps com.github.hephaistox/auto-build`): `local` → `:local/root "../auto_build"`,

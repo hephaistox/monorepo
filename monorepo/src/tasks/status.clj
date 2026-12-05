@@ -2,10 +2,9 @@
   "Status of project monorepo, dependencies of project."
   (:require [auto-build.project.cfg-mgt :refer
              [project-dir is-git-repo? git-subdir-data]]
-            [auto-build.project.deps :as pd :refer
-             [extract-paths-to-deps flatten-deps]]
             [auto-build.os.cmd :refer [printing]]
             [clojure.set]
+            [tasks.common :as common]
             [tasks.projects :refer [print-repos]]))
 
 ;; ********************************************************************************
@@ -67,10 +66,7 @@
   
   Read in the `deps.edn` file in directory `local-app-dir`. All dependencies are gathered, and the one matching is-monorepo-app? are returned."
   [local-app-dir printers]
-  (-> (pd/read printers local-app-dir)
-      :edn
-      extract-paths-to-deps
-      (flatten-deps local-app-dir)))
+  (common/monorepo-deps local-app-dir printers))
 
 (comment
   (monorepo-deps "../landing" {:normalln println, :errorln println})

@@ -11,8 +11,9 @@
        :task (tl/run level1-header *command-line-args*)},
     test {:doc "Test the monorepo tasks",
           :extra-paths ["monorepo/test"],
-          :requires [[clojure.test :as t] [tasks.latest-test]],
-          :task (let [{:keys [fail error]} (t/run-tests 'tasks.latest-test)]
+          :requires [[clojure.test :as t] [tasks.latest-test] [tasks.local-test]],
+          :task (let [{:keys [fail error]} (t/run-tests 'tasks.latest-test
+                                                        'tasks.local-test)]
                   (System/exit (if (zero? (+ fail error)) 0 1)))},
     local
       {:doc
