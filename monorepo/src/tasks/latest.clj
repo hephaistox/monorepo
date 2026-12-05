@@ -8,7 +8,7 @@
             [auto-build.project.deps :as pd :refer [update-deps-edn]]
             [auto-build.tasks.maintenance :refer [parse-ls-remote]]
             [clojure.set]
-            [tasks.common :refer [monorepo-deps]]
+            [tasks.common :refer [missing-dir-msg monorepo-deps]]
             [tasks.projects :refer [print-repos]]))
 
 (def remote-options
@@ -73,7 +73,7 @@
                                     file)
                             (if remote?
                               ""
-                              "- no sibling directory, add `:hephaistox/dir`"))
+                              (str "- " missing-dir-msg)))
         (and (= sha (:git/sha dep)) (not (:local/root dep)))
           (normalln (format "`%s` (%s) is already on sha %s"
                             dep-alias

@@ -1,5 +1,5 @@
 (ns tasks.local-test
-  "`bb local` then `bb latest` on a temporary monorepo of sibling git repos."
+  "`bb dirs`, `bb local` then `bb latest` on a temporary monorepo of sibling git repos."
   (:require [auto-build.os.cmd :as build-cmd]
             [babashka.fs :as fs]
             [babashka.process :as p]
@@ -43,7 +43,7 @@
 
 (defn- edn-of [root & path] (edn/read-string (slurp (str (apply fs/path root path)))))
 
-(deftest local-then-latest-test
+(deftest dirs-local-latest-test
   (let [root (str (fs/create-temp-dir))
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
         core-sha (repo root "lib_core" {"deps.edn" {}})
@@ -51,50 +51,51 @@
                        {"deps.edn" {:deps {'com.github.hephaistox/lib-core
                                              {:git/sha "old"}}}})
         tool-sha (repo root "tool" {"deps.edn" {}})
-        web-sha (repo root "lib_web" {"web_cljc/deps.edn" {}})
+        web-sha (repo root "lib_web" {"lib_web_cljc/deps.edn" {}})
         _ (repo root "app"
                 {"deps.edn" {:deps {'com.github.hephaistox/lib-opti {:git/sha "old"},
                                     'com.github.hephaistox/missing {:git/sha "old"},
                                     'com.github.hephaistox/lib-web-cljc
-                                      {:git/sha "old",
-                                       :deps/root "web_cljc",
-                                       :hephaistox/dir "../lib_web",
-                                       :hephaistox/root "web_cljc"}}},
+                                      {:git/sha "old", :deps/root "lib_web_cljc"}}},
                  "bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha "old"}}}})
-        out (run-task root "tasks.local" ["app"])]
-    (testing
-      "bb local points the deps at their sibling repo, found from the alias when no :hephaistox/dir is declared"
-      (is (= {:local/root "../lib_opti"}
-             (get-in (edn-of root "app" "deps.edn")
-                     [:deps 'com.github.hephaistox/lib-opti])))
-      (is (= "../lib_web/web_cljc"
-             (get-in (edn-of root "app" "deps.edn")
-                     [:deps 'com.github.hephaistox/lib-web-cljc :local/root]))
-          "A sub project, with its declared directory and root")
-      (is (= {:local/root "../tool"}
+        app-deps #(get-in (edn-of root "app" "deps.edn") [:deps %])]
+    (testing "Without :hephaistox/dir, bb local leaves a dep as is and tells how to declare it"
+      (let [out (run-task root "tasks.local" ["app"])]
+        (is (= {:git/sha "old"} (app-deps 'com.github.hephaistox/lib-opti)))
+        (is (str/includes? out "`bb dirs <project>`"))))
+    (let [out (run-task root "tasks.dirs" ["app"])]
+      (testing "bb dirs writes the directory found by a search, transitively"
+        (is (= "../lib_opti"
+               (:hephaistox/dir (app-deps 'com.github.hephaistox/lib-opti))))
+        (is (= {:hephaistox/dir "../lib_web", :hephaistox/root "lib_web_cljc"}
+               (select-keys (app-deps 'com.github.hephaistox/lib-web-cljc)
+                            [:hephaistox/dir :hephaistox/root]))
+            "A sub project of a repo")
+        (is (= "../lib_core"
+               (get-in (edn-of root "lib_opti" "deps.edn")
+                       [:deps 'com.github.hephaistox/lib-core :hephaistox/dir]))))
+      (testing "A dep whose directory isn't found is told"
+        (is (nil? (:hephaistox/dir (app-deps 'com.github.hephaistox/missing))))
+        (is (str/includes? out "`com.github.hephaistox/missing`: no single sibling repo found"))))
+    (run-task root "tasks.local" ["app"])
+    (testing "bb local points the deps at their declared directory"
+      (is (= "../lib_opti" (:local/root (app-deps 'com.github.hephaistox/lib-opti))))
+      (is (= "../lib_web/lib_web_cljc"
+             (:local/root (app-deps 'com.github.hephaistox/lib-web-cljc))))
+      (is (= "../tool"
              (get-in (edn-of root "app" "bb.edn")
-                     [:deps 'com.github.hephaistox/tool]))
-          "The bb.edn tooling")
-      (is (= {:local/root "../lib_core"}
+                     [:deps 'com.github.hephaistox/tool :local/root])))
+      (is (= "../lib_core"
              (get-in (edn-of root "lib_opti" "deps.edn")
-                     [:deps 'com.github.hephaistox/lib-core]))
-          "Transitively, in the deps of the sibling repos"))
-    (testing "A dep without sibling repo is told and left as is"
-      (is (= {:git/sha "old"}
-             (get-in (edn-of root "app" "deps.edn")
-                     [:deps 'com.github.hephaistox/missing])))
-      (is (str/includes? out "`com.github.hephaistox/missing` has no sibling repo")))
+                     [:deps 'com.github.hephaistox/lib-core :local/root])))
+      (is (= {:git/sha "old"} (app-deps 'com.github.hephaistox/missing))))
     (run-task root "tasks.latest" ["app"])
-    (testing "bb latest pins them back on the current commit of their sibling repo"
-      (is (= {:git/sha opti-sha}
-             (get-in (edn-of root "app" "deps.edn")
-                     [:deps 'com.github.hephaistox/lib-opti])))
-      (is (= web-sha
-             (get-in (edn-of root "app" "deps.edn")
-                     [:deps 'com.github.hephaistox/lib-web-cljc :git/sha])))
-      (is (= {:git/sha tool-sha}
+    (testing "bb latest pins them back on the current commit of their directory"
+      (is (= opti-sha (:git/sha (app-deps 'com.github.hephaistox/lib-opti))))
+      (is (= web-sha (:git/sha (app-deps 'com.github.hephaistox/lib-web-cljc))))
+      (is (= tool-sha
              (get-in (edn-of root "app" "bb.edn")
-                     [:deps 'com.github.hephaistox/tool])))
-      (is (= {:git/sha core-sha}
+                     [:deps 'com.github.hephaistox/tool :git/sha])))
+      (is (= core-sha
              (get-in (edn-of root "lib_opti" "deps.edn")
-                     [:deps 'com.github.hephaistox/lib-core]))))))
+                     [:deps 'com.github.hephaistox/lib-core :git/sha]))))))

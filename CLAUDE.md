@@ -44,10 +44,11 @@ matches `com.github.hephaistox` coords) and rewrites **only `deps.edn`**:
 - Either way, a dep whose sha can't be found (no `:hephaistox/dir` in local mode, unreadable
   remote) is reported and left as is; a dep without declared url gets no `:git/url`
   (tools.deps derives it from the `com.github` coordinate).
-- A dep's directory is its `:hephaistox/dir` (+ `:hephaistox/root`), otherwise the sibling repo
-  named after its alias (`com.github.hephaistox/auto-core` → `auto_core`), when it exists
-  (`tasks.common/monorepo-deps`, shared by `local`, `latest` and `status`). `bb local` tells and
-  leaves as is a dep with neither (e.g. a sub project without `:hephaistox/dir`).
+- A dep's directory is only its declared `:hephaistox/dir` (+ `:hephaistox/root`), never guessed:
+  `local`/`latest` tell and leave as is a dep without one. `bb dirs <p>` writes the missing ones,
+  found by a search of the sibling repo named after the alias (`auto-core` → `auto_core`), or of a
+  sub project in a repo (`auto-web-cljc` → `auto_web/auto_web_cljc`, plus `:hephaistox/root`);
+  none or several matches are reported, to be declared by hand.
 
 Both also rewrite the `auto-build` tooling pin in each scanned project's **`bb.edn`**
 (`:deps com.github.hephaistox/auto-build`): `local` → `:local/root "../auto_build"`,
@@ -89,6 +90,7 @@ unrelated names). After pushing a lib, re-pin its sha in consumers (above).
 - `bb local <p>`         — point `<p>`'s hephaistox deps at local siblings (dev).
 - `bb latest <p>`        — re-pin `<p>`'s hephaistox deps to siblings' latest commits (publish).
 - `bb latest <p> --remote` — re-pin them on the latest commit of each remote `main`.
+- `bb dirs <p>`          — declare the missing `:hephaistox/dir` of `<p>`'s deps, found by search.
 - `bb test`              — tests of the monorepo tasks (`monorepo/test`).
 
 `<p>` is a project **directory name** (e.g. `auto_opti`, `landing`).
