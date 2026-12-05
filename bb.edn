@@ -5,10 +5,15 @@
    {:requires [[clojure.edn :as edn] [clojure.string :as str]],
     latest
       {:doc
-         "References of monorepo target and its dependencies are moved to latest commit.",
+         "References of monorepo target and its dependencies are moved to their latest local commit, or to the latest commit of their remote `main` with --remote.",
        :requires [[auto-build.echo :refer [level1-header]]
                   [tasks.latest :as tl]],
        :task (tl/run level1-header *command-line-args*)},
+    test {:doc "Test the monorepo tasks",
+          :extra-paths ["monorepo/test"],
+          :requires [[clojure.test :as t] [tasks.latest-test]],
+          :task (let [{:keys [fail error]} (t/run-tests 'tasks.latest-test)]
+                  (System/exit (if (zero? (+ fail error)) 0 1)))},
     local
       {:doc
          "References of monorepo target and its dependencies are moved to local version",
