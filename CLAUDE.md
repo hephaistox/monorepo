@@ -3,8 +3,12 @@
 This directory is **not a single repo**. Each subdirectory is its
 **own independent git repo**, wired together by `deps.edn` `:git/sha` refs. This root is
 only the orchestration layer: `monorepo/src/tasks/{local,latest,status,projects}.clj`
-driven by the root `bb.edn`. Each project has its own `CLAUDE.md` — look there for
-per-project detail; keep this file about cross-repo mechanics.
+driven by the root `bb.edn`. Per-project detail lives in each project's **Specy files**
+(`<project>/specs/<project>.{prd,sysreq,domain,arch}`), not in a per-project `CLAUDE.md`:
+read them there, and don't create a `CLAUDE.md` in a project. A project's commands are in its
+README. Keep this file about cross-repo mechanics.
+
+All repos are cloned with an ssh key, never over https — temporary clones included.
 
 ## Projects & dependency DAG
 
