@@ -42,13 +42,28 @@
       (str/starts-with? (str (fs/canonicalize (fs/path local-app-dir local-root)))
                         (str root "/")))))
 
+(defn- hephaistox-deps
+  "All the hephaistox dependencies of the `deps.edn` of `local-app-dir`, sub projects included."
+  [local-app-dir printers]
+  (-> (pd/read printers local-app-dir)
+      :edn
+      extract-paths-to-deps
+      (flatten-deps local-app-dir)))
+
 (defn monorepo-deps
   "The hephaistox dependencies of the `deps.edn` of `local-app-dir`, with their `:dir` when they declare
   `:hephaistox/dir`. A sub project of the same repo (see [[sub-project-dep?]]) is not one."
   [local-app-dir printers]
-  (->> (-> (pd/read printers local-app-dir)
-           :edn
-           extract-paths-to-deps
-           (flatten-deps local-app-dir))
+  (->> (hephaistox-deps local-app-dir printers)
        (remove #(sub-project-dep? local-app-dir (:dep %)))
+       vec))
+
+(defn sub-project-dirs
+  "The directories of the sub projects `local-app-dir` takes from its own repo (see [[sub-project-dep?]]): never
+  pinned, but scanned, as their own dependencies are (`auto_web` taking `auto_web_clj`, which takes `auto-core`)."
+  [local-app-dir printers]
+  (->> (hephaistox-deps local-app-dir printers)
+       (filter #(sub-project-dep? local-app-dir (:dep %)))
+       (map #(str (fs/normalize (fs/path local-app-dir (get-in % [:dep :local/root])))))
+       distinct
        vec))

@@ -8,7 +8,7 @@
             [auto-build.project.deps :as pd :refer [update-deps-edn]]
             [auto-build.tasks.maintenance :refer [parse-ls-remote]]
             [clojure.set]
-            [tasks.common :refer [missing-dir-msg monorepo-deps]]
+            [tasks.common :refer [missing-dir-msg monorepo-deps sub-project-dirs]]
             [tasks.projects :refer [print-repos]]))
 
 (def remote-options
@@ -133,7 +133,8 @@
         (bb-deps-to-latest printers remote? local-app-dir)
         (recur (clojure.set/difference (into #{}
                                              (concat rlocal-app-dirs
-                                                     (keep :dir deps)))
+                                                     (keep :dir deps)
+                                                     (sub-project-dirs local-app-dir printers)))
                                        (conj local-app-dir-done local-app-dir))
                (conj local-app-dir-done local-app-dir))))))
 

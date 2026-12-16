@@ -144,8 +144,9 @@
                            (:dep-alias local-dep))))
         (recur (clojure.set/difference (into #{}
                                              (concat rlocal-app-dirs
-                                                     (mapv :dir git-deps)
-                                                     (mapv :dir local-deps)))
+                                                     (keep :dir git-deps)
+                                                     (keep :dir local-deps)
+                                                     (common/sub-project-dirs local-app-dir printers)))
                                        local-app-dir-done)
                (conj local-app-dir-done local-app-dir)
                (and task-pass

@@ -7,7 +7,7 @@
             [auto-build.project.deps :refer [update-deps-edn]]
             [babashka.fs :as fs]
             [clojure.set]
-            [tasks.common :refer [local-root monorepo-deps]]
+            [tasks.common :refer [local-root monorepo-deps sub-project-dirs]]
             [tasks.projects :refer [print-repos]]))
 
 (defn search-dir
@@ -63,7 +63,8 @@
             deps (doall deps)]
         (recur (clojure.set/difference (into #{}
                                              (concat rlocal-app-dirs
-                                                     (keep :dir deps)))
+                                                     (keep :dir deps)
+                                                     (sub-project-dirs local-app-dir printers)))
                                        (conj done local-app-dir))
                (conj done local-app-dir))))))
 

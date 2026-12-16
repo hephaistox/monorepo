@@ -108,3 +108,21 @@
       (is (= {:local/root "../lib_web_cljc"}
              (get-in (edn-of root "lib_web" "lib_web_clj" "deps.edn")
                      [:deps 'com.github.hephaistox/lib-web-cljc]))))))
+
+(deftest sub-projects-scanned-test
+  (testing "bb latest scans the sub projects a project takes from its own repo, and pins their deps"
+    (let [root (str (fs/create-temp-dir))
+          _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+          core-sha (repo root "lib_core" {"deps.edn" {}})
+          _ (repo root "lib_top"
+                  {"deps.edn" {:deps {'com.github.hephaistox/lib-top-sub {:local/root "lib_top_sub"}}},
+                   "lib_top_sub/deps.edn" {:deps {'com.github.hephaistox/lib-core
+                                                    {:git/sha "old",
+                                                     :hephaistox/dir "../../lib_core"}}}})]
+      (run-task root "tasks.latest" ["lib_top"])
+      (is (= {:local/root "lib_top_sub"}
+             (get-in (edn-of root "lib_top" "deps.edn") [:deps 'com.github.hephaistox/lib-top-sub]))
+          "The sub project itself is never pinned")
+      (is (= core-sha
+             (get-in (edn-of root "lib_top" "lib_top_sub" "deps.edn")
+                     [:deps 'com.github.hephaistox/lib-core :git/sha]))))))

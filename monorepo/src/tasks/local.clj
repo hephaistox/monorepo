@@ -6,7 +6,7 @@
             [auto-build.project.deps :as pd :refer [update-deps-edn]]
             [clojure.set]
             [tasks.common :refer
-             [local-root missing-dir-msg monorepo-deps retrieve-local-git]]
+             [local-root missing-dir-msg monorepo-deps retrieve-local-git sub-project-dirs]]
             [tasks.projects :refer [print-repos]]))
 
 (defn local-dep
@@ -81,7 +81,8 @@
         (bb-deps-to-local printers local-app-dir)
         (recur (clojure.set/difference (into #{}
                                              (concat rlocal-app-dirs
-                                                     (keep :dir deps)))
+                                                     (keep :dir deps)
+                                                     (sub-project-dirs local-app-dir printers)))
                                        (conj local-app-dir-done local-app-dir))
                (conj local-app-dir-done local-app-dir))))))
 
