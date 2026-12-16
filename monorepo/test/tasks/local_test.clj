@@ -51,12 +51,17 @@
                        {"deps.edn" {:deps {'com.github.hephaistox/lib-core
                                              {:git/sha "old"}}}})
         tool-sha (repo root "tool" {"deps.edn" {}})
-        web-sha (repo root "lib_web" {"lib_web_cljc/deps.edn" {}})
+        web-sha (repo root "lib_web"
+                      {"lib_web_cljc/deps.edn" {},
+                       "lib_web_clj/deps.edn" {:deps {'com.github.hephaistox/lib-web-cljc
+                                                        {:local/root "../lib_web_cljc"}}}})
         _ (repo root "app"
                 {"deps.edn" {:deps {'com.github.hephaistox/lib-opti {:git/sha "old"},
                                     'com.github.hephaistox/missing {:git/sha "old"},
                                     'com.github.hephaistox/lib-web-cljc
-                                      {:git/sha "old", :deps/root "lib_web_cljc"}}},
+                                      {:git/sha "old", :deps/root "lib_web_cljc"},
+                                    'com.github.hephaistox/lib-web-clj
+                                      {:git/sha "old", :deps/root "lib_web_clj"}}},
                  "bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha "old"}}}})
         app-deps #(get-in (edn-of root "app" "deps.edn") [:deps %])]
     (testing "Without :hephaistox/dir, bb local leaves a dep as is and tells how to declare it"
@@ -98,4 +103,8 @@
                      [:deps 'com.github.hephaistox/tool :git/sha])))
       (is (= core-sha
              (get-in (edn-of root "lib_opti" "deps.edn")
-                     [:deps 'com.github.hephaistox/lib-core :git/sha]))))))
+                     [:deps 'com.github.hephaistox/lib-core :git/sha]))))
+    (testing "A sub project taking a sibling sub project of its repo keeps its :local/root"
+      (is (= {:local/root "../lib_web_cljc"}
+             (get-in (edn-of root "lib_web" "lib_web_clj" "deps.edn")
+                     [:deps 'com.github.hephaistox/lib-web-cljc]))))))
