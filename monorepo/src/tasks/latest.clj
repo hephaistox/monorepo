@@ -62,7 +62,12 @@
       url (assoc :git/url url)
       root (assoc :deps/root root))))
 
-(defn- pin
+(defn clear-cache!
+  "Forgets the shas read so far: a repo given a commit since is read again."
+  []
+  (reset! cache {}))
+
+(defn pin
   "Pins the dependency `dep-alias` of `local-app-dir` on `sha` with `update-fn` (writing `deps.edn` or `bb.edn`),
   telling what is done. Without `sha`, tells it can't be found and leaves the dependency as is."
   [{:keys [normalln errorln uri-str]} update-fn remote? local-app-dir

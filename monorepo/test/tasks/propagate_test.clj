@@ -1,0 +1,203 @@
+(ns tasks.propagate-test
+  "`bb propagate` on a temporary monorepo whose repos push to local bare remotes."
+  (:require
+   [babashka.fs      :as fs]
+   [babashka.process :as p]
+   [clojure.edn      :as edn]
+   [clojure.string   :as str]
+   [clojure.test     :refer [deftest is testing]]
+   [tasks.propagate  :as sut]))
+
+(defn- git
+  [dir & args]
+  (let [{:keys [exit out err]} (apply p/shell
+                                      {:dir (str dir)
+                                       :out :string
+                                       :err :string
+                                       :continue true}
+                                      "git" "-c"
+                                      "user.name=t" "-c"
+                                      "user.email=t@example.invalid" args)]
+    (assert (zero? exit) (str "git " (str/join " " args) ": " err))
+    (str/trim out)))
+
+(defn- write-files
+  [dir files]
+  (doseq [[f content] files]
+    (fs/create-dirs (fs/parent (fs/path dir f)))
+    (spit (str (fs/path dir f)) (if (string? content) content (pr-str content)))))
+
+(defn- commit!
+  "Commits `files` in `dir`. Returns the sha."
+  [dir files msg]
+  (write-files dir files)
+  (git dir "add" ".")
+  (git dir "commit" "-q" "-m" msg)
+  (git dir "rev-parse" "HEAD"))
+
+(defn- repo!
+  "A repo `name` in `root`, its `main` pushed on a bare remote in `remotes`; landing also gets `la`. Returns the sha."
+  [root remotes name files]
+  (let [dir (fs/path root name)
+        bare (str (fs/path remotes (str name ".git")))]
+    (fs/create-dirs dir)
+    (git dir "init" "-q" "-b" "main")
+    (let [sha (commit! dir files "init")]
+      (git "." "init" "-q" "--bare" bare)
+      (git dir "remote" "add" "origin" bare)
+      (git dir "push" "-q" "origin" "main")
+      (when (= "landing" name) (git dir "push" "-q" "origin" "main:la"))
+      sha)))
+
+(defn- remote-edn
+  "The edn `file` of the branch `branch` of the remote of `name`."
+  [remotes name branch file]
+  (edn/read-string (git (fs/path remotes (str name ".git")) "show" (str branch ":" file))))
+
+(defn- remote-sha
+  [remotes name branch]
+  (git (fs/path remotes (str name ".git")) "rev-parse" branch))
+
+(defn- count-commits
+  [remotes name from to]
+  (count (str/split-lines
+          (git (fs/path remotes (str name ".git")) "log" "--oneline" (str from ".." to)))))
+
+(defn- propagate
+  "Runs `bb propagate` with `args` in `root`. Returns its output."
+  [root args]
+  (let
+    [{:keys [out err]}
+     (p/shell
+      {:dir (str root)
+       :out :string
+       :err :string
+       :continue true}
+      "bb"
+      "-cp" (str (fs/absolutize "monorepo/src") ":" (fs/absolutize "auto_build/src"))
+      "-e"
+      (format
+       "(require '[tasks.propagate :as t] '[auto-build.echo :refer [level1-header]])
+                            (println :exit (t/run level1-header %s))"
+       (pr-str args)))]
+    (str out err)))
+
+(deftest layers-test
+  (testing "A project comes after the projects it depends on, peers sorted"
+    (is (= [["build"] ["core"] ["opti" "web"] ["sim"]]
+           (sut/layers {"core" #{"build"}
+                        "web" #{"build" "core"}
+                        "opti" #{"core"}
+                        "sim" #{"opti" "web"}}
+                       #{"build" "core" "web" "opti" "sim"})))
+    (is (= #{"core" "web" "opti" "sim"}
+           (sut/downstream {"core" #{"build"}
+                            "web" #{"build" "core"}
+                            "opti" #{"core"}
+                            "sim" #{"opti"}}
+                           "core")))))
+
+(deftest alias-repo-test
+  (is (= "auto_web" (sut/alias-repo ["auto_core" "auto_web"] 'com.github.hephaistox/auto-web-clj)))
+  (is (= "auto_core" (sut/alias-repo ["auto_core" "auto_web"] 'com.github.hephaistox/auto-core)))
+  (is (nil? (sut/alias-repo ["auto_core"] 'com.github.hephaistox/other))))
+
+(deftest commit-message-test
+  (is
+   (=
+    "Épinglages : auto-core fa09108, auto-web 2de1581, fichiers partagés recopiés\n\nbb propagate auto_core"
+    (sut/commit-message {"auto_web" "2de15811dd"
+                         "auto_core" "fa091087aa"}
+                        true
+                        "auto_core"))))
+
+(deftest propagate-test
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        remotes (fs/path tmp "remotes")
+        _ (fs/create-dirs root)
+        _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+        _ (write-files root
+                       {"monorepo/propagate.edn" {:projects ["tool" "lib_core" "lib_web" "landing"]
+                                                  :target-branches {"landing" "la"}}})
+        tool0 (repo! root remotes "tool" {"deps.edn" {}})
+        core0 (repo! root remotes "lib_core" {"deps.edn" {}})
+        web0 (repo! root
+                    remotes
+                    "lib_web"
+                    {"deps.edn" {:deps {'com.github.hephaistox/lib-web-sub {:local/root "sub"}}}
+                     "sub/deps.edn" {:deps {'com.github.hephaistox/lib-core {:git/sha core0
+                                                                             :hephaistox/dir
+                                                                             "../../lib_core"}}}
+                     "bb.edn" "{:tasks {gha (System/exit 0)}}"})
+        landing0 (repo! root
+                        remotes
+                        "landing"
+                        {"deps.edn"
+                         {:deps {'com.github.hephaistox/lib-web-sub {:git/sha web0
+                                                                     :deps/root "sub"
+                                                                     :hephaistox/dir "../lib_web"
+                                                                     :hephaistox/root "sub"}
+                                 'com.github.hephaistox/lib-core {:git/sha core0
+                                                                  :hephaistox/dir "../lib_core"}}}
+                         "bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}})
+        other0 (repo! root
+                      remotes
+                      "other"
+                      {"deps.edn" {:deps {'com.github.hephaistox/lib-core {:git/sha core0
+                                                                           :hephaistox/dir
+                                                                           "../lib_core"}}}})
+        core-pin #(get-in (remote-edn remotes %1 %2 %3)
+                          [:deps 'com.github.hephaistox/lib-core :git/sha])]
+    (testing
+      "A change on the local main of a project is pushed, then each consumer gets its pins in one commit"
+      (let [core1 (commit! (fs/path root "lib_core") {"src.clj" "(ns a)"} "change")
+            out (propagate root ["lib_core"])
+            web1 (remote-sha remotes "lib_web" "main")]
+        (is (str/includes? out ":exit 0") out)
+        (is (str/includes? out "lib_core → lib_web → landing") "Layers of the topological order")
+        (is (= core1 (remote-sha remotes "lib_core" "main")))
+        (is (= core1 (core-pin "lib_web" "main" "sub/deps.edn")) "A sub project is pinned")
+        (is (= 1 (count-commits remotes "lib_web" web0 "main")))
+        (is (= core1 (core-pin "landing" "la" "deps.edn")))
+        (is (= web1
+               (get-in (remote-edn remotes "landing" "la" "deps.edn")
+                       [:deps 'com.github.hephaistox/lib-web-sub :git/sha])))
+        (is (= 1 (count-commits remotes "landing" landing0 "la")) "landing pinned once, on both")
+        (is (= landing0 (remote-sha remotes "landing" "main"))
+            "landing's main is left to its promotion")
+        (is (= web0 (git (fs/path root "lib_web") "rev-parse" "HEAD"))
+            "The local checkouts are untouched")
+        (is (= other0 (remote-sha remotes "other" "main"))
+            "A repo out of the `:projects` is never touched")))
+    (testing "A branch of the change name whose tests fail is not pushed, its consumers skipped"
+      (let [web1 (remote-sha remotes "lib_web" "main")
+            la1 (remote-sha remotes "landing" "la")
+            web-dir (fs/path root "lib_web")]
+        (git web-dir "switch" "-q" "-c" "adapt")
+        (commit! web-dir
+                 {"adapted.txt" "yes"
+                  "bb.edn" "{:tasks {gha (System/exit 1)}}"}
+                 "adapt")
+        (git web-dir "switch" "-q" "main")
+        (let [core2 (commit! (fs/path root "lib_core") {"src.clj" "(ns b)"} "change 2")
+              out (propagate root ["lib_core" "--branch" "adapt"])]
+          (is (str/includes? out ":exit 1") out)
+          (is (= core2 (remote-sha remotes "lib_core" "main")))
+          (is (= web1 (remote-sha remotes "lib_web" "main")) "lib_web keeps its former pins")
+          (is (= la1 (remote-sha remotes "landing" "la")))
+          (is (str/includes? out "its tests fail"))
+          (is (str/includes? out "skipped")))))
+    (testing "Once its tests pass, the adaptation is pushed with the pins, and its consumers follow"
+      (let [web-dir (fs/path root "lib_web")
+            core2 (remote-sha remotes "lib_core" "main")]
+        (git web-dir "switch" "-q" "adapt")
+        (commit! web-dir {"bb.edn" "{:tasks {gha (System/exit 0)}}"} "tests fixed")
+        (git web-dir "switch" "-q" "main")
+        (let [out (propagate root ["lib_core" "--branch" "adapt"])]
+          (is (str/includes? out ":exit 0") out)
+          (is (= "yes" (git (fs/path remotes "lib_web.git") "show" "main:adapted.txt")))
+          (is (= core2 (core-pin "lib_web" "main" "sub/deps.edn")))
+          (is (= (remote-sha remotes "lib_web" "main")
+                 (get-in (remote-edn remotes "landing" "la" "deps.edn")
+                         [:deps 'com.github.hephaistox/lib-web-sub :git/sha]))))))))

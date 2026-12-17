@@ -11,9 +11,11 @@
        :task (tl/run level1-header *command-line-args*)},
     test {:doc "Test the monorepo tasks",
           :extra-paths ["monorepo/test"],
-          :requires [[clojure.test :as t] [tasks.latest-test] [tasks.local-test]],
+          :requires [[clojure.test :as t] [tasks.latest-test] [tasks.local-test]
+                     [tasks.propagate-test]],
           :task (let [{:keys [fail error]} (t/run-tests 'tasks.latest-test
-                                                        'tasks.local-test)]
+                                                        'tasks.local-test
+                                                        'tasks.propagate-test)]
                   (System/exit (if (zero? (+ fail error)) 0 1)))},
     dirs {:doc
             "Declares the :hephaistox/dir of the deps of monorepo target and its dependencies lacking it, found by a search of their sibling repo",
@@ -26,6 +28,12 @@
        :requires [[auto-build.echo :refer [level1-header]]
                   [tasks.local :as tl]],
        :task (tl/run level1-header *command-line-args*)},
+    propagate
+      {:doc
+         "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested locally), --check tests every project, --dry-run pushes nothing, --watch waits for the CI at the end",
+       :requires [[auto-build.echo :refer [level1-header]]
+                  [tasks.propagate :as tp]],
+       :task (System/exit (tp/run level1-header *command-line-args*))},
     projects {:doc "List existing projects that are git repo",
               :requires [[tasks.projects :as tp]
                          [auto-build.echo :refer [level1-header]]],

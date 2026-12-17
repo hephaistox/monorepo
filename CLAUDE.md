@@ -2,7 +2,7 @@
 
 This directory is **not a single repo**. Each subdirectory is its
 **own independent git repo**, wired together by `deps.edn` `:git/sha` refs. This root is
-only the orchestration layer: `monorepo/src/tasks/{local,latest,status,projects}.clj`
+only the orchestration layer: `monorepo/src/tasks/{local,latest,status,dirs,propagate,projects}.clj`
 driven by the root `bb.edn`. Per-project detail lives in each project's **Specy files**
 (`<project>/specs/<project>.{prd,sysreq,domain,arch}`), not in a per-project `CLAUDE.md`:
 read them there, and don't create a `CLAUDE.md` in a project. A project's commands are in its
@@ -58,9 +58,26 @@ Both also rewrite the `auto-build` tooling pin in each scanned project's **`bb.e
 (`:deps com.github.hephaistox/auto-build`): `local` → `:local/root "../auto_build"`,
 `latest` → `:git/sha <auto_build HEAD>`, or its remote `main` with `--remote` (see below).
 
-**Publish→pin loop (cadence: on demand).** When a shared lib changes: commit & push it,
-then re-pin its sha in every consumer (run `bb latest` on the consumer, commit & push
-that). Propagate bottom-up through the DAG.
+**Publish→pin loop: `bb propagate <p>`.** When a lib changes, commit it on its local `main` (or on a
+branch, see below), then run `bb propagate <p>` from here. It pushes `<p>`, then walks its consumers
+layer after layer of the topological order of the DAG (`deps.edn`, sub projects included, plus the
+`bb.edn` auto-build pin): each one gets its hephaistox deps pinned on the commit just pushed upstream,
+its shared files copied from it (`ext_src.edn`), formatted, **one** commit, and a push on its target
+branch (`main`; `la` for landing, whose Deploy workflow promotes `la` to `main` by hand). A project
+depending on two changed ones (auto-web on auto-build and auto-core) is pinned once, after both. It does
+not wait for the CI between layers; `--watch` waits for all the runs at the end. Everything happens in
+worktrees of `origin/<target>` in a temp directory laid out as the monorepo: local checkouts and
+branches are untouched. `monorepo/propagate.edn` lists the projects it may push to (agora, vigie… are
+never touched) and the target branches.
+- **A change some consumers must adapt to**: give the adaptation, in each repo that needs one, a branch
+  named like the change's (e.g. `nouvelle-option` in auto_build and auto_sim, developed with `bb local`),
+  then `bb propagate auto_build --branch nouvelle-option`. A repo with that branch gets it rebased on its
+  target, its pins on top, and is pushed only if `bb gha` passes locally.
+- `--check` tests every project locally before its push (any doubt on "no regression"). A project not
+  pushed (tests failing, rebase conflict, push refused) keeps its former pins, so it still works; the
+  projects depending on it are skipped, and the worktrees are kept for a look.
+- `--dry-run` prepares and shows every commit, pushes nothing, tests nothing (unpushed upstream commits
+  can't be fetched by the tests).
 
 ## auto-build pin lives in bb.edn, not deps.edn
 
@@ -83,7 +100,8 @@ Notes:
 
 A cross-cutting change = a **separate branch / commit / push in each affected repo**;
 there is no umbrella commit. **No branch-naming convention** is enforced (repos sit on
-unrelated names). After pushing a lib, re-pin its sha in consumers (above).
+unrelated names), except one shared name for the branches of a change `bb propagate --branch` brings
+in (above).
 
 ## Root bb tasks (run from here)
 
@@ -95,6 +113,8 @@ unrelated names). After pushing a lib, re-pin its sha in consumers (above).
 - `bb latest <p>`        — re-pin `<p>`'s hephaistox deps to siblings' latest commits (publish).
 - `bb latest <p> --remote` — re-pin them on the latest commit of each remote `main`.
 - `bb dirs <p>`          — declare the missing `:hephaistox/dir` of `<p>`'s deps, found by search.
+- `bb propagate <p> [--branch <name>] [--check] [--dry-run] [--watch]` — push `<p>` and re-pin its
+                           consumers, layer after layer, one commit each (above).
 - `bb test`              — tests of the monorepo tasks (`monorepo/test`).
 
 `<p>` is a project **directory name** (e.g. `auto_opti`, `landing`).
