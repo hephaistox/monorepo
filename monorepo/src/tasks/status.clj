@@ -1,19 +1,17 @@
 (ns tasks.status
   "Status of project monorepo, dependencies of project."
-  (:require [auto-build.project.cfg-mgt :refer
-             [project-dir is-git-repo? git-subdir-data]]
-            [auto-build.os.cmd :refer [printing]]
-            [clojure.set]
-            [tasks.common :as common]
-            [tasks.projects :refer [print-repos]]))
+  (:require
+   [auto-build.os.cmd          :refer [printing]]
+   [auto-build.project.cfg-mgt :refer [git-subdir-data is-git-repo? project-dir]]
+   [clojure.set]
+   [tasks.common               :as common]
+   [tasks.projects             :refer [print-repos]]))
 
 ;; ********************************************************************************
 ;; Read git data from a local repo, and some
 ;; ********************************************************************************
 
-(def ^:private local-deps-repo
-  "Cache of local repos used to limit git usage"
-  (atom {}))
+(def ^:private local-deps-repo "Cache of local repos used to limit git usage" (atom {}))
 
 (defn- retrieve-local-git
   "Use `retriever` in project-dir if cache is not present."
@@ -53,7 +51,8 @@
 
 (comment
   (print-pending-modifications "../auto_core"
-                               {:normalln println, :errorln println})
+                               {:normalln println
+                                :errorln println})
   ;;
 )
 
@@ -69,7 +68,9 @@
   (common/monorepo-deps local-app-dir printers))
 
 (comment
-  (monorepo-deps "../landing" {:normalln println, :errorln println})
+  (monorepo-deps "../landing"
+                 {:normalln println
+                  :errorln println})
   ;;
 )
 
@@ -97,14 +98,15 @@
   "Are dependencies of `local-git` aligned with local commit?"
   [{:keys [dir dep dep-alias path]}]
   (when-not (= (:git/sha dep) (local-deps-sha dir))
-    {:dep-alias dep-alias,
-     :path path,
-     :request (:git/sha dep),
+    {:dep-alias dep-alias
+     :path path
+     :request (:git/sha dep)
      :actual (local-deps-sha dir)}))
 
 (comment
   (->> (monorepo-deps "../auto_web/auto_web_cljc"
-                      {:normalln println, :errorln println})
+                      {:normalln println
+                       :errorln println})
        first
        app-deps-updtodate?)
   ;;
@@ -112,14 +114,17 @@
 
 (defn- scan-local-applications
   "For a local application stored in `target-dir`, scan all dependencies matching `is-monorepo-app?`."
-  [{:keys [subtitle errorln normalln], :as printers} target-dir]
+  [{:keys [subtitle errorln normalln]
+    :as printers}
+   target-dir]
   (loop [[local-app-dir & rlocal-app-dirs] #{target-dir}
          local-app-dir-done #{}
          task-pass true]
     (if (some? local-app-dir)
-      (let [{local-deps true, git-deps false} (->> (monorepo-deps local-app-dir
-                                                                  printers)
-                                                   (group-by :is-local?))
+      (let [{local-deps true
+             git-deps false}
+            (->> (monorepo-deps local-app-dir printers)
+                 (group-by :is-local?))
             local-app-git (retrieve-local-git local-app-dir git-subdir-data)
             local-app-commited? (current-branch-commited local-app-git)
             non-aligned-deps (keep app-deps-updtodate? git-deps)]
@@ -140,19 +145,16 @@
           (-> (format "   requests `%s`, actual is `%s`" request actual)
               normalln))
         (doseq [local-dep local-deps]
-          (errorln (format "`%s` is a local dependency"
-                           (:dep-alias local-dep))))
+          (errorln (format "`%s` is a local dependency" (:dep-alias local-dep))))
         (recur (clojure.set/difference (into #{}
                                              (concat rlocal-app-dirs
                                                      (keep :dir git-deps)
                                                      (keep :dir local-deps)
-                                                     (common/sub-project-dirs local-app-dir printers)))
+                                                     (common/sub-project-dirs local-app-dir
+                                                                              printers)))
                                        local-app-dir-done)
                (conj local-app-dir-done local-app-dir)
-               (and task-pass
-                    (empty? local-deps)
-                    (empty? non-aligned-deps)
-                    local-app-commited?)))
+               (and task-pass (empty? local-deps) (empty? non-aligned-deps) local-app-commited?)))
       task-pass)))
 
 ;; ********************************************************************************
@@ -164,16 +166,16 @@
 
   * The `target` application is the name of the directory, defined as the first cli arg.
   * All `monorepo-app` is stored locally in this directory."
-  [{:keys [title errorln uri-str normalln], :as printers} cli-args]
+  [{:keys [title errorln uri-str normalln]
+    :as printers}
+   cli-args]
   (let [target (-> cli-args
                    first
                    str)
         target-dir (project-dir target)]
     (title "Target project:" (uri-str target-dir))
     (if-not (is-git-repo? target-dir)
-      (do (errorln "The target project is not a valid monorepo git repo")
-          (print-repos printers))
+      (do (errorln "The target project is not a valid monorepo git repo") (print-repos printers))
       (if (scan-local-applications printers target)
-        (do (title "Synthesis:")
-            (normalln "Monorepo is valid for target " (uri-str target-dir)))
+        (do (title "Synthesis:") (normalln "Monorepo is valid for target " (uri-str target-dir)))
         (errorln "Problems found in the monorepo")))))

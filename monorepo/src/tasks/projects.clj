@@ -1,9 +1,11 @@
 (ns tasks.projects
   "Display local repositories"
-  (:require [clojure.string :as str]
-            [auto-build.project.cfg-mgt :refer [local-repos]]))
+  (:require
+   [auto-build.project.cfg-mgt :refer [local-repos]]
+   [clojure.string             :as str]))
 
 (defn print-repos
-  [{:keys [normalln title], :as _printers}]
+  [{:keys [normalln title]
+    :as _printers}]
   (title "Choose one among:")
   (normalln (str/join ", " (local-repos "."))))

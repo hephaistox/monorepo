@@ -1,10 +1,11 @@
 (ns tasks.common
   "Shared by the monorepo tasks."
-  (:require [auto-build.os.cmd :as build-cmd]
-            [auto-build.project.deps :as pd :refer
-             [extract-paths-to-deps flatten-deps]]
-            [babashka.fs :as fs]
-            [clojure.string :as str]))
+  (:require
+   [auto-build.os.cmd       :as build-cmd]
+   [auto-build.project.deps :as    pd
+                            :refer [extract-paths-to-deps flatten-deps]]
+   [babashka.fs             :as fs]
+   [clojure.string          :as str]))
 
 (def local-deps-repo (atom {}))
 
@@ -44,7 +45,8 @@
   "Is the current commit of the git repo holding `dir` on one of its remote branches, as far as the remote refs known
   locally tell (`git fetch` refreshes them)? `false` when it can't be read."
   [dir]
-  (boolean (seq (git-lines dir ["for-each-ref" "--contains" "HEAD" "--format=%(refname)" "refs/remotes"]))))
+  (boolean
+   (seq (git-lines dir ["for-each-ref" "--contains" "HEAD" "--format=%(refname)" "refs/remotes"]))))
 
 (def missing-dir-msg
   "Tells how to declare the directory of a dependency."
@@ -59,9 +61,10 @@
   "The canonical directory of the git repo holding `dir`: the nearest one, itself or a parent, with a `.git`."
   [dir]
   (loop [d (fs/absolutize dir)]
-    (cond (nil? d) nil
-          (fs/exists? (fs/path d ".git")) (str (fs/canonicalize d))
-          :else (recur (fs/parent d)))))
+    (cond
+      (nil? d) nil
+      (fs/exists? (fs/path d ".git")) (str (fs/canonicalize d))
+      :else (recur (fs/parent d)))))
 
 (defn sub-project-dep?
   "Is `dep` of `local-app-dir` a `:local/root` that stays in the git repo of `local-app-dir`, as a sub project

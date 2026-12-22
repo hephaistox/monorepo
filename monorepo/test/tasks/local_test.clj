@@ -1,16 +1,21 @@
 (ns tasks.local-test
   "`bb dirs`, `bb local` then `bb latest` on a temporary monorepo of sibling git repos."
-  (:require [auto-build.os.cmd :as build-cmd]
-            [babashka.fs :as fs]
-            [babashka.process :as p]
-            [clojure.edn :as edn]
-            [clojure.string :as str]
-            [clojure.test :refer [deftest is testing]]))
+  (:require
+   [auto-build.os.cmd             :as build-cmd]
+   [babashka.fs                   :as fs]
+   [babashka.process              :as p]
+   [clojure.edn                   :as edn]
+   [clojure.string                :as str]
+   [clojure.test                  :refer [deftest is testing]]
+   [clojure.test.check            :as tc]
+   [clojure.test.check.generators :as gen]
+   [clojure.test.check.properties :as prop]
+   [tasks.latest                  :as latest]
+   [tasks.local                   :as local]))
 
 (defn- git
   [dir & args]
-  (:out-stream (build-cmd/as-string (into ["git"] (map build-cmd/quote-arg) args)
-                                    dir)))
+  (:out-stream (build-cmd/as-string (into ["git"] (map build-cmd/quote-arg) args) dir)))
 
 (defn- repo
   "A git repo `name` in `root` with the files `files`, committed. Returns its sha."
@@ -22,24 +27,29 @@
       (spit (str (fs/path dir f)) (pr-str content)))
     (git dir "init" "-q" "-b" "main")
     (git dir "add" ".")
-    (git dir "-c" "user.name=t" "-c" "user.email=t@example.invalid"
-         "commit" "-q" "--allow-empty" "-m" "init")
+    (git dir
+         "-c"
+         "user.name=t" "-c"
+         "user.email=t@example.invalid" "commit"
+         "-q" "--allow-empty"
+         "-m" "init")
     (first (git dir "rev-parse" "HEAD"))))
 
 (defn- run-task
   "Runs the monorepo task `task-ns` on `args` in `root`. Returns its output."
   [root task-ns args]
-  (:out (p/shell {:dir root, :out :string, :err :string, :continue true}
-                 "bb"
-                 "-cp"
-                 (str (fs/absolutize "monorepo/src")
-                      ":"
-                      (fs/absolutize "auto_build/src"))
-                 "-e"
-                 (format
-                   "(require '[%s :as t] '[auto-build.echo :refer [level1-header]]) (t/run level1-header %s)"
-                   task-ns
-                   (pr-str args)))))
+  (:out (p/shell
+         {:dir root
+          :out :string
+          :err :string
+          :continue true}
+         "bb"
+         "-cp" (str (fs/absolutize "monorepo/src") ":" (fs/absolutize "auto_build/src"))
+         "-e"
+         (format
+          "(require '[%s :as t] '[auto-build.echo :refer [level1-header]]) (t/run level1-header %s)"
+          task-ns
+          (pr-str args)))))
 
 (defn- edn-of [root & path] (edn/read-string (slurp (str (apply fs/path root path)))))
 
@@ -47,39 +57,43 @@
   (let [root (str (fs/create-temp-dir))
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
         core-sha (repo root "lib_core" {"deps.edn" {}})
-        opti-sha (repo root "lib_opti"
-                       {"deps.edn" {:deps {'com.github.hephaistox/lib-core
-                                             {:git/sha "old"}}}})
+        opti-sha (repo root
+                       "lib_opti"
+                       {"deps.edn" {:deps {'com.github.hephaistox/lib-core {:git/sha "old"}}}})
         tool-sha (repo root "tool" {"deps.edn" {}})
-        web-sha (repo root "lib_web"
-                      {"lib_web_cljc/deps.edn" {},
+        web-sha (repo root
+                      "lib_web"
+                      {"lib_web_cljc/deps.edn" {}
                        "lib_web_clj/deps.edn" {:deps {'com.github.hephaistox/lib-web-cljc
-                                                        {:local/root "../lib_web_cljc"}}}})
-        _ (repo root "app"
-                {"deps.edn" {:deps {'com.github.hephaistox/lib-opti {:git/sha "old"},
-                                    'com.github.hephaistox/missing {:git/sha "old"},
-                                    'com.github.hephaistox/lib-web-cljc
-                                      {:git/sha "old", :deps/root "lib_web_cljc"},
-                                    'com.github.hephaistox/lib-web-clj
-                                      {:git/sha "old", :deps/root "lib_web_clj"}}},
+                                                      {:local/root "../lib_web_cljc"}}}})
+        _ (repo root
+                "app"
+                {"deps.edn" {:deps {'com.github.hephaistox/lib-opti {:git/sha "old"}
+                                    'com.github.hephaistox/missing {:git/sha "old"}
+                                    'com.github.hephaistox/lib-web-cljc {:git/sha "old"
+                                                                         :deps/root "lib_web_cljc"}
+                                    'com.github.hephaistox/lib-web-clj {:git/sha "old"
+                                                                        :deps/root "lib_web_clj"}}}
                  "bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha "old"}}}})
         app-deps #(get-in (edn-of root "app" "deps.edn") [:deps %])]
-    (testing "Without :hephaistox/dir, bb local leaves a dep as is and tells how to declare it"
+    (testing
+      "REQ-BAS-009: without :hephaistox/dir, bb local leaves a dep as is and tells how to declare it"
       (let [out (run-task root "tasks.local" ["app"])]
         (is (= {:git/sha "old"} (app-deps 'com.github.hephaistox/lib-opti)))
         (is (str/includes? out "`bb dirs <project>`"))))
     (let [out (run-task root "tasks.dirs" ["app"])]
-      (testing "bb dirs writes the directory found by a search, transitively"
-        (is (= "../lib_opti"
-               (:hephaistox/dir (app-deps 'com.github.hephaistox/lib-opti))))
-        (is (= {:hephaistox/dir "../lib_web", :hephaistox/root "lib_web_cljc"}
+      (testing
+        "REQ-BAS-010, REQ-BAS-001: bb dirs writes the directory found by a search, transitively"
+        (is (= "../lib_opti" (:hephaistox/dir (app-deps 'com.github.hephaistox/lib-opti))))
+        (is (= {:hephaistox/dir "../lib_web"
+                :hephaistox/root "lib_web_cljc"}
                (select-keys (app-deps 'com.github.hephaistox/lib-web-cljc)
                             [:hephaistox/dir :hephaistox/root]))
             "A sub project of a repo")
         (is (= "../lib_core"
                (get-in (edn-of root "lib_opti" "deps.edn")
                        [:deps 'com.github.hephaistox/lib-core :hephaistox/dir]))))
-      (testing "A dep whose directory isn't found is told"
+      (testing "REQ-BAS-010: a dep whose directory isn't found is told"
         (is (nil? (:hephaistox/dir (app-deps 'com.github.hephaistox/missing))))
         (is (str/includes? out "`com.github.hephaistox/missing`: no single sibling repo found"))))
     (run-task root "tasks.local" ["app"])
@@ -88,37 +102,39 @@
       (is (= "../lib_web/lib_web_cljc"
              (:local/root (app-deps 'com.github.hephaistox/lib-web-cljc))))
       (is (= "../tool"
-             (get-in (edn-of root "app" "bb.edn")
-                     [:deps 'com.github.hephaistox/tool :local/root])))
+             (get-in (edn-of root "app" "bb.edn") [:deps 'com.github.hephaistox/tool :local/root])))
       (is (= "../lib_core"
              (get-in (edn-of root "lib_opti" "deps.edn")
                      [:deps 'com.github.hephaistox/lib-core :local/root])))
       (is (= {:git/sha "old"} (app-deps 'com.github.hephaistox/missing))))
     (run-task root "tasks.latest" ["app"])
-    (testing "bb latest pins them back on the current commit of their directory"
+    (testing "REQ-BAS-005: bb latest pins them back on the current commit of their directory"
       (is (= opti-sha (:git/sha (app-deps 'com.github.hephaistox/lib-opti))))
       (is (= web-sha (:git/sha (app-deps 'com.github.hephaistox/lib-web-cljc))))
       (is (= tool-sha
-             (get-in (edn-of root "app" "bb.edn")
-                     [:deps 'com.github.hephaistox/tool :git/sha])))
+             (get-in (edn-of root "app" "bb.edn") [:deps 'com.github.hephaistox/tool :git/sha])))
       (is (= core-sha
              (get-in (edn-of root "lib_opti" "deps.edn")
                      [:deps 'com.github.hephaistox/lib-core :git/sha]))))
-    (testing "A sub project taking a sibling sub project of its repo keeps its :local/root"
+    (testing
+      "REQ-BAS-011: a sub project taking a sibling sub project of its repo keeps its :local/root"
       (is (= {:local/root "../lib_web_cljc"}
              (get-in (edn-of root "lib_web" "lib_web_clj" "deps.edn")
                      [:deps 'com.github.hephaistox/lib-web-cljc]))))))
 
 (deftest sub-projects-scanned-test
-  (testing "bb latest scans the sub projects a project takes from its own repo, and pins their deps"
+  (testing
+    "REQ-BAS-001: bb latest scans the sub projects a project takes from its own repo, and pins their deps"
     (let [root (str (fs/create-temp-dir))
           _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
           core-sha (repo root "lib_core" {"deps.edn" {}})
-          _ (repo root "lib_top"
-                  {"deps.edn" {:deps {'com.github.hephaistox/lib-top-sub {:local/root "lib_top_sub"}}},
+          _ (repo root
+                  "lib_top"
+                  {"deps.edn" {:deps {'com.github.hephaistox/lib-top-sub {:local/root
+                                                                          "lib_top_sub"}}}
                    "lib_top_sub/deps.edn" {:deps {'com.github.hephaistox/lib-core
-                                                    {:git/sha "old",
-                                                     :hephaistox/dir "../../lib_core"}}}})]
+                                                  {:git/sha "old"
+                                                   :hephaistox/dir "../../lib_core"}}}})]
       (run-task root "tasks.latest" ["lib_top"])
       (is (= {:local/root "lib_top_sub"}
              (get-in (edn-of root "lib_top" "deps.edn") [:deps 'com.github.hephaistox/lib-top-sub]))
@@ -149,33 +165,40 @@
 (deftest local-when-needed-test
   (let [root (str (fs/create-temp-dir))
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
-        core-sha (repo root "lib_core" {"deps.edn" {}, "src.clj" "core"})
-        opti-sha (repo root "lib_opti"
-                       {"deps.edn" {:deps {'com.github.hephaistox/lib-core
-                                             {:git/sha "old", :hephaistox/dir "../lib_core"}}}})
+        core-sha (repo root
+                       "lib_core"
+                       {"deps.edn" {}
+                        "src.clj" "core"})
+        opti-sha (repo root
+                       "lib_opti"
+                       {"deps.edn" {:deps {'com.github.hephaistox/lib-core {:git/sha "old"
+                                                                            :hephaistox/dir
+                                                                            "../lib_core"}}}})
         tool-sha (repo root "tool" {"deps.edn" {}})
-        _ (repo root "app"
-                {"deps.edn" {:deps {'com.github.hephaistox/lib-opti
-                                      {:git/sha "old", :hephaistox/dir "../lib_opti"},
-                                    'com.github.hephaistox/lib-core
-                                      {:git/sha "old", :hephaistox/dir "../lib_core"}}},
+        _ (repo root
+                "app"
+                {"deps.edn" {:deps {'com.github.hephaistox/lib-opti {:git/sha "old"
+                                                                     :hephaistox/dir "../lib_opti"}
+                                    'com.github.hephaistox/lib-core {:git/sha "old"
+                                                                     :hephaistox/dir
+                                                                     "../lib_core"}}}
                  "bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha "old"}}}})
         _ (doseq [r ["lib_core" "lib_opti" "tool"]] (push! root r))
         app-dep #(get-in (edn-of root "app" "deps.edn") [:deps %])
         opti #(app-dep 'com.github.hephaistox/lib-opti)
         core #(app-dep 'com.github.hephaistox/lib-core)
         tool #(get-in (edn-of root "app" "bb.edn") [:deps 'com.github.hephaistox/tool])]
-    (testing "Clean and pushed, a dependency is pinned on its current commit, not made local"
+    (testing
+      "REQ-BAS-003, REQ-BAS-012: clean and pushed, a dependency is pinned on its current commit, not made local"
       (run-task root "tasks.local" ["app"])
       (is (= opti-sha (:git/sha (opti))))
       (is (nil? (:local/root (opti))))
       (is (= core-sha (:git/sha (core))))
       (is (= tool-sha (:git/sha (tool))) "The tooling of bb.edn as well"))
-    (testing "--all makes every dependency local, as before"
+    (testing "REQ-BAS-004, REQ-BAS-012: --all makes every dependency local"
       (run-task root "tasks.local" ["app" "--all"])
-      (is (= ["../lib_opti" "../lib_core" "../tool"]
-             (map :local/root [(opti) (core) (tool)]))))
-    (testing "A change in progress makes the dependency local, and the ones taking it"
+      (is (= ["../lib_opti" "../lib_core" "../tool"] (map :local/root [(opti) (core) (tool)]))))
+    (testing "REQ-BAS-002: a change in progress makes the dependency local, and the ones taking it"
       (spit (str (fs/path root "lib_core" "src.clj")) "changed")
       (let [out (run-task root "tasks.local" ["app"])]
         (is (= "../lib_core" (:local/root (core))))
@@ -187,11 +210,12 @@
         (is (str/includes? out "its repo has a change in progress"))
         (is (= tool-sha (:git/sha (tool))) "An independent dependency stays pinned"))
       (git (str (fs/path root "lib_core")) "checkout" "-q" "--" "src.clj"))
-    (testing "A change of the pins only (deps.edn, bb.edn) is not a change in progress"
+    (testing "REQ-BAS-002: a change of the pins only (deps.edn, bb.edn) is not a change in progress"
       (run-task root "tasks.local" ["app"])
       (is (= core-sha (:git/sha (core))))
       (is (= opti-sha (:git/sha (opti)))))
-    (testing "A commit not pushed makes the dependency local; bb latest pins it but tells it"
+    (testing
+      "REQ-BAS-002, REQ-BAS-006: a commit not pushed makes the dependency local; bb latest pins it but tells it"
       (let [new-opti (commit! root "lib_opti" "src.clj" "opti")]
         (run-task root "tasks.local" ["app"])
         (is (= "../lib_opti" (:local/root (opti))))
@@ -199,3 +223,28 @@
         (let [out (run-task root "tasks.latest" ["app"])]
           (is (= new-opti (:git/sha (opti))))
           (is (str/includes? out "a commit not pushed")))))))
+
+(deftest unknown-project-test
+  (testing "REQ-VUE-003: an unknown project is told, with the ones available"
+    (let [root (str (fs/create-temp-dir))]
+      (repo root "lib_core" {"deps.edn" {}})
+      (doseq [task ["tasks.local" "tasks.latest" "tasks.dirs" "tasks.status"]]
+        (let [out (run-task root task ["lib_cor"])]
+          (is (str/includes? out "not a valid monorepo git repo") task)
+          (is (str/includes? out "lib_core") task))))))
+
+(deftest round-trip-test
+  (testing
+    "REQ-BAS-013: local then pinned on the same commit, any dependency declaring its url and root is unchanged"
+    (let [text (gen/not-empty gen/string-alphanumeric)
+          res (tc/quick-check 200
+                              (prop/for-all
+                               [sha text url text root text dir text path text]
+                               (let [dep {:git/sha sha
+                                          :git/url url
+                                          :deps/root root
+                                          :hephaistox/url url
+                                          :hephaistox/root root
+                                          :hephaistox/dir dir}]
+                                 (= dep (latest/pinned-dep (local/local-dep dep path) sha)))))]
+      (is (:pass? res) (pr-str (:shrunk res))))))

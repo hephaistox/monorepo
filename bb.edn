@@ -1,45 +1,66 @@
-{:deps {com.github.hephaistox/auto-build {:local/root "auto_build"}},
- :paths ["monorepo/src"],
+{:deps {com.github.hephaistox/auto-build {:local/root "auto_build"}}
+ :paths ["monorepo/src"]
  :tasks
-   {:requires [[clojure.edn :as edn] [clojure.string :as str]],
-    latest
-      {:doc
-         "References of monorepo target and its dependencies are moved to their latest local commit, or to the latest commit of their remote `main` with --remote.",
-       :requires [[auto-build.echo :refer [level1-header]]
-                  [tasks.latest :as tl]],
-       :task (tl/run level1-header *command-line-args*)},
-    test {:doc "Test the monorepo tasks",
-          :extra-paths ["monorepo/test"],
-          :requires [[clojure.test :as t] [tasks.latest-test] [tasks.local-test]
-                     [tasks.propagate-test]],
-          :task (let [{:keys [fail error]} (t/run-tests 'tasks.latest-test
-                                                        'tasks.local-test
-                                                        'tasks.propagate-test)]
-                  (System/exit (if (zero? (+ fail error)) 0 1)))},
-    dirs {:doc
-            "Declares the :hephaistox/dir of the deps of monorepo target and its dependencies lacking it, found by a search of their sibling repo",
-          :requires [[auto-build.echo :refer [level1-header]]
-                     [tasks.dirs :as td]],
-          :task (td/run level1-header *command-line-args*)},
-    local
-      {:doc
-         "References of monorepo target and its dependencies are moved to local version when needed (change in progress, commit not pushed, or one of their dependencies local), else pinned on their current commit; --all moves every one",
-       :requires [[auto-build.echo :refer [level1-header]]
-                  [tasks.local :as tl]],
-       :task (tl/run level1-header *command-line-args*)},
-    propagate
-      {:doc
-         "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested locally), --check tests every project, --dry-run pushes nothing, --watch waits for the CI at the end",
-       :requires [[auto-build.echo :refer [level1-header]]
-                  [tasks.propagate :as tp]],
-       :task (System/exit (tp/run level1-header *command-line-args*))},
-    projects {:doc "List existing projects that are git repo",
-              :requires [[tasks.projects :as tp]
-                         [auto-build.echo :refer [level1-header]]],
-              :task (tp/print-repos level1-header)},
-    status
-      {:doc
-         "Show status of monorepo target project: list non commited modifications and non aligned deps references",
-       :requires [[auto-build.echo :refer [level1-header]]
-                  [tasks.status :as ts]],
-       :task (ts/run level1-header *command-line-args*)}}}
+ {dirs
+  {:doc
+   "Declares the :hephaistox/dir of the deps of monorepo target and its dependencies lacking it, found by a search of their sibling repo"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.dirs :as td]]
+   :task (td/run level1-header *command-line-args*)}
+  format {:doc "Format source code"
+          :requires [[auto-build.tasks.formatting :as task-format]
+                     [auto-build.echo :refer [level1-header]]]
+          :task (System/exit (or (task-format/format level1-header "." (current-task)) 0))}
+  latest
+  {:doc
+   "References of monorepo target and its dependencies are moved to their latest local commit, or to the latest commit of their remote `main` with --remote."
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.latest :as tl]]
+   :task (tl/run level1-header *command-line-args*)}
+  lint {:doc "Lint source code"
+        :requires [[auto-build.tasks.lint :as task-lint] [auto-build.echo :refer [level1-header]]]
+        :task
+        (System/exit
+         (or (task-lint/lint level1-header ["monorepo/src" "monorepo/test"] "." (current-task)) 0))}
+  local
+  {:doc
+   "References of monorepo target and its dependencies are moved to local version when needed (change in progress, commit not pushed, or one of their dependencies local), else pinned on their current commit; --all moves every one"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.local :as tl]]
+   :task (tl/run level1-header *command-line-args*)}
+  projects {:doc "List existing projects that are git repo"
+            :requires [[tasks.projects :as tp] [auto-build.echo :refer [level1-header]]]
+            :task (tp/print-repos level1-header)}
+  propagate
+  {:doc
+   "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested locally), --check tests every project, --dry-run pushes nothing, --watch waits for the CI at the end"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
+   :task (System/exit (tp/run level1-header *command-line-args*))}
+  socle
+  {:doc
+   "Requirements of the socle to classify in specs/socle.edn, with their text and the entry to write"
+   :requires [[auto-build.tasks.socle-registry :as socle-registry]
+              [auto-build.echo :refer [level1-header]]]
+   :task (System/exit (or (socle-registry/pending level1-header "." (current-task)) 0))}
+  socle-check
+  {:doc
+   "Check the references of the specs to the socle, and the conformity registry specs/socle.edn"
+   :requires [[auto-build.tasks.socle :as socle]
+              [auto-build.tasks.socle-registry :as socle-registry]
+              [auto-build.echo :refer [level1-header]]]
+   :task (System/exit
+          (or (socle/check level1-header ".") (socle-registry/check level1-header ".") 0))}
+  status
+  {:doc
+   "Show status of monorepo target project: list non commited modifications and non aligned deps references"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.status :as ts]]
+   :task (ts/run level1-header *command-line-args*)}
+  test {:doc "Test the monorepo tasks"
+        :extra-paths ["monorepo/test"]
+        :requires
+        [[clojure.test :as t] [tasks.latest-test] [tasks.local-test] [tasks.propagate-test]]
+        :task (let [{:keys [fail error]}
+                    (t/run-tests 'tasks.latest-test 'tasks.local-test 'tasks.propagate-test)]
+                (System/exit (if (zero? (+ fail error)) 0 1)))}
+  tidy
+  {:doc
+   "Check the work is over: nothing uncommitted, unpushed, no stray branch, issue or PR, the chain green"
+   :requires [[auto-build.tasks.tidy :as build-tidy] [auto-build.echo :refer [level1-header]]]
+   :task (System/exit (or (build-tidy/tidy level1-header "." "main" []) 0))}}}

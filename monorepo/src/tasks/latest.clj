@@ -2,14 +2,15 @@
   "Pins the hephaistox dependencies of a target project, and of its hephaistox dependencies, on a commit: the
   current commit of their local sibling by default, the latest commit of their `main` branch on their remote with
   `--remote`."
-  (:require [auto-build.os.cmd :as build-cmd]
-            [auto-build.project.cfg-mgt :refer
-             [project-dir extract-project is-git-repo? git-subdir-data]]
-            [auto-build.project.deps :as pd :refer [update-deps-edn]]
-            [auto-build.tasks.maintenance :refer [parse-ls-remote]]
-            [clojure.set]
-            [tasks.common :refer [missing-dir-msg monorepo-deps pushed? sub-project-dirs]]
-            [tasks.projects :refer [print-repos]]))
+  (:require
+   [auto-build.os.cmd            :as build-cmd]
+   [auto-build.project.cfg-mgt   :refer [extract-project git-subdir-data is-git-repo? project-dir]]
+   [auto-build.project.deps      :as    pd
+                                 :refer [update-deps-edn]]
+   [auto-build.tasks.maintenance :refer [parse-ls-remote]]
+   [clojure.set]
+   [tasks.common                 :refer [missing-dir-msg monorepo-deps pushed? sub-project-dirs]]
+   [tasks.projects               :refer [print-repos]]))
 
 (def remote-options
   "Command line options asking for the latest commit of `main` on the remote."
@@ -23,7 +24,9 @@
   [k f]
   (if (contains? @cache k)
     (get @cache k)
-    (let [v (f)] (swap! cache assoc k v) v)))
+    (let [v (f)]
+      (swap! cache assoc k v)
+      v)))
 
 (defn local-sha
   "The current commit of the local repo in `dir`, `nil` if `dir` is unknown or not a repo."
@@ -35,8 +38,7 @@
   [url]
   (cached [:remote url]
           #(let [{:keys [status out-stream]}
-                   (build-cmd/as-string ["git" "ls-remote" url "refs/heads/main"]
-                                        ".")]
+                 (build-cmd/as-string ["git" "ls-remote" url "refs/heads/main"] ".")]
              (when (= :success status) (parse-ls-remote out-stream)))))
 
 (defn dep-url
@@ -57,11 +59,12 @@
   its remote branches: the pin builds here only, until it is pushed."
   [{:keys [errorln]} remote? dep-alias dir sha file]
   (when (and (not remote?) dir sha (not (pushed? dir)))
-    (errorln (format
-               "`%s` (%s) is pinned on `%s`, a commit not pushed: it builds here only, push it (or `git fetch` if it is)"
-               dep-alias
-               file
-               sha))))
+    (errorln
+     (format
+      "`%s` (%s) is pinned on `%s`, a commit not pushed: it builds here only, push it (or `git fetch` if it is)"
+      dep-alias
+      file
+      sha))))
 
 (defn pinned-dep
   "`dep` pinned on `sha`: no more `:local/root`, the declared url and root kept as `:git/url` and `:deps/root`."
@@ -81,51 +84,48 @@
 (defn pin
   "Pins the dependency `dep-alias` of `local-app-dir` on `sha` with `update-fn` (writing `deps.edn` or `bb.edn`),
   telling what is done. Without `sha`, tells it can't be found and leaves the dependency as is."
-  [{:keys [normalln errorln uri-str]} update-fn remote? local-app-dir
-   {:keys [dep-alias dep path]} sha file]
-  (cond (nil? sha) (errorln (format "No %s commit found for `%s` (%s), left as is"
-                                    (if remote? "remote `main`" "local")
-                                    dep-alias
-                                    file)
-                            (if remote?
-                              ""
-                              (str "- " missing-dir-msg)))
-        (and (= sha (:git/sha dep)) (not (:local/root dep)))
-          (normalln (format "`%s` (%s) is already on sha %s"
-                            dep-alias
-                            file
-                            (uri-str sha)))
-        :else (do (normalln (format "`%s` (%s) is moved from %s to sha %s"
-                                    dep-alias
-                                    file
-                                    (if (:local/root dep)
-                                      "its local version"
-                                      (uri-str (:git/sha dep)))
-                                    (uri-str sha)))
-                  (update-fn local-app-dir path (pinned-dep dep sha)))))
+  [{:keys [normalln errorln uri-str]}
+   update-fn
+   remote?
+   local-app-dir
+   {:keys [dep-alias dep path]}
+   sha
+   file]
+  (cond
+    (nil? sha) (errorln (format "No %s commit found for `%s` (%s), left as is"
+                                (if remote? "remote `main`" "local")
+                                dep-alias
+                                file)
+                        (if remote? "" (str "- " missing-dir-msg)))
+    (and (= sha (:git/sha dep)) (not (:local/root dep)))
+    (normalln (format "`%s` (%s) is already on sha %s" dep-alias file (uri-str sha)))
+    :else (do (normalln (format "`%s` (%s) is moved from %s to sha %s"
+                                dep-alias
+                                file
+                                (if (:local/root dep) "its local version" (uri-str (:git/sha dep)))
+                                (uri-str sha)))
+              (update-fn local-app-dir path (pinned-dep dep sha)))))
 
 (defn bb-deps-to-latest
   "Pins the hephaistox tooling dependencies (e.g. `auto-build`) of the `bb.edn` of `local-app-dir`, which is not part
   of the `deps.edn` dependency graph."
   [printers remote? local-app-dir]
-  (doseq [{:keys [dep-alias dep], :as bb-dep}
-            (pd/bb-hephaistox-deps printers local-app-dir)]
+  (doseq [{:keys [dep-alias dep]
+           :as bb-dep}
+          (pd/bb-hephaistox-deps printers local-app-dir)]
     (let [dir (-> dep-alias
                   extract-project
                   project-dir)
           sha (target-sha remote? dep-alias dep dir)]
-      (pin printers
-           (partial pd/update-bb-edn printers)
-           remote?
-           local-app-dir
-           bb-dep
-           sha
-           "bb.edn")
+      (pin printers (partial pd/update-bb-edn printers) remote? local-app-dir bb-dep sha "bb.edn")
       (warn-not-pushed printers remote? dep-alias dir sha "bb.edn"))))
 
 (defn move-to-latest
   "Pins the hephaistox dependencies of `target-dir` and, transitively, of its hephaistox dependencies found locally."
-  [{:keys [normalln uri-str subtitle], :as printers} remote? target-dir]
+  [{:keys [normalln uri-str subtitle]
+    :as printers}
+   remote?
+   target-dir]
   (normalln "Target project:"
             (uri-str target-dir)
             (if remote? "- pinned on the latest commit of `main` on remotes" ""))
@@ -136,9 +136,10 @@
         (subtitle (format "Scan app in directory `%s`, branch `%s`"
                           local-app-dir
                           (:actual-branch (cached [:local local-app-dir]
-                                                  #(git-subdir-data
-                                                     local-app-dir)))))
-        (doseq [{:keys [dep-alias dep dir], :as flat-dep} deps]
+                                                  #(git-subdir-data local-app-dir)))))
+        (doseq [{:keys [dep-alias dep dir]
+                 :as flat-dep}
+                deps]
           (let [sha (target-sha remote? dep-alias dep dir)]
             (pin printers
                  (partial update-deps-edn printers)
@@ -159,7 +160,9 @@
 (defn run
   "Pins the references of the target project, the first argument, on their latest commit: the local one, or the
   remote `main` one with `--remote` (or `-r`)."
-  [{:keys [errorln uri-str], :as printers} cli-args]
+  [{:keys [errorln uri-str]
+    :as printers}
+   cli-args]
   (let [remote? (boolean (some remote-options cli-args))
         target (->> cli-args
                     (remove remote-options)
@@ -167,8 +170,6 @@
                     str)
         target-dir (project-dir target)]
     (if-not (is-git-repo? target-dir)
-      (do (errorln "The target project"
-                   (uri-str target-dir)
-                   "is not a valid monorepo git repo")
+      (do (errorln "The target project" (uri-str target-dir) "is not a valid monorepo git repo")
           (print-repos printers))
       (move-to-latest printers remote? target-dir))))

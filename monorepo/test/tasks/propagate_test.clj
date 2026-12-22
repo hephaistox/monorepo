@@ -1,12 +1,15 @@
 (ns tasks.propagate-test
   "`bb propagate` on a temporary monorepo whose repos push to local bare remotes."
   (:require
-   [babashka.fs      :as fs]
-   [babashka.process :as p]
-   [clojure.edn      :as edn]
-   [clojure.string   :as str]
-   [clojure.test     :refer [deftest is testing]]
-   [tasks.propagate  :as sut]))
+   [babashka.fs                   :as fs]
+   [babashka.process              :as p]
+   [clojure.edn                   :as edn]
+   [clojure.string                :as str]
+   [clojure.test                  :refer [deftest is testing]]
+   [clojure.test.check            :as tc]
+   [clojure.test.check.generators :as gen]
+   [clojure.test.check.properties :as prop]
+   [tasks.propagate               :as sut]))
 
 (defn- git
   [dir & args]
@@ -42,8 +45,11 @@
         bare (str (fs/path remotes (str name ".git")))]
     (fs/create-dirs dir)
     (git dir "init" "-q" "-b" "main")
+    ;; `bb propagate` commits with the identity of the repo: none is set on a CI runner
+    (git dir "config" "user.name" "t")
+    (git dir "config" "user.email" "t@example.invalid")
     (let [sha (commit! dir files "init")]
-      (git "." "init" "-q" "--bare" bare)
+      (git "." "init" "-q" "--bare" "-b" "main" bare)
       (git dir "remote" "add" "origin" bare)
       (git dir "push" "-q" "origin" "main")
       (when (= "landing" name) (git dir "push" "-q" "origin" "main:la"))
@@ -83,7 +89,7 @@
     (str out err)))
 
 (deftest layers-test
-  (testing "A project comes after the projects it depends on, peers sorted"
+  (testing "REQ-PPG-001: a project comes after the projects it depends on, peers sorted"
     (is (= [["build"] ["core"] ["opti" "web"] ["sim"]]
            (sut/layers {"core" #{"build"}
                         "web" #{"build" "core"}
@@ -150,7 +156,7 @@
         core-pin #(get-in (remote-edn remotes %1 %2 %3)
                           [:deps 'com.github.hephaistox/lib-core :git/sha])]
     (testing
-      "A change on the local main of a project is pushed, then each consumer gets its pins in one commit"
+      "REQ-PPG-001 to REQ-PPG-005: a change on the local main of a project is pushed, then each consumer gets its pins in one commit"
       (let [core1 (commit! (fs/path root "lib_core") {"src.clj" "(ns a)"} "change")
             out (propagate root ["lib_core"])
             web1 (remote-sha remotes "lib_web" "main")]
@@ -170,7 +176,8 @@
             "The local checkouts are untouched")
         (is (= other0 (remote-sha remotes "other" "main"))
             "A repo out of the `:projects` is never touched")))
-    (testing "A branch of the change name whose tests fail is not pushed, its consumers skipped"
+    (testing
+      "REQ-PPG-006, REQ-PPG-007: a branch of the change name whose tests fail is not pushed, its consumers skipped"
       (let [web1 (remote-sha remotes "lib_web" "main")
             la1 (remote-sha remotes "landing" "la")
             web-dir (fs/path root "lib_web")]
@@ -188,7 +195,8 @@
           (is (= la1 (remote-sha remotes "landing" "la")))
           (is (str/includes? out "its tests fail"))
           (is (str/includes? out "skipped")))))
-    (testing "Once its tests pass, the adaptation is pushed with the pins, and its consumers follow"
+    (testing
+      "REQ-PPG-006, REQ-PPG-008: once its tests pass, the adaptation is pushed with the pins, and its consumers follow"
       (let [web-dir (fs/path root "lib_web")
             core2 (remote-sha remotes "lib_core" "main")]
         (git web-dir "switch" "-q" "adapt")
@@ -201,3 +209,73 @@
           (is (= (remote-sha remotes "lib_web" "main")
                  (get-in (remote-edn remotes "landing" "la" "deps.edn")
                          [:deps 'com.github.hephaistox/lib-web-sub :git/sha]))))))))
+
+(deftest layers-property-test
+  (testing
+    "REQ-PPG-001: in any graph without cycle, each repo comes once, after all those it depends on"
+    (let [graph-gen (gen/let [n (gen/choose 1 8)
+                              edges (gen/vector (gen/tuple (gen/choose 0 7) (gen/choose 0 7)) 0 20)]
+                      ;; a repo only depends on a smaller one: no cycle
+                      (reduce (fn [g [a b]] (if (< b a (inc n)) (update g a (fnil conj #{}) b) g))
+                              (into {} (for [i (range (inc n))] [i #{}]))
+                              edges))
+          res (tc/quick-check 200
+                              (prop/for-all
+                               [graph graph-gen]
+                               (let [order (vec (apply concat (sut/layers graph (keys graph))))
+                                     rank (zipmap order (range))]
+                                 (and (= (count order) (count graph))
+                                      (= (set order) (set (keys graph)))
+                                      (every? (fn [[r ups]] (every? #(< (rank %) (rank r)) ups))
+                                              graph)))))]
+      (is (:pass? res) (pr-str (:shrunk res))))))
+
+(deftest nothing-pushed-test
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        remotes (fs/path tmp "remotes")
+        _ (fs/create-dirs root)
+        _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+        core0 (repo! root
+                     remotes
+                     "lib_core"
+                     {"deps.edn" {}
+                      "src.clj" "(ns a)"})
+        web0 (repo! root
+                    remotes
+                    "lib_web"
+                    {"deps.edn" {:deps {'com.github.hephaistox/lib-core {:git/sha core0
+                                                                         :hephaistox/dir
+                                                                         "../lib_core"}}}})
+        core-dir (fs/path root "lib_core")
+        untouched? #(and (= %1 (remote-sha remotes "lib_core" "main"))
+                         (= web0 (remote-sha remotes "lib_web" "main")))]
+    (commit! core-dir {"src.clj" "(ns b)"} "local change")
+    (testing "REQ-PPG-011: --dry-run shows the commits and pushes nothing"
+      (let [out (propagate root ["lib_core" "--dry-run"])]
+        (is (str/includes? out ":exit 0") out)
+        (is (str/includes? out "local change"))
+        (is (str/includes? out "lib-core "))
+        (is (untouched? core0))))
+    (testing "REQ-VUE-003: an unknown project is told, with the ones available"
+      (let [out (propagate root ["lib_cor"])]
+        (is (str/includes? out ":exit 1") out)
+        (is (str/includes? out "lib_core, lib_web"))))
+    (let [clone (str (fs/path tmp "clone"))
+          _ (git "." "clone" "-q" (str (fs/path remotes "lib_core.git")) clone)
+          core1 (commit! clone {"src.clj" "(ns c)"} "change from elsewhere")]
+      (git clone "push" "-q" "origin" "main")
+      (testing
+        "REQ-PPG-009, REQ-PPG-012: a local main diverged from the remote is not pushed, its consumers skipped"
+        (let [out (propagate root ["lib_core"])]
+          (is (str/includes? out ":exit 1") out)
+          (is (str/includes? out "has diverged"))
+          (is (str/includes? out "`lib_core` is not pushed"))
+          (is (str/includes? out "Worktrees kept in"))
+          (is (untouched? core1))))
+      (testing "REQ-PPG-009: a branch that doesn't rebase is not pushed"
+        (git core-dir "branch" "conflict")
+        (let [out (propagate root ["lib_core" "--branch" "conflict"])]
+          (is (str/includes? out ":exit 1") out)
+          (is (str/includes? out "doesn't rebase"))
+          (is (untouched? core1)))))))
