@@ -1,5 +1,10 @@
 #+title: Hephaistox monorepo
 
+[[https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml][https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml/badge.svg]]
+
+[[https://github.com/hephaistox/hephaistox/wiki][https://img.shields.io/badge/wiki-hephaistox-blue.svg]] [[https://github.com/hephaistox/hephaistox/discussions][https://img.shields.io/badge/discussions-blue.svg]]
+[[https://github.com/hephaistox/monorepo/tree/main/specs][https://img.shields.io/badge/documentation-blue.svg]]
+
 Makes the Hephaistox projects evolve together. Each project keeps its own git repository, cloned here side by side; this one only holds the =bb= tasks that link them: try a change of a library in the projects using it, then deliver it to all of them.
 
 * Projects
