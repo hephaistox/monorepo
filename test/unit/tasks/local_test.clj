@@ -44,7 +44,7 @@
           :err :string
           :continue true}
          "bb"
-         "-cp" (str (fs/absolutize "monorepo/src") ":" (fs/absolutize "auto_build/src"))
+         "-cp" (str (fs/absolutize "src") ":" (fs/absolutize "auto_build/src"))
          "-e"
          (format
           "(require '[%s :as t] '[auto-build.echo :refer [level1-header]]) (t/run level1-header %s)"

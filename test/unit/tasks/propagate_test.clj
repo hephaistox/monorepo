@@ -80,7 +80,7 @@
        :err :string
        :continue true}
       "bb"
-      "-cp" (str (fs/absolutize "monorepo/src") ":" (fs/absolutize "auto_build/src"))
+      "-cp" (str (fs/absolutize "src") ":" (fs/absolutize "auto_build/src"))
       "-e"
       (format
        "(require '[tasks.propagate :as t] '[auto-build.echo :refer [level1-header]])
@@ -124,8 +124,8 @@
         _ (fs/create-dirs root)
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
         _ (write-files root
-                       {"monorepo/propagate.edn" {:projects ["tool" "lib_core" "lib_web" "landing"]
-                                                  :target-branches {"landing" "la"}}})
+                       {"resources/propagate.edn" {:projects ["tool" "lib_core" "lib_web" "landing"]
+                                                   :target-branches {"landing" "la"}}})
         tool0 (repo! root remotes "tool" {"deps.edn" {}})
         core0 (repo! root remotes "lib_core" {"deps.edn" {}})
         web0 (repo! root

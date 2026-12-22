@@ -1,8 +1,8 @@
 // monorepo — Exigences système
-// Le système nommé dans les énoncés est « le monorepo » : les tâches bb de la racine (bb.edn, monorepo/src).
+// Le système nommé dans les énoncés est « le monorepo » : les tâches bb de la racine (bb.edn, src).
 // Un « projet » est un dépôt git voisin ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
 // projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
-// Une exigence est vérifiée par un test de monorepo/test, ou sa justification dit « Sans test automatisé ».
+// Une exigence est vérifiée par un test de test/unit, ou sa justification dit « Sans test automatisé ».
 // Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL).
 // Une exigence d'un autre projet est citée avec son nom : socle:REQ-CHD-012 (dépôt hephaistox/auto-socle).
 
@@ -163,13 +163,13 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
     source "AC-005-03"
     :: "agora ou vigie sont des dépôts voisins, mais pas des consommateurs à pousser automatiquement"
-    "Le monorepo ne doit pousser que des projets listés dans monorepo/propagate.edn."
+    "Le monorepo ne doit pousser que des projets listés dans resources/propagate.edn."
     priority must
 
   REQ-PPG-005 "Branche cible du projet" : event-driven
     source "AC-005-03"
     :: "landing reçoit ses commits sur la, que sa chaîne promeut sur main sur décision"
-    "Quand un projet est poussé, le monorepo doit le pousser sur la branche que monorepo/propagate.edn lui donne, ou sur
+    "Quand un projet est poussé, le monorepo doit le pousser sur la branche que resources/propagate.edn lui donne, ou sur
      main à défaut."
     priority must
 

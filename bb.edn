@@ -1,5 +1,5 @@
 {:deps {com.github.hephaistox/auto-build {:local/root "auto_build"}}
- :paths ["monorepo/src"]
+ :paths ["src"]
  :tasks
  {dirs
   {:doc
@@ -17,9 +17,8 @@
    :task (tl/run level1-header *command-line-args*)}
   lint {:doc "Lint source code"
         :requires [[auto-build.tasks.lint :as task-lint] [auto-build.echo :refer [level1-header]]]
-        :task
-        (System/exit
-         (or (task-lint/lint level1-header ["monorepo/src" "monorepo/test"] "." (current-task)) 0))}
+        :task (System/exit (or (task-lint/lint level1-header ["src" "test/unit"] "." (current-task))
+                               0))}
   local
   {:doc
    "References of monorepo target and its dependencies are moved to local version when needed (change in progress, commit not pushed, or one of their dependencies local), else pinned on their current commit; --all moves every one"
@@ -53,7 +52,7 @@
    :requires [[auto-build.echo :refer [level1-header]] [tasks.status :as ts]]
    :task (ts/run level1-header *command-line-args*)}
   test {:doc "Test the monorepo tasks"
-        :extra-paths ["monorepo/test"]
+        :extra-paths ["test/unit"]
         :requires
         [[clojure.test :as t] [tasks.latest-test] [tasks.local-test] [tasks.propagate-test]]
         :task (let [{:keys [fail error]}

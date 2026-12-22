@@ -62,7 +62,7 @@
 (def config-file
   "The projects `bb propagate` may push to, `:projects`, all the repos of the monorepo when absent, and the branch
   each one receives its commits on, `:target-branches`, `main` for a project not listed."
-  "monorepo/propagate.edn")
+  "resources/propagate.edn")
 
 (defn read-config
   "The configuration of `bb propagate` in the monorepo at `root`, see [[config-file]]."

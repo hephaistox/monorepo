@@ -52,7 +52,7 @@ When a consumer must be adapted, commit the change and each adaptation on a bran
 | =--branch <name>=     | Brings the branches of that name, rebased and tested                       |
 | =--watch=             | Waits for the CI of the pushed commits at the end                          |
 
-A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and the worktrees are kept to look into it. The projects it may push to, and their branches, are in [[file:monorepo/propagate.edn][propagate.edn]].
+A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and the worktrees are kept to look into it. The projects it may push to, and their branches, are in [[file:resources/propagate.edn][propagate.edn]].
 
 * Development
 | Command            | What it does                                                        |

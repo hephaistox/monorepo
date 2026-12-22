@@ -97,7 +97,7 @@ product "monorepo" {
     horizon short-term
     owner "Mainteneur du monorepo"
     metric {
-      indicator "Dépendances Hephaistox en retard sur la branche main de leur dépôt, parmi les projets de monorepo/propagate.edn"
+      indicator "Dépendances Hephaistox en retard sur la branche main de leur dépôt, parmi les projets de resources/propagate.edn"
       target "0 à la fin de chaque propagation"
       baseline "0 au 2026-12-22, après la propagation d'auto-build"
       measurement "Lecture des sha sur les branches cibles distantes"

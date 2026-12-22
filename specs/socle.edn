@@ -71,6 +71,10 @@
                   :raison "Le dépôt ne contient aucune image"
                   :le "2026-12-22"
                   :lu "0d22ea01b9d5"}
+   "REQ-DPT-007" {:titre "Même structure de dossiers dans chaque projet"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "e6192b83454c"}
    "REQ-EXP-002" {:titre "Licence des ressources livrées"
                   :statut :sans-objet
                   :raison "Le dépôt ne contient ni police, ni image, ni icône"
