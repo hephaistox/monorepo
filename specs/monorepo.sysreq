@@ -1,0 +1,252 @@
+// monorepo — Exigences système
+// Le système nommé dans les énoncés est « le monorepo » : les tâches bb de la racine (bb.edn, monorepo/src).
+// Un « projet » est un dépôt git voisin ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
+// projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
+// Une exigence est vérifiée par un test de monorepo/test, ou sa justification dit « Sans test automatisé ».
+// Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL).
+// Une exigence d'un autre projet est citée avec son nom : socle:REQ-CHD-012 (dépôt hephaistox/auto-socle).
+
+requirements "État des projets" scoped-to EtatDesProjets {
+  prd-source "monorepo.prd"
+
+  REQ-VUE-001 "Liste des projets" : event-driven
+    source "AC-001-01"
+    :: "Le nom d'un projet est celui de son dossier, attendu par toutes les tâches. Sans test automatisé"
+    "Quand on demande les projets, le monorepo doit afficher le nom de chaque dépôt git voisin."
+    priority should
+
+  REQ-VUE-002 "État d'un projet et de ses dépendances" : event-driven
+    source "AC-001-02"
+    :: "Un projet propre peut dépendre d'un autre qui ne l'est pas : on parcourt tout ce dont il dépend, sous-projets
+        compris. Sans test automatisé"
+    "Quand on demande l'état d'un projet, le monorepo doit signaler, pour lui et pour chacune de ses dépendances
+     directes et indirectes, les modifications non commitées, les épinglages différents du commit local et les
+     dépendances prises en local."
+    priority must
+
+  REQ-VUE-003 "Projet inconnu" : unwanted
+    source "AC-001-03"
+    :: "Une faute de frappe ne doit rien modifier, et la réponse doit permettre de la corriger"
+    "Si le projet demandé à une tâche n'est pas un dépôt voisin, alors le monorepo doit le dire et lister les projets
+     disponibles, sans rien modifier."
+    priority must
+}
+
+requirements "Bascule entre local et publié" scoped-to Bascule {
+  prd-source "monorepo.prd"
+
+  REQ-BAS-001 "Parcours des dépendances" : ubiquitous
+    source "US-002 ; US-003"
+    :: "Basculer le seul projet demandé laisserait ses dépendances utiliser une autre version de la même bibliothèque"
+    "Le monorepo doit appliquer une bascule au projet demandé et à chacune de ses dépendances directes et indirectes
+     dont le dossier est déclaré, sous-projets compris."
+    priority must
+
+  REQ-BAS-002 "Local seulement si nécessaire" : event-driven
+    depends-on REQ-BAS-001
+    source "AC-002-01"
+    :: "Prise par son sha, une dépendance ne verrait ni une modification en cours, ni celle d'une de ses propres
+        dépendances ; un commit non poussé ne se construit pas ailleurs. Un changement des seuls deps.edn et bb.edn est
+        un épinglage, pas une modification"
+    "Quand on bascule un projet en local, le monorepo doit prendre en local chaque dépendance dont le dépôt a une
+     modification autre que ses épinglages, dont le commit n'est sur aucune branche distante, ou dont une dépendance
+     est prise en local."
+    priority must
+
+  REQ-BAS-003 "Épinglée sinon" : event-driven
+    depends-on REQ-BAS-002
+    source "AC-002-01"
+    :: "Moins il y a de dépendances locales, moins il en reste à remettre avant de pousser"
+    "Quand on bascule un projet en local, le monorepo doit épingler sur son commit courant chaque dépendance qui n'a
+     pas besoin d'être locale."
+    priority should
+
+  REQ-BAS-004 "Tout en local sur demande" : event-driven
+    source "AC-002-02"
+    :: "Pour commencer à modifier plusieurs dépôts à la fois"
+    "Quand on bascule un projet en local avec l'option --all, le monorepo doit prendre en local chaque dépendance dont
+     le dossier est déclaré."
+    priority should
+
+  REQ-BAS-005 "Épinglage sur le commit local" : event-driven
+    source "AC-003-01"
+    :: "Le retour à des commits après un travail en local"
+    "Quand on épingle un projet, le monorepo doit remplacer chaque dépendance par le commit courant de son dossier."
+    priority must
+
+  REQ-BAS-006 "Commit non poussé signalé" : unwanted
+    depends-on REQ-BAS-005
+    source "AC-003-02"
+    :: "Un tel épinglage ne se construit que sur ce poste. Les branches distantes sont celles connues localement, que
+        git fetch rafraîchit"
+    "Si une dépendance est épinglée sur un commit local qui n'est sur aucune branche distante, alors le monorepo doit
+     le signaler."
+    priority must
+
+  REQ-BAS-007 "Épinglage sur la branche main distante" : event-driven
+    source "AC-003-01"
+    :: "Ne prendre que des commits publiés, quel que soit l'état des dossiers locaux"
+    "Quand on épingle un projet avec l'option --remote, le monorepo doit épingler chaque dépendance sur le dernier
+     commit de la branche main de son dépôt distant."
+    priority must
+
+  REQ-BAS-008 "Commit introuvable" : unwanted
+    source "AC-003-03"
+    :: "Un dépôt illisible ou un dossier non déclaré ne doit pas produire un épinglage faux"
+    "Si le commit d'une dépendance ne peut pas être trouvé, alors le monorepo doit le signaler et laisser cette
+     dépendance telle quelle."
+    priority must
+
+  REQ-BAS-009 "Dossier jamais deviné" : unwanted
+    source "AC-004-02"
+    :: "Un nom ressemblant ferait prendre un autre dossier sans que cela se voie"
+    "Si une dépendance ne déclare pas son dossier, alors le monorepo ne doit pas la prendre en local et doit dire comment
+     le déclarer."
+    priority must
+
+  REQ-BAS-010 "Déclaration des dossiers manquants" : event-driven
+    source "AC-004-01"
+    :: "auto-core est dans auto_core, auto-web-cljc dans le sous-projet auto_web/auto_web_cljc"
+    "Quand on demande de déclarer les dossiers d'un projet, le monorepo doit écrire celui de chaque dépendance qui n'en
+     a pas, quand un seul dossier voisin porte son nom, et signaler les autres."
+    priority should
+
+  REQ-BAS-011 "Sous-projets jamais épinglés" : ubiquitous
+    source "Constraint: Dépôts indépendants"
+    :: "Un sous-projet est au même commit que le projet qui le contient : l'épingler le ferait diverger de lui"
+    "Le monorepo ne doit jamais remplacer par un commit une dépendance d'un projet vers un dossier de son propre dépôt."
+    priority must
+
+  REQ-BAS-012 "Outillage basculé aussi" : ubiquitous
+    source "AC-002-03"
+    :: "auto-build n'est déclaré que dans le bb.edn des projets, hors du graphe des deps.edn : sans règle propre, il
+        serait oublié"
+    "Le monorepo doit appliquer chaque bascule aussi aux dépendances Hephaistox du bb.edn de chaque projet parcouru."
+    priority must
+
+  REQ-BAS-013 "Aller-retour sans perte" : ubiquitous
+    depends-on REQ-BAS-002, REQ-BAS-005
+    source "US-002 ; US-003"
+    :: "L'adresse du dépôt et le sous-dossier déclarés servent au retour ; les perdre rendrait l'épinglage illisible
+        ailleurs"
+    "Le monorepo doit rendre, pour toute dépendance qui déclare son adresse et son sous-dossier, la même dépendance
+     après une bascule en local suivie d'un épinglage sur le même commit."
+    priority must
+}
+
+requirements "Propagation" scoped-to Propagation {
+  prd-source "monorepo.prd"
+
+  REQ-PPG-001 "Ordre des dépendances" : ubiquitous
+    source "AC-005-01"
+    :: "Un projet qui dépend de deux projets modifiés est épinglé une fois, après les deux"
+    "Le monorepo doit propager une modification au projet modifié puis à chaque projet autorisé qui en dépend,
+     directement ou non, chacun après tous ceux dont il dépend."
+    priority must
+
+  REQ-PPG-002 "Un commit par consommateur" : event-driven
+    depends-on REQ-PPG-001
+    source "AC-005-01"
+    :: "Un commit à lire et à annuler. Les fichiers partagés, listés dans ext_src.edn, doivent venir du commit épinglé"
+    "Quand un consommateur est traité, le monorepo doit réunir en un seul commit ses nouveaux épinglages et la copie
+     des fichiers qu'il partage."
+    priority must
+
+  REQ-PPG-003 "Travail en cours intact" : ubiquitous
+    source "AC-005-02"
+    :: "La propagation se lance pendant qu'on travaille ailleurs : tout se fait dans des copies de travail temporaires,
+        tirées des branches distantes"
+    "Le monorepo ne doit modifier, pendant une propagation, ni les fichiers, ni la branche courante, ni les branches
+     locales d'aucun projet."
+    priority must
+
+  REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
+    source "AC-005-03"
+    :: "agora ou vigie sont des dépôts voisins, mais pas des consommateurs à pousser automatiquement"
+    "Le monorepo ne doit pousser que des projets listés dans monorepo/propagate.edn."
+    priority must
+
+  REQ-PPG-005 "Branche cible du projet" : event-driven
+    source "AC-005-03"
+    :: "landing reçoit ses commits sur la, que sa chaîne promeut sur main sur décision"
+    "Quand un projet est poussé, le monorepo doit le pousser sur la branche que monorepo/propagate.edn lui donne, ou sur
+     main à défaut."
+    priority must
+
+  REQ-PPG-006 "Tests avant le push" : event-driven
+    source "AC-006-01"
+    :: "Une adaptation est toujours testée ; un simple ré-épinglage l'est sur demande, sa chaîne le testant de toute façon"
+    "Quand un projet a une branche du nom de la modification, ou que l'option --check est donnée, le monorepo ne doit le
+     pousser que si bb gha y réussit."
+    priority must
+
+  REQ-PPG-007 "Projet en échec laissé intact" : unwanted
+    source "AC-006-02"
+    :: "Un projet non poussé garde ses épinglages, donc marche encore ; pousser ceux qui en dépendent mélangerait deux
+        versions"
+    "Si un projet ne peut pas être poussé, alors le monorepo doit laisser sa branche distante telle quelle, laisser de
+     côté chaque projet qui en dépend et rendre un code d'échec."
+    priority must
+
+  REQ-PPG-008 "Adaptation livrée avec la modification" : event-driven
+    source "AC-006-03"
+    :: "Une modification cassante et ses adaptations portent le même nom de branche dans chaque dépôt"
+    "Quand une branche est donnée par l'option --branch, le monorepo doit la rebaser sur la branche cible de chaque
+     projet qui l'a, puis y ajouter les épinglages."
+    priority must
+
+  REQ-PPG-009 "Conflit ou divergence" : unwanted
+    depends-on REQ-PPG-007
+    source "AC-006-02"
+    :: "Un conflit se résout à la main, dans le dépôt concerné"
+    "Si la branche donnée ne se rebase pas sans conflit, ou si la branche cible locale du projet modifié a divergé de la
+     distante, alors le monorepo doit traiter ce projet comme en échec."
+    priority must
+
+  REQ-PPG-010 "Push refusé" : unwanted
+    source "AC-005-01"
+    :: "Un commit a pu arriver entre-temps sur la branche cible. Sans test automatisé"
+    "Si un push est refusé, alors le monorepo doit rebaser le projet sur sa branche cible et pousser une seconde fois
+     avant de le considérer en échec."
+    priority should
+
+  REQ-PPG-011 "Essai sans push" : event-driven
+    source "AC-007-01"
+    :: "Voir les commits avant de les publier ; sans tests, car ils ne pourraient pas lire des commits non poussés"
+    "Quand l'option --dry-run est donnée, le monorepo doit afficher le commit de chaque projet sans rien pousser."
+    priority should
+
+  REQ-PPG-012 "Bilan" : event-driven
+    source "AC-007-02"
+    :: "Après un échec, les copies de travail servent à comprendre ; sinon elles sont retirées"
+    "Quand une propagation se termine, le monorepo doit donner chaque commit poussé et chaque projet laissé de côté avec
+     sa raison, et garder les copies de travail si un projet est en échec."
+    priority must
+
+  REQ-PPG-013 "Attente des chaînes d'intégration" : event-driven
+    source "AC-007-03"
+    :: "Sans test automatisé : dépend de GitHub"
+    "Quand l'option --watch est donnée, le monorepo doit attendre au plus 40 minutes la fin des chaînes d'intégration
+     des commits poussés et rendre un code d'échec si l'une échoue ou n'est pas terminée."
+    priority could
+}
+
+requirements "Outillage" scoped-to Outillage {
+  prd-source "monorepo.prd"
+
+  REQ-OTL-001 "auto-build du dossier voisin" : ubiquitous
+    source "Constraint: Outillage pris en local"
+    :: "Dérogation à socle:REQ-MAJ-009 et socle:REQ-CHD-012 : la racine sert à faire évoluer l'outillage, elle doit
+        tourner sur sa version en cours. Rien n'est livré à partir d'elle, et aucun projet n'en dépend"
+    "Le monorepo doit exécuter ses tâches avec l'auto-build du dossier voisin auto_build, et non avec un commit épinglé."
+    priority must
+
+  REQ-OTL-002 "Chaîne sur l'outillage publié" : event-driven
+    depends-on REQ-OTL-001
+    source "Constraint: Outillage pris en local ; Constraint: Socle"
+    :: "Un clone neuf n'a pas de dossier auto_build : la chaîne le récupère. Les versions de ses outils sont celles
+        qu'auto-build fixe et tient à jour, sans copie à maintenir ici. Vérifiée hors test : lecture du workflow"
+    "Quand un changement est poussé, la chaîne du monorepo doit le vérifier avec le dernier commit de la branche main
+     d'auto-build et les versions d'outils que ce commit fixe."
+    priority must
+}

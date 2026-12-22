@@ -1,0 +1,266 @@
+// monorepo — Fiche produit
+// Le projet qui regroupe les dépôts Hephaistox et les fait évoluer ensemble : ses tâches bb, pas les projets qu'il
+// contient, qui ont chacun leurs specs.
+// Pas de modèle de domaine (.domain) ni d'architecture (.arch) : quelques scripts babashka, sans métier.
+// Les fonctionnalités décrivent l'existant : leur statut est delivered.
+
+product "monorepo" {
+
+  vision "Faire évoluer ensemble des projets Hephaistox qui vivent chacun dans leur dépôt, comme s'ils n'en formaient qu'un :
+          essayer une modification d'une bibliothèque chez ses consommateurs sans la publier, puis la leur livrer en
+          une commande, sans jamais casser un projet."
+
+  problem {
+    situation "Chaque projet Hephaistox a son dépôt git, son historique et sa chaîne d'intégration. Les projets dépendent
+               les uns des autres par le sha d'un commit (:git/sha), écrit dans leur deps.edn, et tous prennent
+               l'outillage auto-build par leur bb.edn."
+    complication "Modifier une bibliothèque demande de basculer ses consommateurs sur la version locale, puis de
+                  réécrire les sha à la main, dépôt après dépôt, dans l'ordre des dépendances. Un oubli laisse un projet
+                  sur une ancienne version, ou l'épingle sur un commit que personne d'autre ne peut lire."
+    question "Comment garder des dépôts indépendants, tout en propageant une modification à tous ses consommateurs sans
+              erreur ni travail répétitif ?"
+  }
+
+  non-goals {
+    "Réunir les projets dans un seul dépôt — chacun garde son historique, sa chaîne et sa licence"
+    "Construire, tester ou publier un projet — cela relève d'auto-build, que chaque projet utilise"
+    "Mettre à jour les dépendances externes des projets — chacun le fait par sa chaîne"
+    "Mettre un site en production — landing reçoit les commits sur la, sa promotion sur main reste une décision à part"
+    "Servir des dépôts hors Hephaistox — les coordonnées com.github.hephaistox et les noms des dossiers sont des conventions"
+  }
+
+  persona "Mainteneur des projets Hephaistox" {
+    role "Développeur qui fait évoluer une ou plusieurs bibliothèques et les projets qui les utilisent"
+    goals {
+      "Essayer une modification chez les consommateurs avant de la pousser"
+      "Livrer une modification à tous ses consommateurs en une commande"
+      "Savoir à tout moment si les projets sont alignés"
+    }
+    frustrations {
+      "Des sha à recopier à la main, dans le bon ordre"
+      "Un projet épinglé sur un commit jamais poussé, qui ne se construit que sur un poste"
+      "Une opération sur plusieurs dépôts qui dérange le travail en cours"
+    }
+    context "Travaille en ligne de commande avec babashka, sous macOS ou Linux, seul ou avec un assistant de code, les dépôts clonés côte à côte"
+    weight primary
+  }
+
+  job "Essayer une modification chez ses consommateurs" {
+    persona "Mainteneur des projets Hephaistox"
+    statement "Quand je modifie une bibliothèque,
+               je veux que les projets qui l'utilisent prennent ma version locale,
+               afin de voir l'effet de la modification sans la commiter."
+    type functional
+    importance critical
+    satisfaction adequately-served
+    desired-outcomes {
+      "Minimiser le nombre de dépendances basculées sans nécessité" {
+        importance medium
+        current-satisfaction high
+      }
+    }
+  }
+
+  job "Livrer une modification à tous ses consommateurs" {
+    persona "Mainteneur des projets Hephaistox"
+    statement "Quand une modification d'une bibliothèque est prête,
+               je veux la pousser et ré-épingler chaque projet qui en dépend,
+               afin qu'aucun ne reste sur une ancienne version."
+    type functional
+    importance critical
+    satisfaction adequately-served
+    related-to "Essayer une modification chez ses consommateurs"
+    desired-outcomes {
+      "Minimiser le temps entre une modification prête et sa présence chez tous ses consommateurs" {
+        importance high
+        current-satisfaction high
+      }
+      "Minimiser le risque de casser un consommateur" {
+        importance high
+        current-satisfaction medium
+      }
+    }
+  }
+
+  job "Savoir où en sont les projets" {
+    persona "Mainteneur des projets Hephaistox"
+    statement "Quand je reprends le travail ou m'apprête à pousser,
+               je veux voir ce qui n'est pas commité et les dépendances qui ne sont pas alignées,
+               afin de ne rien oublier."
+    type functional
+    importance important
+    satisfaction adequately-served
+  }
+
+  goal "Projets alignés" {
+    statement "Chaque projet que la propagation peut pousser est épinglé sur le dernier commit publié de ses dépendances Hephaistox"
+    horizon short-term
+    owner "Mainteneur du monorepo"
+    metric {
+      indicator "Dépendances Hephaistox en retard sur la branche main de leur dépôt, parmi les projets de monorepo/propagate.edn"
+      target "0 à la fin de chaque propagation"
+      baseline "0 au 2026-12-22, après la propagation d'auto-build"
+      measurement "Lecture des sha sur les branches cibles distantes"
+    }
+  }
+
+  hypothesis "Une propagation en une commande garde les projets alignés" {
+    intervention "Pousser, ré-épingler et commiter chez tous les consommateurs en une commande"
+    expected-outcome "Aucun projet ne reste en retard après une modification partagée"
+    mechanism "L'écart naît d'un geste répétitif oublié ; la commande suit elle-même l'ordre des dépendances"
+    validation-method "Relever les épinglages en retard après chaque propagation"
+    status testing
+    proposes "FEAT-003"
+    predicts "Projets alignés"
+  }
+
+  feature FEAT-001 "État des projets" {
+    summary "Lister les projets, et dire pour l'un d'eux et ses dépendances ce qui n'est ni commité ni aligné"
+    persona "Mainteneur des projets Hephaistox"
+    value-proposition "Un seul regard au lieu d'un git status par dépôt"
+    priority should
+    status delivered
+    addresses "Savoir où en sont les projets"
+    advances "Projets alignés"
+    stories {
+      US-001 "En tant que mainteneur, je veux connaître l'état d'un projet et de ses dépendances,
+              afin de savoir si je peux pousser." {
+        acceptance-criteria {
+          AC-001-01 "Les dépôts disponibles sont listés"
+          AC-001-02 "Les modifications non commitées, les épinglages en retard et les dépendances locales sont signalés, pour le projet et ses dépendances"
+          AC-001-03 "Un projet inconnu est signalé, avec la liste de ceux qui existent"
+        }
+      }
+    }
+  }
+
+  feature FEAT-002 "Bascule des dépendances entre local et publié" {
+    summary "Faire pointer les dépendances d'un projet sur les dossiers voisins, ou les épingler sur un commit"
+    persona "Mainteneur des projets Hephaistox"
+    value-proposition "Essayer une modification partout sans la commiter, puis revenir à des commits en une commande"
+    priority must
+    status delivered
+    addresses "Essayer une modification chez ses consommateurs"
+    advances "Projets alignés"
+    non-goals {
+      "Commiter ou pousser — la bascule ne fait qu'écrire deps.edn et bb.edn"
+    }
+    stories {
+      US-002 "En tant que mainteneur, je veux prendre en local les dépendances que je modifie,
+              afin de voir leur effet sans les commiter." {
+        acceptance-criteria {
+          AC-002-01 "Une dépendance modifiée, non poussée, ou qui dépend d'une dépendance locale, est prise en local ; les autres sont épinglées"
+          AC-002-02 "Une option prend toutes les dépendances en local"
+          AC-002-03 "L'outillage auto-build du bb.edn suit les mêmes règles"
+        }
+      }
+      US-003 "En tant que mainteneur, je veux épingler les dépendances sur leur dernier commit,
+              afin de pousser un projet qui se construit partout." {
+        acceptance-criteria {
+          AC-003-01 "Les dépendances sont épinglées sur le commit local, ou sur celui de la branche main distante"
+          AC-003-02 "Un épinglage sur un commit non poussé est signalé"
+          AC-003-03 "Une dépendance dont le commit est introuvable est signalée et laissée telle quelle"
+        }
+      }
+      US-004 "En tant que mainteneur, je veux que le dossier de chaque dépendance soit déclaré,
+              afin que la bascule n'ait rien à deviner." {
+        acceptance-criteria {
+          AC-004-01 "Les dossiers manquants sont trouvés et écrits quand un seul convient"
+          AC-004-02 "Une dépendance sans dossier déclaré n'est jamais basculée en local"
+        }
+      }
+    }
+  }
+
+  feature FEAT-003 "Propagation d'une modification" {
+    summary "Pousser un projet, puis ré-épingler, commiter et pousser chaque projet qui en dépend, dans l'ordre"
+    persona "Mainteneur des projets Hephaistox"
+    value-proposition "Une modification partagée arrive chez tous ses consommateurs sans travail répétitif, et sans en casser un"
+    priority must
+    status delivered
+    addresses "Livrer une modification à tous ses consommateurs"
+    advances "Projets alignés"
+    tested-by "Une propagation en une commande garde les projets alignés"
+    non-goals {
+      "Attendre la chaîne d'intégration d'un projet avant de passer au suivant — l'option --watch ne l'attend qu'à la fin"
+      "Résoudre un conflit — le projet est laissé tel quel, et signalé"
+    }
+    stories {
+      US-005 "En tant que mainteneur, je veux propager une modification en une commande,
+              afin qu'aucun consommateur ne soit oublié." {
+        acceptance-criteria {
+          AC-005-01 "Chaque consommateur est traité après tous ceux dont il dépend, et reçoit un seul commit"
+          AC-005-02 "Les copies de travail et les branches locales ne sont pas touchées"
+          AC-005-03 "Seuls les projets autorisés sont poussés, chacun sur sa branche cible"
+        }
+      }
+      US-006 "En tant que mainteneur, je veux qu'un consommateur que la modification casse ne soit pas poussé,
+              afin qu'il continue de marcher." {
+        acceptance-criteria {
+          AC-006-01 "Un projet peut être testé avant d'être poussé"
+          AC-006-02 "Un projet en échec garde ses épinglages, et ceux qui en dépendent sont laissés de côté"
+          AC-006-03 "L'adaptation d'un consommateur, sur une branche du même nom que la modification, est livrée avec elle"
+        }
+      }
+      US-007 "En tant que mainteneur, je veux voir l'effet d'une propagation avant et après,
+              afin de la lancer sans crainte." {
+        acceptance-criteria {
+          AC-007-01 "Un essai montre les commits sans rien pousser"
+          AC-007-02 "Le bilan dit ce qui est poussé, laissé de côté, et pourquoi"
+          AC-007-03 "Sur demande, la commande attend le résultat des chaînes d'intégration"
+        }
+      }
+    }
+  }
+
+  assumption "Les tests d'un projet disent s'il est cassé" {
+    statement "Un projet dont bb gha réussit après ré-épinglage fonctionne avec la nouvelle version"
+    impact-if-wrong "Une régression arrive sur la branche cible d'un consommateur sans être vue"
+    validation-plan "Pour chaque régression trouvée après une propagation, regarder si un test aurait dû la voir"
+    status unvalidated
+    underpins "FEAT-003"
+  }
+
+  risk "Propagation d'une modification cassante sans --check" {
+    statement "Sans --check, les projets sans branche d'adaptation sont poussés sans test local : seule leur chaîne d'intégration voit la casse, après le push"
+    likelihood medium
+    impact medium
+    mitigation mitigate
+    owner "Mainteneur du monorepo"
+    threatens "Projets alignés"
+  }
+
+  constraint "Dépôts indépendants" {
+    statement "Chaque projet est un dépôt à part : une modification qui en touche plusieurs demande un commit et un push dans chacun"
+    source organizational
+    constrains "FEAT-001", "FEAT-002", "FEAT-003"
+  }
+
+  constraint "Outillage pris en local" {
+    statement "Les tâches de la racine tournent sur l'auto-build du dossier voisin, pour qu'une modification de l'outillage serve aussitôt"
+    source technical
+    constrains "FEAT-001", "FEAT-002", "FEAT-003"
+  }
+
+  constraint "Linux et macOS" {
+    statement "Les tâches appellent git et des outils Unix ; Windows n'est pas pris en charge"
+    source technical
+    constrains "FEAT-001", "FEAT-002", "FEAT-003"
+  }
+
+  constraint "Socle" {
+    statement "La racine adopte socle_depot.sysreq du socle (dépôt public hephaistox/auto-socle) ; specs/socle.edn classe
+               chacune de ses exigences. Elle n'est ni une application ni une bibliothèque : elle s'utilise depuis son
+               dépôt cloné et n'est jamais livrée"
+    source organizational
+    constrains "FEAT-001", "FEAT-002", "FEAT-003"
+  }
+
+  release "Tâches du monorepo" {
+    target-date "2026-12-22"
+    theme "Voir, basculer et propager"
+    status shipped
+    includes { "FEAT-001" "FEAT-002" "FEAT-003" }
+    exit-criteria { "bb test réussit" }
+  }
+}

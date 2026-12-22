@@ -1,0 +1,148 @@
+{:adopte ["socle_depot.sysreq"]
+ :exigences
+ {"socle_depot.sysreq"
+  {"REQ-CHD-001" {:titre "Livraison par la chaîne seulement"
+                  :statut :sans-objet
+                  :raison
+                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
+                  :le "2026-12-22"
+                  :lu "f7e5948b63a2"}
+   "REQ-CHD-002" {:titre "Tests réussis avant de livrer"
+                  :statut :sans-objet
+                  :raison
+                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
+                  :le "2026-12-22"
+                  :lu "1bbdf77db2cd"}
+   "REQ-CHD-003" {:titre "Contenu livré contrôlé"
+                  :statut :sans-objet
+                  :raison
+                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
+                  :le "2026-12-22"
+                  :lu "ddb1bac47a56"}
+   "REQ-CHD-011" {:titre "Téléchargements qui résistent aux refus passagers"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "36779601f262"}
+   "REQ-CHD-012"
+   {:titre "Outils de la chaîne à version fixée"
+    :statut :derogation
+    :par "REQ-OTL-001"
+    :le "2026-12-22"
+    :raison
+    "Les versions des outils sont fixées par auto-build, dont la chaîne prend le dernier commit : une copie ici serait à tenir à jour pour rien"
+    :lu "4bcefec472f7"}
+   "REQ-CHD-015" {:titre "Essai avant la livraison"
+                  :statut :sans-objet
+                  :raison
+                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
+                  :le "2026-12-22"
+                  :lu "b9fe6d0c5f66"}
+   "REQ-COD-001" {:titre "Code sans historique des modifications"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "bc96822f00fb"}
+   "REQ-COD-002" {:titre "Bibliothèques de l'organisation d'abord"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "a5fd653cfd45"}
+   "REQ-DPT-001" {:titre "Chaque changement vérifié"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "c420d42bb2b5"}
+   "REQ-DPT-002" {:titre "Licence déclarée"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "167d8b21514b"}
+   "REQ-DPT-003" {:titre "Dépendances utilisées seulement"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "6e1ec0036c51"}
+   "REQ-DPT-004" {:titre "Conformité au socle tenue à jour"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "71f14a067a74"}
+   "REQ-DPT-005" {:titre "Dépôt propre en fin de travail"
+                  :statut :ecart
+                  :issue 9
+                  :le "2026-12-22"
+                  :lu "8a79c29ac284"}
+   "REQ-DPT-006" {:titre "Images livrées sans donnée personnelle cachée"
+                  :statut :sans-objet
+                  :raison "Le dépôt ne contient aucune image"
+                  :le "2026-12-22"
+                  :lu "0d22ea01b9d5"}
+   "REQ-EXP-002" {:titre "Licence des ressources livrées"
+                  :statut :sans-objet
+                  :raison "Le dépôt ne contient ni police, ni image, ni icône"
+                  :le "2026-12-22"
+                  :lu "e42007c3754d"}
+   "REQ-LIV-003" {:titre "Pas de dépendance inutile livrée"
+                  :statut :sans-objet
+                  :raison
+                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
+                  :le "2026-12-22"
+                  :lu "f33eb56854c2"}
+   "REQ-LIV-005"
+   {:titre "Spécifications publiées à chaque livraison"
+    :statut :sans-objet
+    :raison
+    "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée ; ses specs se lisent dans le dépôt, specs/"
+    :le "2026-12-22"
+    :lu "fd4fe7c597be"}
+   "REQ-MAJ-001" {:titre "Mise à jour des dépendances"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "5a3e419f741d"}
+   "REQ-MAJ-002" {:titre "Mises à jour proposées chaque semaine"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "746f01d1a768"}
+   "REQ-MAJ-003" {:titre "Correctifs de sécurité proposés automatiquement"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "5451af40da0b"}
+   "REQ-MAJ-004"
+   {:titre "Failles cherchées à chaque changement"
+    :statut :sans-objet
+    :raison
+    "La racine ne déclare aucune dépendance externe : sa seule dépendance, auto-build, cherche les failles des siennes et de ses outils dans sa propre chaîne"
+    :le "2026-12-22"
+    :lu "6ee54855932b"}
+   "REQ-MAJ-005" {:titre "Mise à jour vérifiée avant d'être fusionnée"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "15cd4f1c5c85"}
+   "REQ-MAJ-006" {:titre "Mise à jour validée fusionnée sur la branche d'intégration"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "6eabe56602bf"}
+   "REQ-MAJ-007" {:titre "Délai avant d'adopter une version externe"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "727f6356942e"}
+   "REQ-MAJ-008" {:titre "Chaîne d'intégration hors de portée des mises à jour automatiques"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "85793f7bbfaa"}
+   "REQ-MAJ-009"
+   {:titre "Dépendances internes à jour exigées sur la branche d'intégration"
+    :statut :derogation
+    :par "REQ-OTL-001"
+    :le "2026-12-22"
+    :raison
+    "La racine sert à faire évoluer l'outillage : elle tourne sur l'auto-build du dossier voisin, en local même sur main"
+    :lu "61054d0cd02c"}
+   "REQ-SEC-012" {:titre "Aucun secret exposé"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "a5bc6c4b751c"}
+   "REQ-SEC-014" {:titre "Pas de dépendance vulnérable livrée"
+                  :statut :sans-objet
+                  :raison
+                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
+                  :le "2026-12-22"
+                  :lu "fd38f6369120"}
+   "REQ-STR-001" {:titre "Tests par propriété pour ce qui vaut pour toute entrée"
+                  :statut :tenue
+                  :le "2026-12-22"
+                  :lu "daa74c1d8720"}}}}
