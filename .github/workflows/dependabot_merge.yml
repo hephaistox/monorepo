@@ -1,0 +1,31 @@
+name: Dependabot merge
+# A Dependabot pull request is merged on main as soon as « Commit validation » succeeds on its head commit
+# (socle:REQ-MAJ-005, socle:REQ-MAJ-006). This workflow runs afterwards, with a token that can merge.
+on:
+  workflow_run:
+    workflows: ['Commit validation']
+    types: [completed]
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Merge the validated Dependabot pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --author 'app/dependabot' --state open \
+                 --json number,headRefOid -q ".[] | select(.headRefOid == \"$SHA\") | .number")
+          if [ -z "$pr" ]; then echo "No open Dependabot pull request on $BRANCH at $SHA"; exit 0; fi
+          gh pr merge "$pr" --rebase --delete-branch --match-head-commit "$SHA" -R "$GITHUB_REPOSITORY"
+          # The merge, made by the token of this workflow, triggers no workflow: main is validated by hand
+          gh workflow run commit_validation.yml --ref main -R "$GITHUB_REPOSITORY"
