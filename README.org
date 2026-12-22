@@ -1,3 +1,70 @@
-#+title: Readme
+#+title: Hephaistox monorepo
 
-Monorepo ease the management of multiple projects in a row.
+Makes the Hephaistox projects evolve together. Each project keeps its own git repository, cloned here side by side; this one only holds the =bb= tasks that link them: try a change of a library in the projects using it, then deliver it to all of them.
+
+* Projects
+| Project               | Role                                       | Depends on                     |
+|-----------------------+--------------------------------------------+--------------------------------|
+| =auto_build=          | Tooling: build, checks, release            |                                |
+| =auto_core=           | Core utilities                             |                                |
+| =auto_opti=           | Optimization                               | =auto_core=                    |
+| =auto_web=            | Web applications                           | =auto_core=                    |
+| =auto_js=             | Job shop scheduling (set aside for now)    | =auto_opti=                    |
+| =auto_sim=            | Discrete event simulation                  | =auto_core=, =auto_opti=, =auto_web= |
+| =landing=             | Public website                             | =auto_web=                     |
+| =auto-socle=          | Requirements common to all projects        |                                |
+| =auto-network-design= | Robustness of logistics networks (specs)   |                                |
+| =agora=, =vigie=      | Applications, never pushed by =propagate=  |                                |
+
+Every project also takes =auto_build=, by its =bb.edn=.
+
+* Setup
+Clone with an ssh key, =auto_build= first as the tasks run on it:
+#+begin_src sh
+git clone git@github.com:hephaistox/monorepo.git hephaistox && cd hephaistox
+git clone git@github.com:hephaistox/auto-build.git auto_build
+git clone git@github.com:hephaistox/auto-core.git auto_core # and so on, a directory per project
+#+end_src
+
+* Commands
+=<p>= is the directory of a project.
+
+| Command                    | What it does                                                                                   |
+|----------------------------+------------------------------------------------------------------------------------------------|
+| =bb projects=              | Lists the projects                                                                             |
+| =bb status <p>=            | Uncommitted changes, late pins and local dependencies of =<p>= and its dependencies            |
+| =bb local <p>=             | Takes from their directory the dependencies that need it, pins the others; =--all= for every one |
+| =bb latest <p>=            | Pins the dependencies on their local commit; =--remote= on the =main= of their remote           |
+| =bb dirs <p>=              | Declares the missing =:hephaistox/dir= of the dependencies                                     |
+| =bb propagate <p>=         | Pushes =<p>=, then pins, commits and pushes each project depending on it                       |
+
+** A change across projects
+1. =bb local landing=, then change =auto_web= and see the effect in =landing=.
+2. Commit the change on the =main= of =auto_web=.
+3. =bb propagate auto_web --dry-run= shows the commits, =bb propagate auto_web= pushes them.
+
+When a consumer must be adapted, commit the change and each adaptation on a branch of the same name in their repositories, then =bb propagate auto_web --branch <name>=.
+
+| Option of =propagate= | Effect                                                                     |
+|-----------------------+----------------------------------------------------------------------------|
+| =--dry-run=           | Shows the commits, pushes nothing                                          |
+| =--check=             | Tests each project (=bb gha=) before its push                              |
+| =--branch <name>=     | Brings the branches of that name, rebased and tested                       |
+| =--watch=             | Waits for the CI of the pushed commits at the end                          |
+
+A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and the worktrees are kept to look into it. The projects it may push to, and their branches, are in [[file:monorepo/propagate.edn][propagate.edn]].
+
+* Development
+| Command            | What it does                                                        |
+|--------------------+---------------------------------------------------------------------|
+| =bb test=          | Tests of the tasks                                                  |
+| =bb format=, =bb lint= | Format and lint                                                 |
+| =bb socle-check=   | Conformity to the socle; =bb socle= lists what is left to classify  |
+| =bb tidy=          | Nothing left behind once a work is over                             |
+
+What the tasks guarantee, and why, is in [[file:specs/][specs/]]: the [[file:specs/monorepo.prd][product]], the [[file:specs/monorepo.sysreq][system requirements]] and the [[file:specs/socle.edn][conformity registry]].
+
+* LICENCE
+Eclipse Public License 2.0, see [[file:LICENSE.md][LICENSE.md]].
+
+This Source Code may also be made available under the following Secondary Licenses when the conditions for such availability set forth in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License, version 2.0 or any later version.
