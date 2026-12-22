@@ -34,12 +34,16 @@ Build bottom-up: `auto_build`/`auto_core` → `auto_opti`/`auto_web` → `auto_j
 `bb <task> <project>` walks the target's monorepo deps transitively (`flatten-deps`
 matches `com.github.hephaistox` coords) and rewrites **only `deps.edn`**:
 
-- `bb local <p>`  — swaps each hephaistox `:git/sha`/`:git/url` dep to `:local/root`
-  (pointing at the sibling dir). Use while developing across repos so edits are picked
-  up without committing.
+- `bb local <p>`  — swaps a hephaistox `:git/sha`/`:git/url` dep to `:local/root`
+  (pointing at the sibling dir) **when it needs to be**: its repo has a change in progress
+  (besides `deps.edn`/`bb.edn`), its current commit is on no remote branch, or one of its own
+  deps is local (taken by its sha, it would not see that change). A clean and pushed dep is
+  pinned on its current commit instead. `--all` (or `-a`) makes every one local, as before.
+  Use while developing across repos so edits are picked up without committing.
 - `bb latest <p>` — reverse: drops `:local/root`, re-pins `:git/sha` to each sibling's
   **current local commit** (`actual-sha`), restoring `:git/url`/`:deps/root`. Use before
-  pushing to publish-and-pin.
+  pushing to publish-and-pin. It tells when that commit is on no remote branch: the pin
+  builds here only until it is pushed.
 - `bb latest <p> --remote` (or `-r`) — same walk, but each dep is pinned on the **latest
   commit of `main` on its remote** (`git ls-remote <url> refs/heads/main`): only published,
   merged commits, whatever the local checkouts. The url is `:hephaistox/url`, else
@@ -109,7 +113,8 @@ in (above).
 - `bb status <p>`        — for `<p>` and its transitive monorepo deps: report uncommitted
                            changes + deps whose pinned sha ≠ the sibling's actual sha, and
                            flag any `:local/root` deps. Run before pushing.
-- `bb local <p>`         — point `<p>`'s hephaistox deps at local siblings (dev).
+- `bb local <p> [--all]` — point `<p>`'s hephaistox deps at local siblings when needed, else pin
+                           them on their current commit; `--all` for every one (dev).
 - `bb latest <p>`        — re-pin `<p>`'s hephaistox deps to siblings' latest commits (publish).
 - `bb latest <p> --remote` — re-pin them on the latest commit of each remote `main`.
 - `bb dirs <p>`          — declare the missing `:hephaistox/dir` of `<p>`'s deps, found by search.

@@ -126,3 +126,76 @@
       (is (= core-sha
              (get-in (edn-of root "lib_top" "lib_top_sub" "deps.edn")
                      [:deps 'com.github.hephaistox/lib-core :git/sha]))))))
+
+(defn- push!
+  "Gives the repo `name` of `root` a bare remote `origin` and pushes its `main` there."
+  [root name]
+  (let [dir (str (fs/path root name))
+        bare (str (fs/path root ".remotes" (str name ".git")))]
+    (fs/create-dirs (fs/parent bare))
+    (git dir "clone" "-q" "--bare" dir bare)
+    (git dir "remote" "add" "origin" bare)
+    (git dir "fetch" "-q" "origin")))
+
+(defn- commit!
+  "Commits in the repo `name` of `root` the file `f` with `content`. Returns the new sha."
+  [root name f content]
+  (let [dir (str (fs/path root name))]
+    (spit (str (fs/path dir f)) content)
+    (git dir "add" ".")
+    (git dir "-c" "user.name=t" "-c" "user.email=t@example.invalid" "commit" "-q" "-m" "change")
+    (first (git dir "rev-parse" "HEAD"))))
+
+(deftest local-when-needed-test
+  (let [root (str (fs/create-temp-dir))
+        _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+        core-sha (repo root "lib_core" {"deps.edn" {}, "src.clj" "core"})
+        opti-sha (repo root "lib_opti"
+                       {"deps.edn" {:deps {'com.github.hephaistox/lib-core
+                                             {:git/sha "old", :hephaistox/dir "../lib_core"}}}})
+        tool-sha (repo root "tool" {"deps.edn" {}})
+        _ (repo root "app"
+                {"deps.edn" {:deps {'com.github.hephaistox/lib-opti
+                                      {:git/sha "old", :hephaistox/dir "../lib_opti"},
+                                    'com.github.hephaistox/lib-core
+                                      {:git/sha "old", :hephaistox/dir "../lib_core"}}},
+                 "bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha "old"}}}})
+        _ (doseq [r ["lib_core" "lib_opti" "tool"]] (push! root r))
+        app-dep #(get-in (edn-of root "app" "deps.edn") [:deps %])
+        opti #(app-dep 'com.github.hephaistox/lib-opti)
+        core #(app-dep 'com.github.hephaistox/lib-core)
+        tool #(get-in (edn-of root "app" "bb.edn") [:deps 'com.github.hephaistox/tool])]
+    (testing "Clean and pushed, a dependency is pinned on its current commit, not made local"
+      (run-task root "tasks.local" ["app"])
+      (is (= opti-sha (:git/sha (opti))))
+      (is (nil? (:local/root (opti))))
+      (is (= core-sha (:git/sha (core))))
+      (is (= tool-sha (:git/sha (tool))) "The tooling of bb.edn as well"))
+    (testing "--all makes every dependency local, as before"
+      (run-task root "tasks.local" ["app" "--all"])
+      (is (= ["../lib_opti" "../lib_core" "../tool"]
+             (map :local/root [(opti) (core) (tool)]))))
+    (testing "A change in progress makes the dependency local, and the ones taking it"
+      (spit (str (fs/path root "lib_core" "src.clj")) "changed")
+      (let [out (run-task root "tasks.local" ["app"])]
+        (is (= "../lib_core" (:local/root (core))))
+        (is (= "../lib_opti" (:local/root (opti)))
+            "lib_opti takes lib_core: by its sha, it would not see the change")
+        (is (= "../lib_core"
+               (get-in (edn-of root "lib_opti" "deps.edn")
+                       [:deps 'com.github.hephaistox/lib-core :local/root])))
+        (is (str/includes? out "its repo has a change in progress"))
+        (is (= tool-sha (:git/sha (tool))) "An independent dependency stays pinned"))
+      (git (str (fs/path root "lib_core")) "checkout" "-q" "--" "src.clj"))
+    (testing "A change of the pins only (deps.edn, bb.edn) is not a change in progress"
+      (run-task root "tasks.local" ["app"])
+      (is (= core-sha (:git/sha (core))))
+      (is (= opti-sha (:git/sha (opti)))))
+    (testing "A commit not pushed makes the dependency local; bb latest pins it but tells it"
+      (let [new-opti (commit! root "lib_opti" "src.clj" "opti")]
+        (run-task root "tasks.local" ["app"])
+        (is (= "../lib_opti" (:local/root (opti))))
+        (is (= core-sha (:git/sha (core))) "Its own dependency, pushed, stays pinned")
+        (let [out (run-task root "tasks.latest" ["app"])]
+          (is (= new-opti (:git/sha (opti))))
+          (is (str/includes? out "a commit not pushed")))))))

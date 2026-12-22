@@ -8,7 +8,7 @@
             [auto-build.project.deps :as pd :refer [update-deps-edn]]
             [auto-build.tasks.maintenance :refer [parse-ls-remote]]
             [clojure.set]
-            [tasks.common :refer [missing-dir-msg monorepo-deps sub-project-dirs]]
+            [tasks.common :refer [missing-dir-msg monorepo-deps pushed? sub-project-dirs]]
             [tasks.projects :refer [print-repos]]))
 
 (def remote-options
@@ -51,6 +51,17 @@
   current commit of its local sibling in `dir` otherwise."
   [remote? dep-alias dep dir]
   (if remote? (remote-main-sha (dep-url dep-alias dep)) (local-sha dir)))
+
+(defn warn-not-pushed
+  "Tells when the local commit `sha` a dependency `dep-alias` is pinned on, the current commit of `dir`, is on none of
+  its remote branches: the pin builds here only, until it is pushed."
+  [{:keys [errorln]} remote? dep-alias dir sha file]
+  (when (and (not remote?) dir sha (not (pushed? dir)))
+    (errorln (format
+               "`%s` (%s) is pinned on `%s`, a commit not pushed: it builds here only, push it (or `git fetch` if it is)"
+               dep-alias
+               file
+               sha))))
 
 (defn pinned-dep
   "`dep` pinned on `sha`: no more `:local/root`, the declared url and root kept as `:git/url` and `:deps/root`."
@@ -99,18 +110,18 @@
   [printers remote? local-app-dir]
   (doseq [{:keys [dep-alias dep], :as bb-dep}
             (pd/bb-hephaistox-deps printers local-app-dir)]
-    (pin printers
-         (partial pd/update-bb-edn printers)
-         remote?
-         local-app-dir
-         bb-dep
-         (target-sha remote?
-                     dep-alias
-                     dep
-                     (-> dep-alias
-                         extract-project
-                         project-dir))
-         "bb.edn")))
+    (let [dir (-> dep-alias
+                  extract-project
+                  project-dir)
+          sha (target-sha remote? dep-alias dep dir)]
+      (pin printers
+           (partial pd/update-bb-edn printers)
+           remote?
+           local-app-dir
+           bb-dep
+           sha
+           "bb.edn")
+      (warn-not-pushed printers remote? dep-alias dir sha "bb.edn"))))
 
 (defn move-to-latest
   "Pins the hephaistox dependencies of `target-dir` and, transitively, of its hephaistox dependencies found locally."
@@ -128,13 +139,15 @@
                                                   #(git-subdir-data
                                                      local-app-dir)))))
         (doseq [{:keys [dep-alias dep dir], :as flat-dep} deps]
-          (pin printers
-               (partial update-deps-edn printers)
-               remote?
-               local-app-dir
-               flat-dep
-               (target-sha remote? dep-alias dep dir)
-               "deps.edn"))
+          (let [sha (target-sha remote? dep-alias dep dir)]
+            (pin printers
+                 (partial update-deps-edn printers)
+                 remote?
+                 local-app-dir
+                 flat-dep
+                 sha
+                 "deps.edn")
+            (warn-not-pushed printers remote? dep-alias dir sha "deps.edn")))
         (bb-deps-to-latest printers remote? local-app-dir)
         (recur (clojure.set/difference (into #{}
                                              (concat rlocal-app-dirs

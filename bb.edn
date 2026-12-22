@@ -24,7 +24,7 @@
           :task (td/run level1-header *command-line-args*)},
     local
       {:doc
-         "References of monorepo target and its dependencies are moved to local version",
+         "References of monorepo target and its dependencies are moved to local version when needed (change in progress, commit not pushed, or one of their dependencies local), else pinned on their current commit; --all moves every one",
        :requires [[auto-build.echo :refer [level1-header]]
                   [tasks.local :as tl]],
        :task (tl/run level1-header *command-line-args*)},
