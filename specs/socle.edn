@@ -62,8 +62,7 @@
                   :le "2026-12-22"
                   :lu "71f14a067a74"}
    "REQ-DPT-005" {:titre "Dépôt propre en fin de travail"
-                  :statut :ecart
-                  :issue 9
+                  :statut :tenue
                   :le "2026-12-22"
                   :lu "8a79c29ac284"}
    "REQ-DPT-006" {:titre "Images livrées sans donnée personnelle cachée"
