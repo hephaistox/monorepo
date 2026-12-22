@@ -1,5 +1,4 @@
-{:deps {com.github.hephaistox/auto-build {:local/root "auto_build"},
-        #_{:git/sha "0c5a81483005c393094ca557fa0f43e1175ad57d"}},
+{:deps {com.github.hephaistox/auto-build {:local/root "auto_build"}},
  :paths ["monorepo/src"],
  :tasks
    {:requires [[clojure.edn :as edn] [clojure.string :as str]],
