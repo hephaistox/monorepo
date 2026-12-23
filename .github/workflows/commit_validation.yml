@@ -55,11 +55,9 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install specy
-        # At the commit auto-build fixes in its « Documentation » workflow (REQ-OTL-002); a refused download is tried
-        # again 30 then 60 s later (socle:REQ-CHD-011)
+        # At the commit auto-build fixes with its tools, SPECY_REF (REQ-OTL-002); a refused download is tried again 30
+        # then 60 s later (socle:REQ-CHD-011)
         run: |
-          SPECY_REF=$(sed -n 's/^ *SPECY_REF=\([0-9a-f]\{40\}\)$/\1/p' auto_build/.github/workflows/docs.yml)
-          [ -n "$SPECY_REF" ] || { echo "::error::No SPECY_REF in the workflow docs.yml of auto-build"; exit 1; }
           dir="$RUNNER_TEMP/specy"
           for attempt in 1 2 3; do
             rm -rf "$dir"
