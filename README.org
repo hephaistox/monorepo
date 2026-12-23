@@ -1,6 +1,6 @@
 #+title: Hephaistox monorepo
 
-[[https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml][https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml/badge.svg]]
+[[https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml][https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates][https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates/badge.svg]]
 
 [[https://github.com/hephaistox/hephaistox/wiki][https://img.shields.io/badge/wiki-hephaistox-blue.svg]] [[https://github.com/hephaistox/hephaistox/discussions][https://img.shields.io/badge/discussions-blue.svg]]
 [[https://hephaistox.github.io/monorepo/][https://img.shields.io/badge/documentation-blue.svg]]

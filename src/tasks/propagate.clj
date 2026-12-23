@@ -13,6 +13,7 @@
   tests pass. With `--check`, every project is. A project not pushed keeps its former pins, so it still works; the
   projects depending on it are skipped."
   (:require
+   [auto-build.os.cmd          :as build-cmd]
    [auto-build.project.cfg-mgt :refer [extract-project local-repos]]
    [auto-build.project.deps    :as pd]
    [babashka.fs                :as fs]
@@ -28,19 +29,18 @@
 ;; Shell
 ;; ********************************************************************************
 
-(defn- sh
-  "Runs `args` in `dir`. Returns `{:exit :out :err}`, `:out` trimmed."
-  [dir & args]
-  (-> (apply p/shell
-             {:dir (str dir)
-              :out :string
-              :err :string
-              :continue true}
-             args)
-      (select-keys [:exit :out :err])
-      (update :out str/trim)))
+(def ^:private max-lines "More lines than a command run here prints." 100000)
 
-(defn- ok? [res] (zero? (:exit res)))
+(defn- sh
+  "Runs `args` in `dir`. Returns `{:ok? :out :err}`, `:out` trimmed."
+  [dir & args]
+  (let [{:keys [status out-stream err-stream]}
+        (build-cmd/as-string (mapv build-cmd/quote-arg args) (str dir) max-lines max-lines)]
+    {:ok? (= :success status)
+     :out (str/trim (str/join "\n" out-stream))
+     :err (str/join "\n" err-stream)}))
+
+(defn- ok? [res] (:ok? res))
 
 (defn- git [dir & args] (apply sh dir "git" args))
 
@@ -69,7 +69,10 @@
   [root]
   (let [f (fs/path root config-file)] (if (fs/exists? f) (edn/read-string (slurp (str f))) {})))
 
-(defn target-branch [config repo] (get-in config [:target-branches repo] "main"))
+(defn target-branch
+  "The branch `repo` receives its commits on."
+  [config repo]
+  (get-in config [:target-branches repo] "main"))
 
 (defn project-dirs
   "The directory `dir` of a project and those of the sub projects it takes from its repo, transitively."

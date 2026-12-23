@@ -4,7 +4,7 @@ name: Commit validation
 on:
   push:
     branches: '**'
-  # Started on main by « Dependabot merge », whose merge triggers no workflow
+  # Started by « Dependabot merge », whose merges and updates of a branch trigger no workflow
   workflow_dispatch:
   # A change of auto-build or of the socle triggers nothing here: the week catches it
   schedule:
@@ -114,7 +114,14 @@ jobs:
         # The socle is public: the runner has no ssh key
         run: git config --global url."https://github.com/hephaistox/auto-socle.git".insteadOf "git@github.com:hephaistox/auto-socle.git"
       - name: Conformity to the socle
-        run: bb socle-check
+        # A socle that can't be read is tried again 30 then 60 s later (socle:REQ-CHD-011)
+        run: |
+          for attempt in 1 2 3; do
+            bb socle-check && exit 0
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::bb socle-check failed, tried again in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
       - name: Documentation
         # On every branch: a page that can't be written is seen before main. A source that refuses a dependency of codox
         # is tried again 30 then 60 s later (socle:REQ-CHD-011)
@@ -130,6 +137,27 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: target/site
+  merge:
+    # The pull request of a robot, validated by a run started by hand: GitHub doesn't count that run for the pull request,
+    # and its end doesn't start « Dependabot merge ». Its result is written on the commit, then the merge is started.
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'dependabot/')
+    permissions:
+      statuses: write
+      actions: write
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Write the result and start « Dependabot merge »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GH_REPO/statuses/$SHA" -f state=success -f context=validate \
+            -f description='« Commit validation » succeeded' -f target_url="$RUN"
+          gh workflow run dependabot_merge.yml --ref main -f branch="$BRANCH" -f sha="$SHA"
   publish:
     # Only what the checks above accepted (REQ-DOC-001)
     needs: validate

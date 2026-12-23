@@ -26,8 +26,8 @@
    {:titre "Téléchargements qui résistent aux refus passagers"
     :statut :tenue
     :preuve
-    "commit_validation.yml : trois essais pour fd, specy, bb prepare et bb docs, cache des dépendances"
-    :le "2026-12-22"
+    "commit_validation.yml : trois essais pour fd, specy, bb prepare, bb socle-check et bb docs, cache des dépendances ; miroir de Maven Central dans bb.edn"
+    :le "2026-12-23"
     :lu "36779601f262"}
    "REQ-CHD-012"
    {:titre "Outils de la chaîne à version fixée"
@@ -51,17 +51,19 @@
     "Réglage du dépôt : jeton en lecture par défaut ; chaque tâche des workflows déclare ses droits"
     :le "2026-12-23"
     :lu "07a60e6388bc"}
-   "REQ-COD-001" {:titre "Code sans historique des modifications"
-                  :statut :tenue
-                  :preuve "Relecture de src/, test/ et specs/"
-                  :le "2026-12-22"
-                  :lu "bc96822f00fb"}
+   "REQ-COD-001"
+   {:titre "Code sans historique des modifications"
+    :statut :tenue
+    :preuve
+    "Relecture du 2026-12-23 : recherche des tournures d'historique dans src/, test/, specs/, bb.edn, .zprintrc, .github/ et README.org"
+    :le "2026-12-23"
+    :lu "bc96822f00fb"}
    "REQ-COD-002"
    {:titre "Bibliothèques de l'organisation d'abord"
     :statut :tenue
     :preuve
-    "Relecture : les tâches appellent auto-build pour git, les deps.edn, le registre et la documentation"
-    :le "2026-12-22"
+    "Relecture du 2026-12-23 des fonctions de src/tasks : git et l'exécution de commandes, les deps.edn, le registre et la documentation viennent d'auto-build"
+    :le "2026-12-23"
     :lu "a5fd653cfd45"}
    "REQ-DPT-001" {:titre "Chaque changement vérifié"
                   :statut :tenue
@@ -75,8 +77,8 @@
                   :lu "167d8b21514b"}
    "REQ-DPT-003" {:titre "Dépendances utilisées seulement"
                   :statut :tenue
-                  :preuve "Relecture de bb.edn : auto-build seul"
-                  :le "2026-12-22"
+                  :preuve "Relecture du 2026-12-23 de bb.edn : auto-build seul"
+                  :le "2026-12-23"
                   :lu "6e1ec0036c51"}
    "REQ-DPT-004" {:titre "Conformité au socle tenue à jour"
                   :statut :tenue
@@ -95,14 +97,17 @@
                   :lu "0d22ea01b9d5"}
    "REQ-DPT-007" {:titre "Même structure de dossiers dans chaque projet"
                   :statut :tenue
-                  :preuve "Relecture : src/, test/unit/, resources/, specs/"
-                  :le "2026-12-22"
+                  :preuve
+                  "Relecture du 2026-12-23 des dossiers : src/, test/unit/, resources/, specs/"
+                  :le "2026-12-23"
                   :lu "e6192b83454c"}
-   "REQ-DPT-008" {:titre "Badges en tête du README"
-                  :statut :tenue
-                  :preuve "README.org, relu"
-                  :le "2026-12-22"
-                  :lu "e9140f6a603f"}
+   "REQ-DPT-008"
+   {:titre "Badges en tête du README"
+    :statut :tenue
+    :preuve
+    "README.org, relu le 2026-12-23 : badges de Commit validation et de Dependabot, documentation, wiki, discussions"
+    :le "2026-12-23"
+    :lu "e9140f6a603f"}
    "REQ-DPT-009"
    {:titre "Branche d'intégration protégée"
     :statut :tenue
@@ -166,8 +171,9 @@
     :lu "15cd4f1c5c85"}
    "REQ-MAJ-006" {:titre "Mise à jour validée fusionnée sur la branche d'intégration"
                   :statut :tenue
-                  :preuve "dependabot_merge.yml"
-                  :le "2026-12-22"
+                  :preuve
+                  "dependabot_merge.yml, qui remet à jour une proposition en retard (REQ-LVR-002)"
+                  :le "2026-12-23"
                   :lu "6eabe56602bf"}
    "REQ-MAJ-007" {:titre "Délai avant d'adopter une version externe"
                   :statut :tenue

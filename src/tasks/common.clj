@@ -1,15 +1,16 @@
 (ns tasks.common
   "Shared by the monorepo tasks."
   (:require
-   [auto-build.os.cmd       :as build-cmd]
    [auto-build.project.deps :as    pd
                             :refer [extract-paths-to-deps flatten-deps]]
+   [auto-build.tasks.socle  :as build-socle]
    [babashka.fs             :as fs]
    [clojure.string          :as str]))
 
-(def local-deps-repo (atom {}))
+(def ^:private local-deps-repo "Cache of local repos used to limit git usage." (atom {}))
 
 (defn retrieve-local-git
+  "What `retriever` reads in `prj-dir`, read once."
   [prj-dir retriever]
   (if-let [prj-deps (get @local-deps-repo prj-dir)]
     prj-deps
@@ -18,10 +19,11 @@
       prj-data)))
 
 (defn- git-lines
-  "The lines git prints for `args` in `dir`, `nil` when it fails."
+  "The lines, blank ones aside, git prints for `args` in `dir`, `nil` when it fails."
   [dir args]
-  (let [{:keys [status out-stream]} (build-cmd/as-string (into ["git"] args) dir)]
-    (when (= :success status) (vec (remove str/blank? out-stream)))))
+  (some->> (build-socle/git-lines args dir)
+           (remove str/blank?)
+           vec))
 
 (def pin-files
   "The files the monorepo tasks rewrite themselves: a change there is a pin, not a change of the project."

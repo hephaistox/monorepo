@@ -7,27 +7,6 @@
    [tasks.common               :as common]
    [tasks.projects             :refer [print-repos]]))
 
-;; ********************************************************************************
-;; Read git data from a local repo, and some
-;; ********************************************************************************
-
-(def ^:private local-deps-repo "Cache of local repos used to limit git usage" (atom {}))
-
-(defn- retrieve-local-git
-  "Use `retriever` in project-dir if cache is not present."
-  [prj-dir retriever]
-  (if-let [prj-deps (get @local-deps-repo prj-dir)]
-    prj-deps
-    (when-let [prj-data (retriever prj-dir)]
-      (swap! local-deps-repo assoc prj-dir prj-data)
-      prj-data)))
-
-(comment
-  (git-subdir-data "../auto_web/auto_web_cljc")
-  (retrieve-local-git "../auto_web/auto_web_cljc" git-subdir-data)
-  ;;
-)
-
 (defn- current-branch-commited
   "Returns git status of the repo in `local-app-dir`.
   - `true` there is no modification pending.
@@ -39,7 +18,7 @@
          seq)))
 
 (comment
-  (-> (retrieve-local-git "../auto_web/auto_web_cljc" git-subdir-data)
+  (-> (common/retrieve-local-git "../auto_web/auto_web_cljc" git-subdir-data)
       current-branch-commited)
   ;
 )
@@ -82,7 +61,7 @@
   "Returns the commit sha of application stored in `local-app-dir`."
   [local-app-dir]
   (-> local-app-dir
-      (retrieve-local-git git-subdir-data)
+      (common/retrieve-local-git git-subdir-data)
       :actual-sha))
 
 (comment
@@ -125,7 +104,7 @@
              git-deps false}
             (->> (monorepo-deps local-app-dir printers)
                  (group-by :is-local?))
-            local-app-git (retrieve-local-git local-app-dir git-subdir-data)
+            local-app-git (common/retrieve-local-git local-app-dir git-subdir-data)
             local-app-commited? (current-branch-commited local-app-git)
             non-aligned-deps (keep app-deps-updtodate? git-deps)]
         (if local-app-commited?

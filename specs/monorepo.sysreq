@@ -238,7 +238,7 @@ requirements "Outillage" scoped-to Outillage {
   REQ-OTL-001 "auto-build du dossier voisin" : ubiquitous
     source "Constraint: Outillage pris en local"
     :: "Dérogation à socle:REQ-MAJ-009 et socle:REQ-CHD-012 : la racine sert à faire évoluer l'outillage, elle doit
-        tourner sur sa version en cours. Rien n'est livré à partir d'elle, et aucun projet n'en dépend"
+        tourner sur sa version en cours. Aucun projet ne dépend d'elle. Sans test automatisé : lecture de bb.edn"
     "Le monorepo doit exécuter ses tâches avec l'auto-build du dossier voisin auto_build, et non avec un commit épinglé."
     priority must
 
@@ -264,6 +264,15 @@ requirements "Livraison" scoped-to Livraison {
         chaîne le vérifie. Réglage de GitHub, la règle « Main », administrateurs compris. Sans test automatisé"
     "Si un commit poussé sur main n'a pas été accepté par la chaîne du monorepo, en réécrit l'historique ou la supprime,
      alors le dépôt distant doit le refuser."
+    priority must
+
+  REQ-LVR-002 "Mise à jour en retard sur main" : unwanted
+    depends-on REQ-LVR-001
+    source "Constraint: Socle ; socle:REQ-MAJ-006"
+    :: "REQ-LVR-001 refuse une branche en retard : sans remise à jour, une proposition de Dependabot resterait ouverte
+        dès que main avance. Vérifiée hors test : lecture du workflow"
+    "Si main a avancé depuis la vérification d'une mise à jour proposée par Dependabot, alors la chaîne du monorepo doit
+     la remettre à jour, la vérifier de nouveau, puis la fusionner."
     priority must
 }
 

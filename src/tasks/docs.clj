@@ -30,11 +30,13 @@
   "Runs codox with the pages `pages`. The code is read with the libraries of `bb.edn` and those babashka embeds."
   [pages]
   (let [bb-deps (edn/read-string (:out (p/shell {:out :string} "bb print-deps --format deps")))
-        alias (codox-alias (edn/read-string (slurp "auto_build/deps.edn")))]
+        build-deps (edn/read-string (slurp "auto_build/deps.edn"))]
     (:exit (p/shell {:continue true}
                     "clojure"
                     "-Sdeps"
-                    (pr-str (assoc-in bb-deps [:aliases :codox] alias))
+                    (pr-str (-> bb-deps
+                                (assoc-in [:aliases :codox] (codox-alias build-deps))
+                                (assoc :mvn/repos (:mvn/repos build-deps))))
                     "-X:codox"
                     ":output-path" (pr-str site-dir)
                     ":doc-files" (pr-str pages)))))

@@ -5,6 +5,7 @@
    [clojure.string             :as str]))
 
 (defn print-repos
+  "Prints the projects a task can be given."
   [{:keys [normalln title]
     :as _printers}]
   (title "Choose one among:")

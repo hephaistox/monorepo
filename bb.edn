@@ -1,4 +1,6 @@
 {:deps {com.github.hephaistox/auto-build {:local/root "auto_build"}}
+ :mvn/repos {"central" {:url "https://maven-central.storage-download.googleapis.com/maven2/"}
+             "maven-central" {:url "https://repo1.maven.org/maven2/"}}
  :paths ["src"]
  :tasks
  {dirs
