@@ -288,12 +288,13 @@ requirements "Documentation" scoped-to Documentation {
      changement."
     priority must
 
-  REQ-DOC-002 "Code et spécifications dans la documentation" : event-driven
+  REQ-DOC-002 "Code, spécifications et pages écrites à la main dans la documentation" : event-driven
     source "Constraint: Documentation publiée ; socle:REQ-LIV-005"
     :: "Un seul endroit où lire ce que font les tâches et pourquoi. codox est celui d'auto-build (REQ-OTL-002) : aucune
         version à tenir à jour ici"
     "Quand on demande la documentation, le monorepo doit écrire une page pour chaque espace de noms de ses tâches, avec
-     un lien vers sa source, et une page pour chaque modèle Specy de specs."
+     un lien vers sa source, une page pour chaque modèle Specy de specs, et une page, avec ses images, pour chaque
+     fichier markdown de docs/codox."
     priority must
 
   REQ-DOC-003 "Documentation incomplète" : unwanted

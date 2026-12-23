@@ -19,6 +19,20 @@
       (is (= ["src"] (get-in alias [:exec-args :source-paths])))
       (is (nil? (get-in alias [:exec-args :doc-paths]))))))
 
+(deftest hand-pages-test
+  (testing "REQ-DOC-002: the pages written by hand, and the images they show"
+    (let [dir (str (fs/create-temp-dir))
+          site (str (fs/create-temp-dir))]
+      (doseq [f ["b.md" "a.md" "a.svg"]] (spit (str (fs/path dir f)) f))
+      (is (= ["a.md" "b.md"] (map fs/file-name (sut/hand-pages dir))))
+      (sut/copy-images! dir site)
+      (is (= ["a.svg"] (map fs/file-name (fs/list-dir site))))
+      (is (nil? (sut/hand-pages (str (fs/path dir "none")))))))
+  (testing "REQ-DOC-002: every image shown by a page of the monorepo exists"
+    (doseq [page (sut/hand-pages "docs/codox")
+            [_ image] (re-seq #"!\[[^\]]*\]\(([^)]+)\)" (slurp page))]
+      (is (fs/exists? (fs/path "docs/codox" image)) (str page " shows " image)))))
+
 (defn- docs
   "Runs `bb docs` in `root`, with a `specy` that always fails. Returns its output."
   [root]

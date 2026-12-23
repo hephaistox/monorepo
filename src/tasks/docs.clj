@@ -1,6 +1,6 @@
 (ns tasks.docs
   "Writes the documentation of the monorepo, that its chain publishes on GitHub Pages: the code of the tasks read by
-  codox, and the Specy models of `specs/` as pages.
+  codox, the pages written by hand in `docs/codox/` with their images, and the Specy models of `specs/` as pages.
 
   codox and its version are those of the `:codox` alias of auto-build (REQ-OTL-002): nothing to keep up to date here."
   (:require
@@ -11,6 +11,17 @@
    [clojure.edn           :as edn]))
 
 (def site-dir "Directory of the documentation, ignored by git." "target/site")
+
+(defn hand-pages
+  "The markdown pages written by hand in `dir`, sorted."
+  [dir]
+  (when (fs/directory? dir) (sort (map str (fs/glob dir "*.md")))))
+
+(defn copy-images!
+  "Copies next to the pages, in `to-dir`, the images of `dir` they show: codox only takes the pages."
+  [dir to-dir]
+  (when (fs/directory? dir)
+    (doseq [image (fs/glob dir "*.svg")] (fs/copy image to-dir {:replace-existing true}))))
 
 (defn codox-alias
   "The codox alias of the monorepo, from `build-deps`, the content of the `deps.edn` of auto-build."
@@ -55,6 +66,8 @@
       (not= :success status) (build-cmd/status-to-exit-code res printers "Documentation")
       (empty? specy-pages) (do (errorln "No Specy model in" (uri-str build-docs/specy-dir)) 1)
       :else (do (fs/delete-tree site-dir)
-                (let [exit (codox specy-pages)]
-                  (when (zero? exit) (normalln "Written in" (uri-str site-dir)))
+                (let [exit (codox (into (vec (hand-pages build-docs/doc-dir)) specy-pages))]
+                  (when (zero? exit)
+                    (copy-images! build-docs/doc-dir site-dir)
+                    (normalln "Written in" (uri-str site-dir)))
                   exit)))))

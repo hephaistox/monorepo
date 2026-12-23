@@ -257,8 +257,8 @@ product "monorepo" {
   }
 
   constraint "Documentation publiée" {
-    statement "La documentation de la racine, le code de ses tâches et ses spécifications, se lit en ligne et suit la
-               branche main"
+    statement "La documentation de la racine, le code de ses tâches, ses spécifications et le parcours de livraison
+               des projets, se lit en ligne et suit la branche main"
     source organizational
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }

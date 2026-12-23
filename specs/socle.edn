@@ -90,11 +90,13 @@
                   :preuve "bb tidy"
                   :le "2026-12-23"
                   :lu "7869291217df"}
-   "REQ-DPT-006" {:titre "Images livrées sans donnée personnelle cachée"
-                  :statut :sans-objet
-                  :raison "Le dépôt ne contient aucune image"
-                  :le "2026-12-22"
-                  :lu "0d22ea01b9d5"}
+   "REQ-DPT-006"
+   {:titre "Images livrées sans donnée personnelle cachée"
+    :statut :tenue
+    :preuve
+    "Relecture du 2026-12-23 : les seules images, les SVG de docs/codox, n'ont aucune métadonnée"
+    :le "2026-12-23"
+    :lu "0d22ea01b9d5"}
    "REQ-DPT-007" {:titre "Même structure de dossiers dans chaque projet"
                   :statut :tenue
                   :preuve
@@ -115,11 +117,13 @@
     "Règle « Main » de GitHub, sans exception : ni suppression ni réécriture, contrôle « validate » exigé"
     :le "2026-12-23"
     :lu "450e635280e5"}
-   "REQ-EXP-002" {:titre "Licence des ressources livrées"
-                  :statut :sans-objet
-                  :raison "Le dépôt ne contient ni police, ni image, ni icône"
-                  :le "2026-12-22"
-                  :lu "e42007c3754d"}
+   "REQ-EXP-002"
+   {:titre "Licence des ressources livrées"
+    :statut :tenue
+    :preuve
+    "README, « LICENCE » : les seules ressources, les SVG de docs/codox, sont faites pour ce dépôt"
+    :le "2026-12-23"
+    :lu "e42007c3754d"}
    "REQ-LIV-003"
    {:titre "Pas de dépendance inutile livrée"
     :statut :sans-objet
