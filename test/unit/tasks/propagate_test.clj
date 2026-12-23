@@ -279,3 +279,66 @@
           (is (str/includes? out ":exit 1") out)
           (is (str/includes? out "doesn't rebase"))
           (is (untouched? core1)))))))
+
+(defn- local-state
+  "What a propagation must leave as is in the repo `dir`: files, current branch, local branches."
+  [dir]
+  [(git dir "status" "--porcelain" "--branch" "--untracked-files=all")
+   (git dir "diff")
+   (git dir "for-each-ref" "--format=%(refname) %(objectname)" "refs/heads")])
+
+(deftest any-projects-test
+  (testing
+    "REQ-PPG-003, REQ-PPG-004: whatever the projects, those allowed and the work in progress, the local repos are untouched and only the allowed ones are pushed"
+    (let [res
+          (tc/quick-check
+           6
+           (prop/for-all
+            [projects
+             (gen/vector (gen/hash-map :takes-previous? gen/boolean
+                                       :allowed? gen/boolean
+                                       :on-branch? gen/boolean
+                                       :changed? gen/boolean)
+                         1
+                         3)]
+            (let [tmp (fs/create-temp-dir)
+                  root (fs/path tmp "mono")
+                  remotes (fs/path tmp "remotes")
+                  dep (fn [i sha]
+                        {(symbol "com.github.hephaistox" (str "lib-p" i)) {:git/sha sha
+                                                                           :hephaistox/dir
+                                                                           (str "../lib_p" i)}})
+                  names (map #(str "lib_p" %) (range (inc (count projects))))
+                  allowed (into #{"lib_p0"}
+                                (keep (fn [[n p]] (when (:allowed? p) n)))
+                                (map vector (rest names) projects))
+                  _ (write-files root {"resources/propagate.edn" {:projects (vec allowed)}})
+                  _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+                  sha0 (repo! root remotes "lib_p0" {"deps.edn" {}})
+                  shas (reduce (fn [shas [i {:keys [takes-previous?]}]]
+                                 (let [up (if takes-previous? (dec i) 0)]
+                                   (conj shas
+                                         (repo! root
+                                                remotes
+                                                (str "lib_p" i)
+                                                {"deps.edn" {:deps (dep up (nth shas up))}}))))
+                               [sha0]
+                               (map vector (rest (range)) projects))]
+              (try (commit! (fs/path root "lib_p0") {"src.clj" "(ns a)"} "change")
+                   (doseq [[n {:keys [on-branch? changed?]}] (map vector (rest names) projects)
+                           :let [dir (fs/path root n)]]
+                     (when on-branch? (git dir "switch" "-q" "-c" "work"))
+                     (when changed?
+                       (write-files dir
+                                    {"deps.edn" "{:deps {}}"
+                                     "new.txt" "new"})))
+                   (let [state #(mapv (fn [n] (local-state (fs/path root n))) (rest names))
+                         before (state)
+                         out (propagate root ["lib_p0"])]
+                     (and (str/includes? out ":exit 0")
+                          (= before (state))
+                          (every? (fn [[n sha]]
+                                    (or (allowed n) (= sha (remote-sha remotes n "main"))))
+                                  (map vector names shas))))
+                   (finally (fs/delete-tree tmp))))))]
+      (is (:pass? res) (pr-str (:shrunk res))))))

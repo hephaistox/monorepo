@@ -248,3 +248,91 @@
                                           :hephaistox/dir dir}]
                                  (= dep (latest/pinned-dep (local/local-dep dep path) sha)))))]
       (is (:pass? res) (pr-str (:shrunk res))))))
+
+(def ^:private projects-gen
+  "Projects without cycle, each one as `{:deps, :sub-deps}`: the numbers of the smaller projects it takes itself, and by
+  a sub project of its repo, `nil` without one."
+  (gen/let [n (gen/choose 1 4)]
+    (apply gen/tuple
+           (for [i (range n)]
+             (let [smaller (if (zero? i) (gen/return #{}) (gen/set (gen/choose 0 (dec i))))]
+               (gen/hash-map :deps smaller :sub-deps (gen/one-of [(gen/return nil) smaller])))))))
+
+(defn- lib [i] (symbol "com.github.hephaistox" (str "lib-p" i)))
+
+(defn- write-projects
+  "Writes `projects` in `root`, every dependency on an old commit. Returns the current sha of each repo."
+  [root projects]
+  (let [deps (fn [up is]
+               (into {}
+                     (for [i is]
+                       [(lib i)
+                        {:git/sha "old"
+                         :hephaistox/dir (str up "lib_p" i)}])))]
+    (into {"tool" (repo root "tool" {"deps.edn" {}})}
+          (map-indexed
+           (fn [i
+                {is :deps
+                 :keys [sub-deps]}]
+             (let [sub (symbol "com.github.hephaistox" (str "lib-p" i "-sub"))
+                   dir (str "lib_p" i)]
+               [dir
+                (repo root
+                      dir
+                      (cond-> {"deps.edn" {:deps (cond-> (deps "../" is)
+                                                   sub-deps (assoc sub {:local/root "sub"}))}
+                               "bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha "old"}}}}
+                        sub-deps (assoc "sub/deps.edn" {:deps (deps "../../" sub-deps)})))])))
+          projects)))
+
+(defn- reachable
+  "The numbers of the projects the last one of `projects` takes, itself included."
+  [projects]
+  (loop [[i & is] [(dec (count projects))]
+         found #{}]
+    (cond
+      (nil? i) found
+      (found i) (recur is found)
+      :else (let [{:keys [deps sub-deps]} (nth projects i)]
+              (recur (concat is deps sub-deps) (conj found i))))))
+
+(defn- moved?
+  "Is each dependency of each project the last one takes as `dep-ok?` (of its repo and its value) wants it, the sub
+  projects still taken from their repo, and the other projects untouched?"
+  [root projects dep-ok?]
+  (let [found (reachable projects)]
+    (every? (fn [i]
+              (let [dir (str "lib_p" i)
+                    {:keys [sub-deps]} (nth projects i)
+                    all (:deps (edn-of root dir "deps.edn"))
+                    sub (symbol "com.github.hephaistox" (str "lib-p" i "-sub"))
+                    ok? (if (found i) dep-ok? (fn [_ dep] (= "old" (:git/sha dep))))]
+                (and (= (when sub-deps {:local/root "sub"}) (get all sub))
+                     (every? (fn [[alias dep]] (ok? (str/replace (name alias) "-" "_") dep))
+                             (concat (dissoc all sub)
+                                     (when sub-deps (:deps (edn-of root dir "sub" "deps.edn")))
+                                     (:deps (edn-of root dir "bb.edn")))))))
+            (range (count projects)))))
+
+(deftest any-projects-test
+  (testing
+    "REQ-BAS-001, REQ-BAS-011, REQ-BAS-012: in any projects, each dependency taken is moved, by a sub project and by bb.edn too, and a sub project never is"
+    (let [res (tc/quick-check
+               8
+               (prop/for-all
+                [projects projects-gen]
+                (let [root (str (fs/create-temp-dir))
+                      _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+                      shas (write-projects root projects)
+                      target (str "lib_p" (dec (count projects)))]
+                  (try (run-task root "tasks.latest" [target])
+                       (and (moved? root projects (fn [repo dep] (= (shas repo) (:git/sha dep))))
+                            (do (run-task root "tasks.local" [target "--all"])
+                                (moved? root
+                                        projects
+                                        (fn [repo dep]
+                                          (and (nil? (:git/sha dep))
+                                               (str/ends-with? (str (:local/root dep))
+                                                               (str "../" repo)))))))
+                       (finally (fs/delete-tree root))))))]
+      (is (:pass? res) (pr-str (:shrunk res))))))
