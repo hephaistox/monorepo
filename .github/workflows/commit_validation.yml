@@ -1,18 +1,25 @@
 name: Commit validation
-# Format, lint, tests of the monorepo tasks, conformity to the socle and documentation, on the latest auto-build
-# (REQ-OTL-002). On main, the documentation is then published on GitHub Pages (REQ-DOC-001).
+# Runs `bb gha`, and nothing else, on the latest auto-build (REQ-OTL-002): a new check is added there, never here, so the
+# same ones run on the developer's computer. Validated once per commit, on its branch: main only receives, unchanged, a
+# commit validated (REQ-LVR-001). Texts are validated too: main asks for this check whatever the change.
 on:
   push:
-    branches: '**'
-  # Started by « Dependabot merge », whose merges and updates of a branch trigger no workflow
+    branches: ['**', '!main']
+  # Started by « Dependabot merge » on a branch it rebased, which triggers no workflow
   workflow_dispatch:
   # A change of auto-build or of the socle triggers nothing here: the week catches it
   schedule:
     - cron: '0 6 * * 1'
+concurrency:
+  # A new push stops the validation of the former one
+  group: validation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
     permissions:
       contents: read
+      # to read whether the issue of a gap with the socle is open
+      issues: read
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -35,8 +42,8 @@ jobs:
             ~/.m2/repository
             ~/.gitlibs
             ~/.deps.clj
-          key: cljdeps-${{ hashFiles('bb.edn', 'auto_build/deps.edn') }}
-          restore-keys: cljdeps-
+          key: cljdeps-${{ github.workflow }}-${{ hashFiles('bb.edn', 'auto_build/deps.edn') }}
+          restore-keys: cljdeps-${{ github.workflow }}-
       - name: Install java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -102,88 +109,20 @@ jobs:
           done
       - name: Setup zprint
         run: echo "{:search-config? true}" >> ~/.zprintrc
-      - name: Lint
-        run: bb lint -v
-      - name: Pushed code is already formatted
-        run: |
-          bb format -v
-          git diff --exit-code
-      - name: Tests
-        run: bb test
       - name: Read the socle over https
         # The socle is public: the runner has no ssh key
         run: git config --global url."https://github.com/hephaistox/auto-socle.git".insteadOf "git@github.com:hephaistox/auto-socle.git"
-      - name: Conformity to the socle
-        # A socle that can't be read is tried again 30 then 60 s later (socle:REQ-CHD-011)
-        run: |
-          for attempt in 1 2 3; do
-            bb socle-check && exit 0
-            [ "$attempt" = 3 ] && exit 1
-            echo "::warning::bb socle-check failed, tried again in $((attempt * 30)) s"
-            sleep $((attempt * 30))
-          done
-      - name: Documentation
-        # On every branch: a page that can't be written is seen before main. A source that refuses a dependency of codox
-        # is tried again 30 then 60 s later (socle:REQ-CHD-011)
-        run: |
-          for attempt in 1 2 3; do
-            bb docs && exit 0
-            [ "$attempt" = 3 ] && exit 1
-            echo "::warning::The documentation could not be written, tried again in $((attempt * 30)) s"
-            sleep $((attempt * 30))
-          done
-      - name: Prepare the pages
-        if: github.ref_name == 'main'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: target/site
-  merge:
-    # The pull request of a robot, validated by a run started by hand: GitHub doesn't count that run for the pull request,
-    # and its end doesn't start « Dependabot merge ». Its result is written on the commit, then the merge is started.
-    needs: validate
-    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'dependabot/')
-    permissions:
-      statuses: write
-      actions: write
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Write the result and start « Dependabot merge »
+      - name: bb gha
+        # A source that refuses a download is tried again 30 then 60 s later, a failing check is not (socle:REQ-CHD-011)
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh api "repos/$GH_REPO/statuses/$SHA" -f state=success -f context=validate \
-            -f description='« Commit validation » succeeded' -f target_url="$RUN"
-          gh workflow run dependabot_merge.yml --ref main -f branch="$BRANCH" -f sha="$SHA"
-  publish:
-    # Only what the checks above accepted (REQ-DOC-001)
-    needs: validate
-    if: github.ref_name == 'main'
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url || steps.again.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Publish the documentation
-        id: pages
-        # GitHub does not always find the pages just sent: published again 30 s later (socle:REQ-CHD-011)
-        continue-on-error: true
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-      - name: Wait before the second try
-        if: steps.pages.outcome == 'failure'
-        run: |
-          echo "::warning::The documentation could not be published, tried again in 30 s"
-          sleep 30
-      - name: Publish the documentation again
-        id: again
-        if: steps.pages.outcome == 'failure'
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if bb gha 2>&1 | tee "$RUNNER_TEMP/bb.log"; then exit 0; fi
+            grep -qE "Can't read|Could not transfer artifact|Failed to read artifact descriptor|(HTTP|status code:) (429|5[0-9][0-9])|Too Many Requests|unable to access|Connection (reset|timed out)" \
+              "$RUNNER_TEMP/bb.log" || exit 1
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::A download was refused, run again in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done

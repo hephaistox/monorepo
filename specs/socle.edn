@@ -5,14 +5,14 @@
    {:titre "Livraison par la chaîne seulement"
     :statut :tenue
     :preuve
-    "Règle « Main » de GitHub, sans exception : main n'accepte que des commits validés ; commit_validation.yml publie depuis main seulement"
+    "Règle « Main » de GitHub, sans exception : main n'accepte que des commits validés ; documentation.yml publie depuis main seulement"
     :le "2026-12-23"
     :lu "f7e5948b63a2"}
    "REQ-CHD-002"
    {:titre "Tests réussis avant de livrer"
     :statut :tenue
     :preuve
-    "Règle « Main » de GitHub : contrôle « validate » exigé ; « publish » attend « validate » dans commit_validation.yml"
+    "Règle « Main » de GitHub : contrôle « validate » exigé avant main ; documentation.yml ne part que de main"
     :le "2026-12-23"
     :lu "1bbdf77db2cd"}
    "REQ-CHD-003"
@@ -26,7 +26,7 @@
    {:titre "Téléchargements qui résistent aux refus passagers"
     :statut :tenue
     :preuve
-    "commit_validation.yml : trois essais pour fd, specy, bb prepare, bb socle-check et bb docs, cache des dépendances ; miroir de Maven Central dans bb.edn"
+    "commit_validation.yml : trois essais pour fd, specy, bb prepare et bb gha, et pour bb docs dans documentation.yml, cache des dépendances ; miroir de Maven Central dans bb.edn"
     :le "2026-12-23"
     :lu "36779601f262"}
    "REQ-CHD-012"
@@ -65,11 +65,13 @@
     "Relecture du 2026-12-23 des fonctions de src/tasks : git et l'exécution de commandes, les deps.edn, le registre et la documentation viennent d'auto-build"
     :le "2026-12-23"
     :lu "a5fd653cfd45"}
-   "REQ-DPT-001" {:titre "Chaque changement vérifié"
-                  :statut :tenue
-                  :preuve "commit_validation.yml, à chaque push : lint, formatage, bb test"
-                  :le "2026-12-22"
-                  :lu "c420d42bb2b5"}
+   "REQ-DPT-001"
+   {:titre "Chaque changement vérifié"
+    :statut :tenue
+    :preuve
+    "commit_validation.yml, à chaque push sur une branche : bb gha, dont lint, formatage, bb test"
+    :le "2026-12-22"
+    :lu "c420d42bb2b5"}
    "REQ-DPT-002" {:titre "Licence déclarée"
                   :statut :tenue
                   :preuve "LICENSE.md"
@@ -82,7 +84,7 @@
                   :lu "6e1ec0036c51"}
    "REQ-DPT-004" {:titre "Conformité au socle tenue à jour"
                   :statut :tenue
-                  :preuve "bb socle-check, dans commit_validation.yml"
+                  :preuve "bb deps-check, dans bb gha, seule tâche de commit_validation.yml"
                   :le "2026-12-23"
                   :lu "8675a7e37f42"}
    "REQ-DPT-005" {:titre "Dépôt propre en fin de travail"
@@ -133,12 +135,12 @@
     :lu "f33eb56854c2"}
    "REQ-LIV-005" {:titre "Spécifications publiées à chaque livraison"
                   :statut :tenue
-                  :preuve "« publish » de commit_validation.yml ; tests tasks.docs-test"
+                  :preuve "documentation.yml, à chaque changement de main ; tests tasks.docs-test"
                   :le "2026-12-23"
                   :lu "11d8efd1b9c4"}
    "REQ-LIV-006" {:titre "Code documenté à chaque livraison"
                   :statut :tenue
-                  :preuve "« publish » de commit_validation.yml : bb docs lit src/ avec codox"
+                  :preuve "documentation.yml : bb docs lit src/ avec codox"
                   :le "2026-12-23"
                   :lu "1f3c559f8625"}
    "REQ-MAJ-001"

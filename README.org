@@ -18,8 +18,9 @@ Makes the Hephaistox projects evolve together. Each project keeps its own git re
 | =auto_sim=            | Discrete event simulation                  | =auto_core=, =auto_opti=, =auto_web= |
 | =landing=             | Public website                             | =auto_web=                     |
 | =auto-socle=          | Requirements common to all projects        |                                |
-| =auto-network-design= | Robustness of logistics networks (specs)   |                                |
-| =agora=, =vigie=      | Applications, never pushed by =propagate=  |                                |
+| =auto-network-design= | Robustness of logistics networks           | =auto_sim=                     |
+| =agora=               | Living documents, a web application        | =auto_core=, =auto_web=        |
+| =vigie=               | Watch of the applications, private         |                                |
 
 Every project also takes =auto_build=, by its =bb.edn=.
 
@@ -41,7 +42,8 @@ git clone git@github.com:hephaistox/auto-core.git auto_core # and so on, a direc
 | =bb local <p>=             | Takes from their directory the dependencies that need it, pins the others; =--all= for every one |
 | =bb latest <p>=            | Pins the dependencies on their local commit; =--remote= on the =main= of their remote           |
 | =bb dirs <p>=              | Declares the missing =:hephaistox/dir= of the dependencies                                     |
-| =bb propagate <p>=         | Pushes =<p>=, then pins, commits and pushes each project depending on it                       |
+| =bb propagate <p>=         | Pushes =<p>=, then pins, commits and pushes each project depending on it: on =main=, or on =la= by a pull request for an application |
+| =bb claude-propagate <p>=  | The same, then follows the tests of each one                                                   |
 
 ** A change across projects
 1. =bb local landing=, then change =auto_web= and see the effect in =landing=.
@@ -62,13 +64,17 @@ A project that can't be pushed keeps its pins and still works; those depending o
 * Development
 | Command            | What it does                                                        |
 |--------------------+---------------------------------------------------------------------|
+| =bb try <p>=       | Try by hand: what =propagate= would push, without pushing           |
+| =bb bp=            | Fast tests: =bb format=, =bb lint=, =bb test=                       |
+| =bb gha=           | Every check, exactly what « Commit validation » runs                |
+| =bb claude-ship -m "…"= | Delivers the work: one commit, validated on a branch, then =main= moved to it |
 | =bb test=          | Tests of the tasks                                                  |
 | =bb format=, =bb lint= | Format and lint                                                 |
-| =bb socle-check=   | Conformity to the socle; =bb socle= lists what is left to classify  |
+| =bb deps-check=    | Conformity to the socle: every requirement treated; =bb socle= gives the entries to write |
 | =bb tidy=          | Nothing left behind once a work is over                             |
 | =bb docs=          | Writes the documentation in =target/site=, with =specy= and =clojure= |
 
-=main= only accepts a commit its chain has accepted: push it on a branch, then on =main= once green, and delete the branch.
+=main= only accepts a commit its chain has accepted: =bb claude-ship= pushes it on a branch, waits for its checks, moves =main= to it and deletes the branch.
 
 The [[https://hephaistox.github.io/monorepo/][documentation]], the code of the tasks, the specs and the pages of [[file:docs/codox/][docs/codox/]], is published at each change of =main=. It describes [[https://hephaistox.github.io/monorepo/livraison.html][how a commit of a project reaches production]].
 

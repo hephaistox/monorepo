@@ -8,7 +8,7 @@
 Règles :
 - Cloner avec une clé ssh, jamais en https, clones temporaires compris.
 - Une modification du comportement d'une tâche met à jour ses exigences, ses tests et le README.
-- Avant de pousser ici : `bb format`, `bb lint`, `bb test`, `bb socle-check` ; puis une branche, et `main` une fois sa
+- Livrer ici : `bb claude-ship -m "…"`, qui lance `bb bp`, puis une branche, et `main` une fois sa
   chaîne verte (REQ-LVR-001).
 
 Pièges :

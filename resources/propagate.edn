@@ -1,6 +1,18 @@
 ;; Read by `bb propagate` (src/tasks/propagate.clj).
-;; :projects - the projects it may push to; another repo of the directory (agora, vigie...) is never touched.
-;; :target-branches - the branch a project receives its commits on, `main` when not listed: landing receives them
-;; on `la`, its Deploy workflow promotes `la` to `main`.
-{:projects ["auto_build" "auto_core" "auto_opti" "auto_web" "auto_sim" "landing"]
- :target-branches {"landing" "la"}}
+;; :projects - the projects it may push to, every consumer of a library; another repo of the directory (vigie...) is
+;; never touched.
+;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
+;; applications: they receive them on `la`, by a pull request, once every check of :checks succeeded; `bb claude-promote`
+;; then moves their `main`.
+{:checks {"agora" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "landing" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]}
+ :projects ["agora"
+            "auto-network-design"
+            "auto_build"
+            "auto_core"
+            "auto_opti"
+            "auto_sim"
+            "auto_web"
+            "landing"]
+ :target-branches {"agora" "la"
+                   "landing" "la"}}

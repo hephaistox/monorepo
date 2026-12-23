@@ -5,8 +5,9 @@
   Each project is checked out in a worktree of its target branch on its remote, in a temporary directory laid out as
   the monorepo: the local checkouts and their branches are never touched. A project gets its hephaistox
   dependencies pinned on the commit just pushed by the projects it depends on, its shared files copied from them
-  (`ext_src.edn`), one commit, then a push on its target branch: `main`, `la` for landing. The next layer starts as
-  soon as these commits are pushed, without waiting for their CI.
+  (`ext_src.edn`), one commit, then a push on its target branch, `main`; an application gets it on `la`, by a pull
+  request, once its checks succeeded. The next layer starts as soon as these commits are pushed, without waiting for
+  the CI of the libraries.
 
   With `--branch <name>`, a project having that branch, the change itself or the adaptation a consumer needs, gets
   it rebased on its target branch before its pins; it is then tested locally (`bb gha`) and pushed only when its
@@ -16,6 +17,7 @@
    [auto-build.os.cmd          :as build-cmd]
    [auto-build.project.cfg-mgt :refer [extract-project local-repos]]
    [auto-build.project.deps    :as pd]
+   [auto-build.tasks.ship      :as ship]
    [babashka.fs                :as fs]
    [babashka.process           :as p]
    [cheshire.core              :as json]
@@ -310,13 +312,14 @@
            second))
 
 (defn- process-project
-  "Propagates to the project `repo`. Returns `{:status :pushed|:up-to-date|:dry-run|:failed, :reason, :sha}`."
+  "Propagates to the project `repo`: pushed on its target branch, or, when it is not main, proposed there by a pull
+  request, the target moved to that commit once its checks succeeded. Returns `{:status :pushed|:up-to-date|:dry-run|:failed, :reason, :sha}`."
   [{:keys [normalln errorln]
     :as printers}
    projects
    repo
    source
-   {:keys [check? dry-run?]}]
+   {:keys [check? dry-run? checks]}]
   (let [{w :dir
          :keys [base target branch? error]}
         (get projects repo)]
@@ -346,6 +349,18 @@
                                                "gha"))))))
           {:status :failed
            :reason "its tests fail"}
+          (and (not= "main" target) (github-repo (get-in projects [repo :repo-dir])))
+          (if (ship/propose! printers
+                             w
+                             (head w)
+                             {:branch (str "propagate/" source)
+                              :target target
+                              :pr? true
+                              :checks (get checks repo ["Commit validation"])})
+            {:status :pushed
+             :sha (head w)}
+            {:status :failed
+             :reason (str target " moved meanwhile, run it again")})
           (push! w target) {:status :pushed
                             :sha (head w)}
           :else (do (errorln "Push refused")
@@ -411,6 +426,7 @@
    {:keys [branch watch?]
     :as opts}]
   (let [config (read-config root)
+        opts (assoc opts :checks (:checks config))
         repos (filter #(and (some (fn [f] (fs/exists? (fs/path root % f))) ["deps.edn" "bb.edn"])
                             (or (nil? (:projects config)) (some #{%} (:projects config))))
                       (local-repos root))]

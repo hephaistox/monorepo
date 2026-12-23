@@ -1,74 +1,35 @@
 name: Dependabot merge
-# A Dependabot pull request is merged on main as soon as « Commit validation » succeeds on its head commit
-# (socle:REQ-MAJ-005, socle:REQ-MAJ-006). main only accepts an up to date branch (REQ-LVR-001): a pull request left
-# behind is updated, then validated again. This workflow runs afterwards, with a token that can merge.
+# A Dependabot pull request reaches main as soon as « Commit validation » succeeds on its head commit: main moves to that
+# very commit (socle:REQ-MAJ-005, socle:REQ-MAJ-006). When main moved meanwhile, the pull request is rebased, then
+# validated again (REQ-LVR-002). The script is the one auto-build shares.
 on:
   workflow_run:
     workflows: ['Commit validation']
     types: [completed]
-  # Started by « Commit validation » when it was itself started by hand, on a branch updated here
-  workflow_dispatch:
-    inputs:
-      branch:
-        description: Validated branch of the pull request
-        required: true
-      sha:
-        description: Validated commit
-        required: true
-concurrency:
-  # One merge at a time: each one leaves the other pull requests behind
-  group: dependabot-merge
 jobs:
   merge:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       startsWith(github.event.workflow_run.head_branch, 'dependabot/'))
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     permissions:
       contents: write
       pull-requests: write
       actions: write
     runs-on: ubuntu-24.04
     steps:
-      - name: Merge the validated Dependabot pull request
+      - name: Checkout auto-build
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hephaistox/auto-build
+          ref: main
+      - name: Integrate the validated Dependabot pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ inputs.branch || github.event.workflow_run.head_branch }}
-          SHA: ${{ inputs.sha || github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          set -euo pipefail
-          # The open pull requests of Dependabot: « number branch commit »
-          pulls() {
-            gh pr list --author 'app/dependabot' --state open --base main --json number,headRefName,headRefOid \
-              -q '.[] | "\(.number) \(.headRefName) \(.headRefOid)"'
-          }
-          # Updates the pull request $1, of branch $2 and commit $3, on main, then has it validated
-          update() {
-            if ! gh pr update-branch "$1" --rebase; then
-              echo "::warning::The pull request #$1 could not be updated on main"
-              return 0
-            fi
-            for _ in $(seq 12); do
-              [ "$(gh pr view "$1" --json headRefOid -q .headRefOid)" != "$3" ] && break
-              sleep 5
-            done
-            gh workflow run commit_validation.yml --ref "$2"
-          }
-          behind() { gh api "repos/$GH_REPO/compare/main...$1" -q .behind_by; }
-
-          pr=$(pulls | awk -v b="$BRANCH" -v s="$SHA" '$2 == b && $3 == s { print $1 }')
+          pr=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --author 'app/dependabot' --state open \
+                 --json number,headRefOid -q ".[] | select(.headRefOid == \"$SHA\") | .number")
           if [ -z "$pr" ]; then echo "No open Dependabot pull request on $BRANCH at $SHA"; exit 0; fi
-          if [ "$(behind "$SHA")" != 0 ]; then update "$pr" "$BRANCH" "$SHA"; exit 0; fi
-          # GitHub takes a moment to see the check has succeeded: main refuses the merge without it
-          for attempt in 1 2 3; do
-            gh pr merge "$pr" --rebase --delete-branch --match-head-commit "$SHA" && break
-            [ "$attempt" = 3 ] && exit 1
-            sleep $((attempt * 10))
-          done
-          # The merge, made by the token of this workflow, triggers no workflow: main is validated by hand
-          gh workflow run commit_validation.yml --ref main
-          pulls | while read -r number branch commit; do
-            if [ "$(behind "$commit")" != 0 ]; then update "$number" "$branch" "$commit" < /dev/null; fi
-          done
+          .github/scripts/integrate.sh "$pr"

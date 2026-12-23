@@ -163,15 +163,19 @@ requirements "Propagation" scoped-to Propagation {
 
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
     source "AC-005-03"
-    :: "agora ou vigie sont des dépôts voisins, mais pas des consommateurs à pousser automatiquement"
+    :: "Tous les consommateurs d'une bibliothèque y sont, applications comprises : une version finale les attend tous.
+        vigie est un dépôt voisin, mais n'en consomme aucune"
     "Le monorepo ne doit pousser que des projets listés dans resources/propagate.edn."
     priority must
 
   REQ-PPG-005 "Branche cible du projet" : event-driven
     source "AC-005-03"
-    :: "landing reçoit ses commits sur la, que sa chaîne promeut sur main sur décision"
+    :: "Une application reçoit ses commits sur la, par une pull request, une fois ses contrôles réussis ; sa mise en
+        production, bb claude-promote, demande un accord. La pull request, propre à GitHub, passe par les fonctions
+        d'auto-build, testées là-bas"
     "Quand un projet est poussé, le monorepo doit le pousser sur la branche que resources/propagate.edn lui donne, ou sur
-     main à défaut."
+     main à défaut, et, si cette branche n'est pas main, passer par une pull request et n'avancer la branche que sur le
+     commit validé."
     priority must
 
   REQ-PPG-006 "Tests avant le push" : event-driven
@@ -270,9 +274,19 @@ requirements "Livraison" scoped-to Livraison {
     depends-on REQ-LVR-001
     source "Constraint: Socle ; socle:REQ-MAJ-006"
     :: "REQ-LVR-001 refuse une branche en retard : sans remise à jour, une proposition de Dependabot resterait ouverte
-        dès que main avance. Vérifiée hors test : lecture du workflow"
+        dès que main avance. Une proposition à jour y arrive telle quelle, sans rebase. Vérifiée hors test :
+        lecture du workflow"
     "Si main a avancé depuis la vérification d'une mise à jour proposée par Dependabot, alors la chaîne du monorepo doit
-     la remettre à jour, la vérifier de nouveau, puis la fusionner."
+     la remettre à jour, la vérifier de nouveau, puis avancer main sur ce commit."
+    priority must
+
+  REQ-LVR-003 "Une seule tâche pour tous les contrôles" : ubiquitous
+    depends-on REQ-OTL-002
+    source "Constraint: Socle"
+    :: "Décision d'Anthony Caumond du 2026-12-23 : on refait sur le poste, à l'identique, ce que fait GitHub. Un nouveau
+        contrôle s'ajoute dans bb gha, jamais dans le workflow. Un commit est vérifié une fois, sur sa branche.
+        bb claude-ship enchaîne tout, de bb bp à main. Vérifiée hors test : lecture du workflow et de bb.edn"
+    "La chaîne du monorepo doit lancer tous ses contrôles par la seule tâche bb gha."
     priority must
 }
 
@@ -284,8 +298,8 @@ requirements "Documentation" scoped-to Documentation {
     source "Constraint: Documentation publiée ; socle:REQ-LIV-005"
     :: "La racine n'a pas de version : elle s'utilise depuis main, sa documentation suit main. Elle est publiée par
         codox sur les pages GitHub du dépôt, où mène le badge du README. Vérifiée hors test : lecture du workflow"
-    "Quand la chaîne du monorepo a accepté un changement de la branche main, elle doit publier la documentation de ce
-     changement."
+    "Quand la branche main du monorepo change, sa chaîne doit publier la documentation de ce changement, à part des
+     contrôles du commit."
     priority must
 
   REQ-DOC-002 "Code, spécifications et pages écrites à la main dans la documentation" : event-driven
