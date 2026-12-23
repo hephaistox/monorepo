@@ -1,0 +1,59 @@
+(ns tasks.docs-test
+  "`bb docs`: what stops it, and how it takes codox from auto-build. The chain runs it for real."
+  (:require
+   [babashka.fs      :as fs]
+   [babashka.process :as p]
+   [clojure.string   :as str]
+   [clojure.test     :refer [deftest is testing]]
+   [tasks.docs       :as sut]))
+
+(deftest codox-alias-test
+  (testing "REQ-DOC-002: codox comes from auto-build, the project described is the monorepo"
+    (let [alias (sut/codox-alias {:aliases {:codox {:exec-fn 'codox.main/generate-docs
+                                                    :exec-args {:name "auto-build"
+                                                                :doc-paths ["docs/codox"]}
+                                                    :extra-deps {'codox/codox {:mvn/version
+                                                                               "1"}}}}})]
+      (is (= {'codox/codox {:mvn/version "1"}} (:extra-deps alias)))
+      (is (= "Hephaistox monorepo" (get-in alias [:exec-args :name])))
+      (is (= ["src"] (get-in alias [:exec-args :source-paths])))
+      (is (nil? (get-in alias [:exec-args :doc-paths]))))))
+
+(defn- docs
+  "Runs `bb docs` in `root`, with a `specy` that always fails. Returns its output."
+  [root]
+  (let [bin (fs/path root "bin")
+        specy (fs/path bin "specy")]
+    (fs/create-dirs bin)
+    (spit (str specy) "#!/bin/sh\nexit 1\n")
+    (fs/set-posix-file-permissions specy "rwxr-xr-x")
+    (let
+      [{:keys [out err]}
+       (p/shell
+        {:dir root
+         :out :string
+         :err :string
+         :continue true
+         :extra-env {"PATH" (str bin ":" (System/getenv "PATH"))}}
+        "bb"
+        "-cp" (str (fs/absolutize "src") ":" (fs/absolutize "auto_build/src"))
+        "-e"
+        "(require '[tasks.docs :as t] '[auto-build.echo :refer [level1-header]]) (println :exit (t/run level1-header))")]
+      (str out err))))
+
+(deftest incomplete-test
+  (testing
+    "REQ-DOC-003: no model, or one that can't be converted: a failure, and the former documentation is kept"
+    (let [root (str (fs/create-temp-dir))
+          page (fs/path root "target" "site" "index.html")]
+      (fs/create-dirs (fs/parent page))
+      (spit (str page) "former")
+      (let [out (docs root)]
+        (is (str/includes? out ":exit 1") out)
+        (is (str/includes? out "No Specy model")))
+      (fs/create-dirs (fs/path root "specs"))
+      (spit (str (fs/path root "specs" "a.prd")) "")
+      (let [out (docs root)]
+        (is (not (str/includes? out ":exit 0")) out)
+        (is (str/includes? out "a.prd")))
+      (is (= "former" (slurp (str page)))))))

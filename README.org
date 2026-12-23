@@ -3,7 +3,7 @@
 [[https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml][https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml/badge.svg]]
 
 [[https://github.com/hephaistox/hephaistox/wiki][https://img.shields.io/badge/wiki-hephaistox-blue.svg]] [[https://github.com/hephaistox/hephaistox/discussions][https://img.shields.io/badge/discussions-blue.svg]]
-[[https://github.com/hephaistox/monorepo/tree/main/specs][https://img.shields.io/badge/documentation-blue.svg]]
+[[https://hephaistox.github.io/monorepo/][https://img.shields.io/badge/documentation-blue.svg]]
 
 Makes the Hephaistox projects evolve together. Each project keeps its own git repository, cloned here side by side; this one only holds the =bb= tasks that link them: try a change of a library in the projects using it, then deliver it to all of them.
 
@@ -66,6 +66,9 @@ A project that can't be pushed keeps its pins and still works; those depending o
 | =bb format=, =bb lint= | Format and lint                                                 |
 | =bb socle-check=   | Conformity to the socle; =bb socle= lists what is left to classify  |
 | =bb tidy=          | Nothing left behind once a work is over                             |
+| =bb docs=          | Writes the documentation in =target/site=, with =specy= and =clojure= |
+
+The [[https://hephaistox.github.io/monorepo/][documentation]], the code of the tasks and the specs, is published at each change of =main=.
 
 What the tasks guarantee, and why, is in [[file:specs/][specs/]]: the [[file:specs/monorepo.prd][product]], the [[file:specs/monorepo.sysreq][system requirements]] and the [[file:specs/socle.edn][conformity registry]].
 

@@ -27,10 +27,10 @@
    {:titre "Outils de la chaîne à version fixée"
     :statut :derogation
     :par "REQ-OTL-001"
-    :le "2026-12-22"
+    :le "2026-12-23"
     :raison
     "Les versions des outils sont fixées par auto-build, dont la chaîne prend le dernier commit : une copie ici serait à tenir à jour pour rien"
-    :lu "4bcefec472f7"}
+    :lu "ecb4dae8731a"}
    "REQ-CHD-015" {:titre "Essai avant la livraison"
                   :statut :sans-objet
                   :raison
@@ -89,13 +89,10 @@
                   "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
                   :le "2026-12-22"
                   :lu "f33eb56854c2"}
-   "REQ-LIV-005"
-   {:titre "Spécifications publiées à chaque livraison"
-    :statut :sans-objet
-    :raison
-    "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée ; ses specs se lisent dans le dépôt, specs/"
-    :le "2026-12-22"
-    :lu "fd4fe7c597be"}
+   "REQ-LIV-005" {:titre "Spécifications publiées à chaque livraison"
+                  :statut :tenue
+                  :le "2026-12-23"
+                  :lu "fd4fe7c597be"}
    "REQ-MAJ-001" {:titre "Mise à jour des dépendances"
                   :statut :tenue
                   :le "2026-12-22"

@@ -6,6 +6,11 @@
    "Declares the :hephaistox/dir of the deps of monorepo target and its dependencies lacking it, found by a search of their sibling repo"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.dirs :as td]]
    :task (td/run level1-header *command-line-args*)}
+  docs
+  {:doc
+   "Write in target/site the documentation the chain publishes: the code by codox, the specs as pages"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.docs :as td]]
+   :task (System/exit (td/run level1-header))}
   format {:doc "Format source code"
           :requires [[auto-build.tasks.formatting :as task-format]
                      [auto-build.echo :refer [level1-header]]]
@@ -53,10 +58,15 @@
    :task (ts/run level1-header *command-line-args*)}
   test {:doc "Test the monorepo tasks"
         :extra-paths ["test/unit"]
-        :requires
-        [[clojure.test :as t] [tasks.latest-test] [tasks.local-test] [tasks.propagate-test]]
-        :task (let [{:keys [fail error]}
-                    (t/run-tests 'tasks.latest-test 'tasks.local-test 'tasks.propagate-test)]
+        :requires [[clojure.test :as t]
+                   [tasks.docs-test]
+                   [tasks.latest-test]
+                   [tasks.local-test]
+                   [tasks.propagate-test]]
+        :task (let [{:keys [fail error]} (t/run-tests 'tasks.docs-test
+                                                      'tasks.latest-test
+                                                      'tasks.local-test
+                                                      'tasks.propagate-test)]
                 (System/exit (if (zero? (+ fail error)) 0 1)))}
   tidy
   {:doc

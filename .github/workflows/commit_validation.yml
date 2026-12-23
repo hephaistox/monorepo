@@ -1,5 +1,6 @@
 name: Commit validation
-# Format, lint, tests of the monorepo tasks, and conformity to the socle, on the latest auto-build (REQ-OTL-002)
+# Format, lint, tests of the monorepo tasks, conformity to the socle and documentation, on the latest auto-build
+# (REQ-OTL-002). On main, the documentation is then published on GitHub Pages (REQ-DOC-001).
 on:
   push:
     branches: '**'
@@ -48,6 +49,34 @@ jobs:
           bb: ${{ env.BB_VERSION }}
           clj-kondo: ${{ env.CLJ_KONDO_VERSION }}
           zprint: ${{ env.ZPRINT_VERSION }}
+      - name: Install node
+        # specy runs on node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install specy
+        # At the commit auto-build fixes in its « Documentation » workflow (REQ-OTL-002); a refused download is tried
+        # again 30 then 60 s later (socle:REQ-CHD-011)
+        run: |
+          SPECY_REF=$(sed -n 's/^ *SPECY_REF=\([0-9a-f]\{40\}\)$/\1/p' auto_build/.github/workflows/docs.yml)
+          [ -n "$SPECY_REF" ] || { echo "::error::No SPECY_REF in the workflow docs.yml of auto-build"; exit 1; }
+          dir="$RUNNER_TEMP/specy"
+          for attempt in 1 2 3; do
+            rm -rf "$dir"
+            git clone -q --filter=blob:none https://github.com/specy-ai/specy.git "$dir" && git -C "$dir" checkout -q "$SPECY_REF" \
+              && (cd "$dir/metamodels/src/langium/specy-domain" && npm ci --no-audit --no-fund) && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::specy could not be downloaded, tried again in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+          cd "$dir/metamodels/src/langium/specy-domain"
+          npx langium generate
+          node scripts/embed-schemas.mjs
+          npx tsc
+          mkdir -p ~/.local/bin
+          printf '#!/usr/bin/env bash\nexec node "%s" "$@"\n' "$PWD/out/cli/specy.js" > ~/.local/bin/specy
+          chmod +x ~/.local/bin/specy
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install fd
         # At a fixed version, checked against its SHA-256 (socle:REQ-CHD-012); a refused download is tried again 30 then
         # 60 s later (socle:REQ-CHD-011)
@@ -88,3 +117,47 @@ jobs:
         run: git config --global url."https://github.com/hephaistox/auto-socle.git".insteadOf "git@github.com:hephaistox/auto-socle.git"
       - name: Conformity to the socle
         run: bb socle-check
+      - name: Documentation
+        # On every branch: a page that can't be written is seen before main. A source that refuses a dependency of codox
+        # is tried again 30 then 60 s later (socle:REQ-CHD-011)
+        run: |
+          for attempt in 1 2 3; do
+            bb docs && exit 0
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::The documentation could not be written, tried again in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+      - name: Prepare the pages
+        if: github.ref_name == 'main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: target/site
+  publish:
+    # Only what the checks above accepted (REQ-DOC-001)
+    needs: validate
+    if: github.ref_name == 'main'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url || steps.again.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish the documentation
+        id: pages
+        # GitHub does not always find the pages just sent: published again 30 s later (socle:REQ-CHD-011)
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Wait before the second try
+        if: steps.pages.outcome == 'failure'
+        run: |
+          echo "::warning::The documentation could not be published, tried again in 30 s"
+          sleep 30
+      - name: Publish the documentation again
+        id: again
+        if: steps.pages.outcome == 'failure'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

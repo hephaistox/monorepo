@@ -3,7 +3,7 @@
 // Un « projet » est un dépôt git voisin ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
 // projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
 // Une exigence est vérifiée par un test de test/unit, ou sa justification dit « Sans test automatisé ».
-// Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL).
+// Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL), Documentation (DOC).
 // Une exigence d'un autre projet est citée avec son nom : socle:REQ-CHD-012 (dépôt hephaistox/auto-socle).
 
 requirements "État des projets" scoped-to EtatDesProjets {
@@ -248,5 +248,34 @@ requirements "Outillage" scoped-to Outillage {
         qu'auto-build fixe et tient à jour, sans copie à maintenir ici. Vérifiée hors test : lecture du workflow"
     "Quand un changement est poussé, la chaîne du monorepo doit le vérifier avec le dernier commit de la branche main
      d'auto-build et les versions d'outils que ce commit fixe."
+    priority must
+}
+
+requirements "Documentation" scoped-to Documentation {
+  prd-source "monorepo.prd"
+
+  REQ-DOC-001 "Documentation publiée à chaque changement de main" : event-driven
+    depends-on REQ-OTL-002
+    source "Constraint: Documentation publiée ; socle:REQ-LIV-005"
+    :: "La racine n'a pas de version : elle s'utilise depuis main, sa documentation suit main. Elle est publiée par
+        codox sur les pages GitHub du dépôt, où mène le badge du README. Vérifiée hors test : lecture du workflow"
+    "Quand la chaîne du monorepo a accepté un changement de la branche main, elle doit publier la documentation de ce
+     changement."
+    priority must
+
+  REQ-DOC-002 "Code et spécifications dans la documentation" : event-driven
+    source "Constraint: Documentation publiée ; socle:REQ-LIV-005"
+    :: "Un seul endroit où lire ce que font les tâches et pourquoi. codox est celui d'auto-build (REQ-OTL-002) : aucune
+        version à tenir à jour ici"
+    "Quand on demande la documentation, le monorepo doit écrire une page pour chaque espace de noms de ses tâches, avec
+     un lien vers sa source, et une page pour chaque modèle Specy de specs."
+    priority must
+
+  REQ-DOC-003 "Documentation incomplète" : unwanted
+    depends-on REQ-DOC-002
+    source "Constraint: Documentation publiée"
+    :: "Une documentation amputée de ses spécifications remplacerait la bonne sans que personne ne le voie"
+    "Si specs n'a aucun modèle Specy, ou si l'un d'eux ne peut pas être converti, alors le monorepo doit le dire, rendre
+     un code d'échec et laisser telle quelle la documentation déjà écrite."
     priority must
 }

@@ -251,7 +251,14 @@ product "monorepo" {
   constraint "Socle" {
     statement "La racine adopte socle_depot.sysreq du socle (dépôt public hephaistox/auto-socle) ; specs/socle.edn classe
                chacune de ses exigences. Elle n'est ni une application ni une bibliothèque : elle s'utilise depuis son
-               dépôt cloné et n'est jamais livrée"
+               dépôt cloné, sur main, sans être déployée ni publiée en versions"
+    source organizational
+    constrains "FEAT-001", "FEAT-002", "FEAT-003"
+  }
+
+  constraint "Documentation publiée" {
+    statement "La documentation de la racine, le code de ses tâches et ses spécifications, se lit en ligne et suit la
+               branche main"
     source organizational
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }
