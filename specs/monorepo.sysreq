@@ -246,7 +246,9 @@ requirements "Outillage" scoped-to Outillage {
     depends-on REQ-OTL-001
     source "Constraint: Outillage pris en local ; Constraint: Socle"
     :: "Un clone neuf n'a pas de dossier auto_build : la chaîne le récupère. Les versions de ses outils sont celles
-        qu'auto-build fixe et tient à jour, sans copie à maintenir ici. Vérifiée hors test : lecture du workflow"
+        qu'auto-build fixe et tient à jour, sans copie à maintenir ici. Dérogation à
+        socle:REQ-MAJ-004 : les failles de ces outils sont cherchées par la chaîne d'auto-build, celles des étapes
+        tierces des workflows par Dependabot. Vérifiée hors test : lecture du workflow"
     "Quand un changement est poussé, la chaîne du monorepo doit le vérifier avec le dernier commit de la branche main
      d'auto-build et les versions d'outils que ce commit fixe."
     priority must
