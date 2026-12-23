@@ -2,23 +2,20 @@
  :exigences
  {"socle_depot.sysreq"
   {"REQ-CHD-001" {:titre "Livraison par la chaîne seulement"
-                  :statut :sans-objet
-                  :raison
-                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
-                  :le "2026-12-22"
+                  :statut :tenue
+                  :le "2026-12-23"
                   :lu "f7e5948b63a2"}
    "REQ-CHD-002" {:titre "Tests réussis avant de livrer"
-                  :statut :sans-objet
-                  :raison
-                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
-                  :le "2026-12-22"
+                  :statut :tenue
+                  :le "2026-12-23"
                   :lu "1bbdf77db2cd"}
-   "REQ-CHD-003" {:titre "Contenu livré contrôlé"
-                  :statut :sans-objet
-                  :raison
-                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
-                  :le "2026-12-22"
-                  :lu "ddb1bac47a56"}
+   "REQ-CHD-003"
+   {:titre "Contenu livré contrôlé"
+    :statut :sans-objet
+    :raison
+    "La racine ne livre que ses tâches : sa seule dépendance, auto-build, est prise du dossier voisin et n'en fait pas partie"
+    :le "2026-12-23"
+    :lu "ddb1bac47a56"}
    "REQ-CHD-011" {:titre "Téléchargements qui résistent aux refus passagers"
                   :statut :tenue
                   :le "2026-12-22"
@@ -32,10 +29,8 @@
     "Les versions des outils sont fixées par auto-build, dont la chaîne prend le dernier commit : une copie ici serait à tenir à jour pour rien"
     :lu "ecb4dae8731a"}
    "REQ-CHD-015" {:titre "Essai avant la livraison"
-                  :statut :sans-objet
-                  :raison
-                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
-                  :le "2026-12-22"
+                  :statut :tenue
+                  :le "2026-12-23"
                   :lu "b9fe6d0c5f66"}
    "REQ-COD-001" {:titre "Code sans historique des modifications"
                   :statut :tenue
@@ -83,16 +78,17 @@
                   :raison "Le dépôt ne contient ni police, ni image, ni icône"
                   :le "2026-12-22"
                   :lu "e42007c3754d"}
-   "REQ-LIV-003" {:titre "Pas de dépendance inutile livrée"
-                  :statut :sans-objet
-                  :raison
-                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
-                  :le "2026-12-22"
-                  :lu "f33eb56854c2"}
+   "REQ-LIV-003"
+   {:titre "Pas de dépendance inutile livrée"
+    :statut :sans-objet
+    :raison
+    "La racine ne livre que ses tâches : sa seule dépendance, auto-build, est prise du dossier voisin et n'en fait pas partie"
+    :le "2026-12-23"
+    :lu "f33eb56854c2"}
    "REQ-LIV-005" {:titre "Spécifications publiées à chaque livraison"
                   :statut :tenue
                   :le "2026-12-23"
-                  :lu "fd4fe7c597be"}
+                  :lu "11d8efd1b9c4"}
    "REQ-MAJ-001" {:titre "Mise à jour des dépendances"
                   :statut :tenue
                   :le "2026-12-22"
@@ -140,12 +136,13 @@
                   :statut :tenue
                   :le "2026-12-22"
                   :lu "a5bc6c4b751c"}
-   "REQ-SEC-014" {:titre "Pas de dépendance vulnérable livrée"
-                  :statut :sans-objet
-                  :raison
-                  "La racine s'utilise depuis son dépôt cloné : elle n'est ni déployée ni publiée"
-                  :le "2026-12-22"
-                  :lu "fd38f6369120"}
+   "REQ-SEC-014"
+   {:titre "Pas de dépendance vulnérable livrée"
+    :statut :sans-objet
+    :raison
+    "La racine ne livre que ses tâches : sa seule dépendance, auto-build, est prise du dossier voisin et n'en fait pas partie"
+    :le "2026-12-23"
+    :lu "fd38f6369120"}
    "REQ-STR-001" {:titre "Tests par propriété pour ce qui vaut pour toute entrée"
                   :statut :tenue
                   :le "2026-12-22"

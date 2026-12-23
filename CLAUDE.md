@@ -8,7 +8,8 @@
 Règles :
 - Cloner avec une clé ssh, jamais en https, clones temporaires compris.
 - Une modification du comportement d'une tâche met à jour ses exigences, ses tests et le README.
-- Avant de pousser ici : `bb format`, `bb lint`, `bb test`, `bb socle-check`.
+- Avant de pousser ici : `bb format`, `bb lint`, `bb test`, `bb socle-check` ; puis une branche, et `main` une fois sa
+  chaîne verte (REQ-LVR-001).
 
 Pièges :
 - `bb local` et `bb latest` réécrivent tout le fichier ; `bb format` dans le projet ramène le diff aux épinglages.

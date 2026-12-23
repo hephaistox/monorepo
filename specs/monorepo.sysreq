@@ -3,7 +3,8 @@
 // Un « projet » est un dépôt git voisin ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
 // projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
 // Une exigence est vérifiée par un test de test/unit, ou sa justification dit « Sans test automatisé ».
-// Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL), Documentation (DOC).
+// Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL), Livraison (LVR),
+// Documentation (DOC).
 // Une exigence d'un autre projet est citée avec son nom : socle:REQ-CHD-012 (dépôt hephaistox/auto-socle).
 
 requirements "État des projets" scoped-to EtatDesProjets {
@@ -248,6 +249,19 @@ requirements "Outillage" scoped-to Outillage {
         qu'auto-build fixe et tient à jour, sans copie à maintenir ici. Vérifiée hors test : lecture du workflow"
     "Quand un changement est poussé, la chaîne du monorepo doit le vérifier avec le dernier commit de la branche main
      d'auto-build et les versions d'outils que ce commit fixe."
+    priority must
+}
+
+requirements "Livraison" scoped-to Livraison {
+  prd-source "monorepo.prd"
+
+  REQ-LVR-001 "Main ne reçoit que des commits vérifiés" : unwanted
+    depends-on REQ-OTL-002
+    source "Constraint: Socle ; socle:REQ-CHD-001, socle:REQ-CHD-002, socle:REQ-CHD-015"
+    :: "La racine s'utilise depuis main : y pousser, c'est livrer. Un commit passe donc d'abord par une branche, où la
+        chaîne le vérifie. Réglage de GitHub, la règle « Main », administrateurs compris. Sans test automatisé"
+    "Si un commit poussé sur main n'a pas été accepté par la chaîne du monorepo, en réécrit l'historique ou la supprime,
+     alors le dépôt distant doit le refuser."
     priority must
 }
 

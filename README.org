@@ -68,6 +68,8 @@ A project that can't be pushed keeps its pins and still works; those depending o
 | =bb tidy=          | Nothing left behind once a work is over                             |
 | =bb docs=          | Writes the documentation in =target/site=, with =specy= and =clojure= |
 
+=main= only accepts a commit its chain has accepted: push it on a branch, then on =main= once green, and delete the branch.
+
 The [[https://hephaistox.github.io/monorepo/][documentation]], the code of the tasks and the specs, is published at each change of =main=.
 
 What the tasks guarantee, and why, is in [[file:specs/][specs/]]: the [[file:specs/monorepo.prd][product]], the [[file:specs/monorepo.sysreq][system requirements]] and the [[file:specs/socle.edn][conformity registry]].
