@@ -1,7 +1,5 @@
 # Du commit local à la production
 
-> **Parcours cible.** Cette page décrit comment les projets Hephaistox se livrent une fois ce parcours en place. Il se met en place projet par projet : les commandes `bb claude-…` et une partie des contrôles n'existent pas encore.
-
 Le parcours d'un commit dépend du projet. Les sections suivent l'ordre chronologique : l'outillage, les bibliothèques, les sites statiques, puis les applications. Les mises à jour automatiques, communes à presque tous les projets, viennent à la fin.
 
 **Lire un diagramme.** Il y en a un par section. On le lit de haut en bas.
