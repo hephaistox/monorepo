@@ -1,6 +1,6 @@
 #+title: Hephaistox monorepo
 
-[[https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml][https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates][https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates/badge.svg]]
+[[https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml][https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/vulnerabilities.yml][https://github.com/hephaistox/monorepo/actions/workflows/vulnerabilities.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/documentation.yml][https://github.com/hephaistox/monorepo/actions/workflows/documentation.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates][https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates/badge.svg]]
 
 [[https://github.com/hephaistox/hephaistox/wiki][https://img.shields.io/badge/wiki-hephaistox-blue.svg]] [[https://github.com/hephaistox/hephaistox/discussions][https://img.shields.io/badge/discussions-blue.svg]]
 [[https://hephaistox.github.io/monorepo/][https://img.shields.io/badge/documentation-blue.svg]]
@@ -72,6 +72,8 @@ A project that can't be pushed keeps its pins and still works; those depending o
 | =bb format=, =bb lint= | Format and lint                                                 |
 | =bb deps-check=    | Conformity to the socle: every requirement treated; =bb socle= gives the entries to write |
 | =bb tidy=          | Nothing left behind once a work is over                             |
+| =bb vulns=         | Published vulnerabilities of the tools, of =auto_build= and of the third-party steps of the chain |
+| =bb resources=     | Every image is listed below, with its licence                       |
 | =bb docs=          | Writes the documentation in =target/site=, with =specy= and =clojure= |
 
 =main= only accepts a commit its chain has accepted: =bb claude-ship= pushes it on a branch, waits for its checks, moves =main= to it and deletes the branch.
@@ -81,6 +83,14 @@ The [[https://hephaistox.github.io/monorepo/][documentation]], the code of the t
 What the tasks guarantee, and why, is in [[file:specs/][specs/]]: the [[file:specs/monorepo.prd][product]], the [[file:specs/monorepo.sysreq][system requirements]] and the [[file:specs/socle.edn][conformity registry]].
 
 * LICENCE
-Eclipse Public License 2.0, see [[file:LICENSE.md][LICENSE.md]]. It covers the only images here, the diagrams of [[file:docs/codox/][docs/codox/]], made for this repository.
+Eclipse Public License 2.0, see [[file:LICENSE.md][LICENSE.md]]. It covers the only images here, the diagrams made for this repository; an image added is added to this list, =bb resources= checks it:
+
+| Image                                      | Provenance               | Licence                     |
+|--------------------------------------------+--------------------------+-----------------------------|
+| =docs/codox/livraison-applications.svg=    | Made for this repository | Eclipse Public License 2.0  |
+| =docs/codox/livraison-bibliotheques.svg=   | Made for this repository | Eclipse Public License 2.0  |
+| =docs/codox/livraison-mises-a-jour.svg=    | Made for this repository | Eclipse Public License 2.0  |
+| =docs/codox/livraison-outillage.svg=       | Made for this repository | Eclipse Public License 2.0  |
+| =docs/codox/livraison-sites-statiques.svg= | Made for this repository | Eclipse Public License 2.0  |
 
 This Source Code may also be made available under the following Secondary Licenses when the conditions for such availability set forth in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License, version 2.0 or any later version.

@@ -1,0 +1,87 @@
+name: Vulnerabilities
+# Every morning, looks for the vulnerabilities published since the last change (`bb vulns`, which « Commit validation » runs
+# on each change by `bb gha`): those of the tools auto-build fixes, of its dependencies and of the third-party steps
+# (REQ-OTL-003). The fix of a tool comes with the next commit of auto-build, which proposes it itself. No token of a
+# workflow may change a workflow, and Dependabot does not alert for a step fixed by a commit: the line to write for a
+# vulnerable step is given in an issue, closed when none is left (REQ-OTL-004).
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+concurrency:
+  # One at a time: two could each open the issue
+  group: vulnerabilities
+  cancel-in-progress: false
+jobs:
+  vulnerabilities:
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout auto-build
+        # bb.edn takes it from the sibling directory (REQ-OTL-001)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hephaistox/auto-build
+          ref: main
+          path: auto_build
+      - name: Versions of the tools
+        # Those auto-build fixes and keeps up to date (REQ-OTL-002)
+        run: grep -E '^[A-Z0-9_]+=' auto_build/.github/tool-versions.env >> "$GITHUB_ENV"
+      - name: Cache clojure dependencies
+        # Restored before the first bb call, so a run does not depend on Maven Central answering (socle:REQ-CHD-011)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+            ~/.deps.clj
+          key: cljdeps-${{ github.workflow }}-${{ hashFiles('bb.edn', 'auto_build/deps.edn') }}
+          restore-keys: cljdeps-${{ github.workflow }}-
+      - name: Install java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+      - name: Install clojure tools
+        uses: DeLaGuardo/setup-clojure@904f30e4c15ed93873427f018aac3de830a2f04a #v13.8.0
+        with:
+          cli: ${{ env.CLOJURE_CLI_VERSION }}
+          bb: ${{ env.BB_VERSION }}
+      - name: Known vulnerabilities
+        # A source that refuses a dependency is tried again 30 then 60 s later (socle:REQ-CHD-011)
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if bb vulns 2>&1 | tee "$RUNNER_TEMP/bb.log"; then exit 0; fi
+            grep -qE "Can't read|Could not transfer artifact|Failed to read artifact descriptor|(HTTP|status code:) (429|5[0-9][0-9])|Too Many Requests|unable to access|Connection (reset|timed out)" \
+              "$RUNNER_TEMP/bb.log" || exit 1
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::A download was refused, run again in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+      - name: Issue of the third-party steps to fix
+        # Reached only when the vulnerabilities could be read: the issue is never closed for want of an answer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Étapes tierces de la chaîne à corriger"
+          bb -m auto-build.tasks.vulns > "$RUNNER_TEMP/steps.md"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+                     -q ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -s "$RUNNER_TEMP/steps.md" ]; then
+            { echo "Étapes tierces des workflows qui ont une vulnérabilité publiée, critique ou haute. Aucun robot ne peut les"
+              echo "changer (socle:REQ-MAJ-008) : la ligne à écrire est donnée pour chacune."
+              echo
+              cat "$RUNNER_TEMP/steps.md"; } > "$RUNNER_TEMP/body.md"
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "Aucune étape tierce n'a plus de vulnérabilité publiée critique ou haute."
+          fi

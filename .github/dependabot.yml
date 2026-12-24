@@ -1,5 +1,6 @@
-# The GitHub actions are the only external dependencies fixed here: Dependabot keeps them up to date, a security fix as
-# soon as an advisory is published, another version once a week. « Dependabot merge » merges them once validated.
+# The GitHub actions are the only external dependencies fixed here: Dependabot keeps them up to date once a week, and
+# « Dependabot merge » merges them once validated. It does not alert for one fixed by a commit: « Vulnerabilities » looks
+# for their vulnerabilities each day, and gives the line to write (REQ-OTL-004).
 # The versions of the tools are those of auto-build (REQ-OTL-002).
 version: 2
 updates:
@@ -8,7 +9,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    # A version is proposed once published since 7 days; a security fix does not wait (socle:REQ-MAJ-007)
+    # A version is proposed once published since 7 days; a security fix, written by hand, does not wait (socle:REQ-MAJ-007)
     cooldown:
       default-days: 7
     groups:

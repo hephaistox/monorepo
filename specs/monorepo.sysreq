@@ -163,8 +163,9 @@ requirements "Propagation" scoped-to Propagation {
 
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
     source "AC-005-03"
-    :: "Tous les consommateurs d'une bibliothèque y sont, applications comprises : une version finale les attend tous.
-        vigie est un dépôt voisin, mais n'en consomme aucune"
+    :: "Les consommateurs d'une bibliothèque y sont, applications comprises : une version finale les attend. auto-js en
+        consomme, mais il est mis de côté pour l'instant. auto-socle et vigie sont des dépôts voisins qui n'en consomment
+        aucune : ils tiennent eux-mêmes à jour leur épinglage d'auto-build"
     "Le monorepo ne doit pousser que des projets listés dans resources/propagate.edn."
     priority must
 
@@ -230,10 +231,18 @@ requirements "Propagation" scoped-to Propagation {
 
   REQ-PPG-013 "Attente des chaînes d'intégration" : event-driven
     source "AC-007-03"
-    :: "Sans test automatisé : dépend de GitHub"
+    :: "Une réponse que GitHub ne donne pas n'est pas un résultat : elle est redemandée"
     "Quand l'option --watch est donnée, le monorepo doit attendre au plus 40 minutes la fin des chaînes d'intégration
      des commits poussés et rendre un code d'échec si l'une échoue ou n'est pas terminée."
     priority could
+
+  REQ-PPG-014 "Versions propres au projet gardées" : ubiquitous
+    depends-on REQ-PPG-002
+    source "AC-005-01 ; socle:REQ-MAJ-008"
+    :: "Un projet ajoute les versions de ses propres outils au fichier .github/tool-versions.env qu'il partage : le
+        recopier tel quel les effacerait, et sa chaîne échouerait. La copie est celle d'auto-build, bb copy"
+    "Le monorepo doit garder, en copiant un fichier de variables partagé, chaque variable que seul le projet définit."
+    priority must
 }
 
 requirements "Outillage" scoped-to Outillage {
@@ -250,12 +259,37 @@ requirements "Outillage" scoped-to Outillage {
     depends-on REQ-OTL-001
     source "Constraint: Outillage pris en local ; Constraint: Socle"
     :: "Un clone neuf n'a pas de dossier auto_build : la chaîne le récupère. Les versions de ses outils sont celles
-        qu'auto-build fixe et tient à jour, sans copie à maintenir ici. Dérogation à
-        socle:REQ-MAJ-004 : les failles de ces outils sont cherchées par la chaîne d'auto-build, celles des étapes
-        tierces des workflows par Dependabot. Vérifiée hors test : lecture du workflow"
+        qu'auto-build fixe et tient à jour, sans copie à maintenir ici : les empreintes des outils téléchargés aussi.
+        Vérifiée hors test : lecture du workflow"
     "Quand un changement est poussé, la chaîne du monorepo doit le vérifier avec le dernier commit de la branche main
      d'auto-build et les versions d'outils que ce commit fixe."
     priority must
+
+  REQ-OTL-003 "Failles cherchées à chaque changement et chaque jour" : event-driven
+    depends-on REQ-OTL-002, REQ-LVR-003
+    source "Constraint: Socle ; socle:REQ-MAJ-003, socle:REQ-MAJ-004"
+    :: "Une faille est publiée sans que rien ne change ici : la recherche du matin la voit. La racine ne livre aucune
+        dépendance, donc une faille est signalée sans arrêter le changement ; celle d'un outil est corrigée par
+        auto-build, dont la chaîne prend le dernier commit. La recherche elle-même est testée dans auto-build"
+    "Quand un changement est poussé, et chaque matin, la chaîne du monorepo doit chercher les failles publiées des outils
+     que fixe auto-build, de ses dépendances et des étapes tierces des workflows."
+    priority must
+
+  REQ-OTL-004 "Correctif d'une étape tierce proposé" : event-driven
+    depends-on REQ-OTL-003
+    source "Constraint: Socle ; socle:REQ-MAJ-003, socle:REQ-MAJ-008"
+    :: "Dependabot n'alerte pas pour une étape fixée par un commit, et aucun robot n'a le droit de modifier un workflow :
+        il reste à donner la ligne à écrire"
+    "Quand la recherche du matin trouve une faille critique ou haute dans une étape tierce, la chaîne du monorepo doit
+     donner, dans une issue, la ligne qui la corrige, et fermer cette issue une fois la faille corrigée."
+    priority must
+
+  REQ-OTL-005 "Image sans licence déclarée" : unwanted
+    source "Constraint: Socle ; socle:REQ-EXP-002, socle:REQ-EXP-015"
+    :: "Une liste tenue à la main prend du retard sans que personne ne le voie. Le contrôle est celui d'auto-build"
+    "Si une image, une police ou un son du dépôt n'est pas dans la liste du README, qui en donne la provenance et la
+     licence, alors la chaîne du monorepo doit échouer."
+    priority should
 }
 
 requirements "Livraison" scoped-to Livraison {

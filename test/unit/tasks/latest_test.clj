@@ -86,11 +86,6 @@
       (is (some (fn [[k text]] (and (= :errorln k) (str/includes? text "No local commit found")))
                 @printed)))))
 
-(deftest dep-url-test
-  (is (= "https://github.com/hephaistox/auto-core.git"
-         (sut/dep-url 'com.github.hephaistox/auto-core {:git/sha "x"})))
-  (is (= "u" (sut/dep-url 'com.github.hephaistox/auto-web-cljc {:hephaistox/url "u"}))))
-
 (deftest pinned-dep-test
   (is (= {:git/sha "s"
           :git/url "u"

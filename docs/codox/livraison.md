@@ -24,7 +24,7 @@ Le parcours d'un commit dépend du projet. Les sections suivent l'ordre chronolo
 | `bb bp` | sur le poste, dans `bb claude-ship` | tests rapides : `bb format`, `bb lint`, `bb test` |
 | `bb gha` | GitHub, « Commit validation » | exactement ce que fait le workflow : il ne lance que cette tâche |
 | `bb deps-check` | GitHub, « Dependencies up to date » ; pour l'outillage, dans `bb gha` | versions épinglées, règles du socle toutes traitées |
-| `bb vulns` | GitHub, « Vulnerabilities » | failles des dépendances |
+| `bb vulns` | GitHub, « Vulnerabilities » ; pour le monorepo, aussi dans `bb gha` | failles des dépendances, des outils et des étapes tierces |
 
 **Un nouveau test s'ajoute dans le `bb gha` du projet**, jamais dans le workflow. On peut donc refaire sur le poste, à l'identique, ce que fait GitHub.
 
@@ -148,5 +148,5 @@ La branche principale est `la` pour les applications, `main` pour les autres pro
 | --- | --- | --- |
 | Lundi, 5 h UTC | « Dependencies » | met à jour auto-build et les dépendances, ouvre une pull request, la vérifie, puis avance la branche principale sur ce même commit |
 | Selon Dependabot | « Dependabot merge » | avance la branche principale sur la proposition, une fois « Commit validation » réussi |
-| Chaque jour, 4 h UTC | « Vulnerabilities » | cherche les failles ; si une dépendance livrée en a une, lance « Dependencies » en correctif |
+| Chaque jour, 4 h UTC | « Vulnerabilities » | cherche les failles ; si une dépendance livrée ou un outil en a une, lance « Dependencies » en correctif ; pour une étape tierce, une issue donne la ligne à écrire |
 | Lundi, 6 h UTC | « Dependencies up to date » | contrôle l'épinglage et tient l'issue des règles du socle à classer |

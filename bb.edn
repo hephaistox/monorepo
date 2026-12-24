@@ -40,10 +40,13 @@
           :requires [[auto-build.tasks.formatting :as task-format]
                      [auto-build.echo :refer [level1-header]]]
           :task (System/exit (or (task-format/format level1-header "." (current-task)) 0))}
-  gha
-  {:doc "Every check, exactly what the workflow « Commit validation » runs: a new one is added here"
-   :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.gha :as gha]]
-   :task (System/exit (gha/gha level1-header "." ["bb lint" "bb test" "bb deps-check" "bb docs"]))}
+  gha {:doc
+       "Every check, exactly what the workflow « Commit validation » runs: a new one is added here"
+       :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.gha :as gha]]
+       :task (System/exit
+              (gha/gha level1-header
+                       "."
+                       ["bb lint" "bb test" "bb deps-check" "bb resources" "bb vulns" "bb docs"]))}
   latest
   {:doc
    "References of monorepo target and its dependencies are moved to their latest local commit, or to the latest commit of their remote `main` with --remote."
@@ -66,6 +69,11 @@
    "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested locally), --check tests every project, --dry-run pushes nothing, --watch waits for the CI at the end"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
    :task (System/exit (tp/run level1-header *command-line-args*))}
+  resources {:doc
+             "Fail when an image, a font or a sound is not listed in README.org, with its licence"
+             :requires [[auto-build.echo :refer [level1-header]]
+                        [auto-build.tasks.resources :as build-resources]]
+             :task (System/exit (build-resources/resources level1-header "."))}
   socle
   {:doc
    "Requirements of the socle to classify in specs/socle.edn, with their text and the entry to write"
@@ -80,11 +88,13 @@
   test {:doc "Test the monorepo tasks"
         :extra-paths ["test/unit"]
         :requires [[clojure.test :as t]
+                   [tasks.chain-test]
                    [tasks.docs-test]
                    [tasks.latest-test]
                    [tasks.local-test]
                    [tasks.propagate-test]]
-        :task (let [{:keys [fail error]} (t/run-tests 'tasks.docs-test
+        :task (let [{:keys [fail error]} (t/run-tests 'tasks.chain-test
+                                                      'tasks.docs-test
                                                       'tasks.latest-test
                                                       'tasks.local-test
                                                       'tasks.propagate-test)]
@@ -96,4 +106,10 @@
    :task (System/exit (or (build-tidy/tidy level1-header "." "main" []) 0))}
   try {:doc "Try by hand, before delivering: what propagate would push, without pushing"
        :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
-       :task (System/exit (tp/run level1-header (concat *command-line-args* ["--dry-run"])))}}}
+       :task (System/exit (tp/run level1-header (concat *command-line-args* ["--dry-run"])))}
+  vulns
+  {:doc
+   "Published vulnerabilities of the tools auto-build fixes, of its dependencies and of the third-party steps, those of auto-build first"
+   :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.vulns :as build-vulns]]
+   :task (System/exit (max (build-vulns/vulns level1-header "." {:chain-dir "auto_build"})
+                           (build-vulns/vulns level1-header ".")))}}}

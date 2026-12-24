@@ -14,37 +14,26 @@
   tests pass. With `--check`, every project is. A project not pushed keeps its former pins, so it still works; the
   projects depending on it are skipped."
   (:require
-   [auto-build.os.cmd          :as build-cmd]
-   [auto-build.project.cfg-mgt :refer [extract-project local-repos]]
-   [auto-build.project.deps    :as pd]
-   [auto-build.tasks.ship      :as ship]
-   [babashka.fs                :as fs]
-   [babashka.process           :as p]
-   [cheshire.core              :as json]
-   [clojure.edn                :as edn]
-   [clojure.set                :as set]
-   [clojure.string             :as str]
-   [tasks.common               :refer [monorepo-deps sub-project-dirs]]
-   [tasks.latest               :as latest]))
+   [auto-build.project.cfg-mgt   :refer [extract-project local-repos]]
+   [auto-build.project.deps      :as pd]
+   [auto-build.tasks.maintenance :as maintenance]
+   [auto-build.tasks.ship        :as ship]
+   [babashka.fs                  :as fs]
+   [babashka.process             :as p]
+   [clojure.edn                  :as edn]
+   [clojure.java.io              :as io]
+   [clojure.set                  :as set]
+   [clojure.string               :as str]
+   [tasks.common                 :refer [monorepo-deps]]
+   [tasks.latest                 :as latest]))
 
 ;; ********************************************************************************
 ;; Shell
 ;; ********************************************************************************
 
-(def ^:private max-lines "More lines than a command run here prints." 100000)
-
-(defn- sh
-  "Runs `args` in `dir`. Returns `{:ok? :out :err}`, `:out` trimmed."
-  [dir & args]
-  (let [{:keys [status out-stream err-stream]}
-        (build-cmd/as-string (mapv build-cmd/quote-arg args) (str dir) max-lines max-lines)]
-    {:ok? (= :success status)
-     :out (str/trim (str/join "\n" out-stream))
-     :err (str/join "\n" err-stream)}))
-
 (defn- ok? [res] (:ok? res))
 
-(defn- git [dir & args] (apply sh dir "git" args))
+(defn- git [dir & args] (apply ship/sh dir "git" args))
 
 (defn- git!
   [dir & args]
@@ -76,16 +65,6 @@
   [config repo]
   (get-in config [:target-branches repo] "main"))
 
-(defn project-dirs
-  "The directory `dir` of a project and those of the sub projects it takes from its repo, transitively."
-  [printers dir]
-  (loop [[d & ds] [(str (fs/normalize dir))]
-         done []]
-    (cond
-      (nil? d) done
-      (some #{d} done) (recur ds done)
-      :else (recur (concat ds (sub-project-dirs d printers)) (conj done d)))))
-
 (defn alias-repo
   "The repo among `repos` named after the hephaistox dependency `dep-alias`: `auto-web-clj` is in `auto_web`."
   [repos dep-alias]
@@ -111,7 +90,7 @@
   [printers projects repo]
   (let [tree (canonical-tree projects)
         w (get-in projects [repo :dir])]
-    (-> (set (concat (for [d (project-dirs printers w)
+    (-> (set (concat (for [d (maintenance/project-dirs printers w)
                            {:keys [dep-alias dir]} (monorepo-deps d printers)]
                        (dep-repo tree dep-alias dir))
                      (for [{:keys [dep-alias]} (pd/bb-hephaistox-deps printers w)]
@@ -231,35 +210,37 @@
                  (errorln (format "`%s` (%s) is not a project of the monorepo, left as is"
                                   dep-alias
                                   file))))]
-    (doseq [d (project-dirs printers w)
+    (doseq [d (maintenance/project-dirs printers w)
             flat-dep (monorepo-deps d printers)]
       (pin! (partial pd/update-deps-edn printers) d flat-dep "deps.edn"))
     (doseq [bb-dep (pd/bb-hephaistox-deps printers w)]
       (pin! (partial pd/update-bb-edn printers) w bb-dep "bb.edn"))
     @moved))
 
+(defn- auto-build-src
+  "The directory of the code of the auto-build the tasks run on."
+  []
+  (-> (io/resource "auto_build/tasks/copy.clj")
+      io/file
+      fs/canonicalize
+      ;; tasks, auto_build, then src
+      (->> (iterate fs/parent))
+      (nth 3)
+      str))
+
 (defn copy-shared!
-  "Copies the files the project `repo` shares with other projects, as its `ext_src.edn` lists them, from their
-  project in `projects`, that is from the commit it is pinned on."
-  [{:keys [errorln]} projects repo]
-  (let [w (get-in projects [repo :dir])
-        ext-src (fs/path w "ext_src.edn")]
-    (when (fs/exists? ext-src)
-      (doseq [[dep-alias {:keys [files]}] (edn/read-string (slurp (str ext-src)))
-              :let [src-repo (alias-repo (keys projects) dep-alias)]
-              file files
-              :let [[from to] (if (string? file) [file file] file)
-                    src (some-> src-repo
-                                (as-> r (fs/path (get-in projects [r :dir]) from)))
-                    dst (fs/path w to)]]
-        (cond
-          (not (and src (fs/exists? src)))
-          (errorln (format "`%s` of `%s` not found, not copied" from dep-alias))
-          (fs/directory? src) (do (fs/create-dirs dst)
-                                  (fs/copy-tree src dst {:replace-existing true}))
-          :else (do (some-> (fs/parent dst)
-                            fs/create-dirs)
-                    (fs/copy src dst {:replace-existing true})))))))
+  "Copies the files the project in `w` shares with other projects, as its `ext_src.edn` lists them. This is the
+  `bb copy` of auto-build, run in `w`: the projects beside it are the ones of the tree, so on the commits it is pinned
+  on. It is the one the tasks run on, as the auto-build `w` pins may not be pushed yet."
+  [w]
+  (when (fs/exists? (fs/path w "ext_src.edn"))
+    (p/shell {:dir (str w)}
+             "bb"
+             "-cp" (auto-build-src)
+             "-e" (pr-str
+                   '(do
+                     (require 'auto-build.tasks.copy 'auto-build.echo)
+                     (auto-build.tasks.copy/run auto-build.echo/level1-header "ext_src.edn"))))))
 
 (defn- changed-files
   "The files of `w` changed and not committed, new ones included."
@@ -272,7 +253,9 @@
 (defn format-changed!
   "Formats with zprint the clojure and edn files changed in `w`, as `bb format` would."
   [w]
-  (doseq [f (changed-files w) :when (re-find #"\.(edn|clj|cljc|cljs)$" f)] (sh w "zprint" "-w" f)))
+  (doseq [f (changed-files w)
+          :when (re-find #"\.(edn|clj|cljc|cljs)$" f)]
+    (ship/sh w "zprint" "-w" f)))
 
 (defn commit-message
   "The message of the commit pinning `moved` (`{repo sha}`), the shared files `copied?`, propagating `source`."
@@ -327,7 +310,7 @@
       {:status :failed
        :reason error}
       (let [moved (pin-project! printers projects repo)
-            _ (copy-shared! printers projects repo)
+            _ (copy-shared! w)
             _ (format-changed! w)
             changed (changed-files w)
             copied? (some #(not (re-find #"(^|/)(deps|bb)\.edn$" %)) changed)]
@@ -371,33 +354,36 @@
 ;; Watch
 ;; ********************************************************************************
 
+(def watch-minutes "How long [[watch-runs]] waits for the CI, at most." 40)
+
 (defn watch-runs
-  "Waits until the workflow runs of the `pushed` commits are completed, at most 40 minutes. Returns `true` when none
-  failed."
+  "Waits until the workflow runs of the `pushed` commits (`{:repo :dir :sha :gh}`) are completed, at most
+  [[watch-minutes]]. Returns `true` when none failed."
   [{:keys [normalln errorln]} pushed]
-  (let [runs-of (fn [{:keys [gh sha]}]
-                  (let [r (sh "." "gh"
-                              "run" "list"
-                              "-R" gh
-                              "--commit" sha
-                              "--json" "status,conclusion,workflowName,url")]
-                    (if (ok? r) (json/parse-string (:out r) true) [])))
-        watched (filter :gh pushed)]
+  (let [watched (filter :gh pushed)
+        ;; GitHub not answering is no result: it is asked again at the next turn
+        runs-of (fn [{:keys [repo dir sha]}]
+                  (try (mapv #(assoc % :repo repo) (ship/runs-of dir sha nil))
+                       (catch clojure.lang.ExceptionInfo _ [])))
+        success? #(contains? ship/ok-conclusions (:conclusion %))
+        turns (quot (* watch-minutes 60 1000) (max 1 ship/pause-ms))]
     (normalln "Waiting for the CI of" (count watched) "commit(s)")
-    (loop [n 0]
-      (Thread/sleep 30000)
-      (let [runs (for [c watched r (runs-of c)] (assoc r :repo (:repo c)))
-            done? (and (every? #(seq (runs-of %)) watched)
-                       (every? #(= "completed" (:status %)) runs))]
-        (if (or done? (< 80 n))
-          (do (doseq [{:keys [repo workflowName conclusion status url]} (sort-by :repo runs)]
-                ((if (#{"success" "skipped" "neutral"} conclusion) normalln errorln)
+    (loop [n 1]
+      (Thread/sleep ship/pause-ms)
+      (let [runs-by-commit (mapv runs-of watched)
+            runs (apply concat runs-by-commit)
+            done? (and (every? seq runs-by-commit) (every? #(= "completed" (:status %)) runs))]
+        (if (or done? (<= turns n))
+          (do (doseq [{:keys [repo workflowName conclusion status url]
+                       :as run}
+                      (sort-by :repo runs)]
+                ((if (success? run) normalln errorln)
                  (format "%-10s %-22s %s %s"
                          repo
                          workflowName
                          (if (= status "completed") conclusion status)
                          url)))
-              (and done? (every? #(#{"success" "skipped" "neutral"} (:conclusion %)) runs)))
+              (and done? (every? success? runs)))
           (recur (inc n)))))))
 
 ;; ********************************************************************************
@@ -463,8 +449,10 @@
                      (apply concat plan))
             pushed (for [[repo {:keys [status sha]}] results
                          :when (= :pushed status)
-                         :let [gh (github-repo (get-in projects [repo :repo-dir]))]]
+                         :let [repo-dir (get-in projects [repo :repo-dir])
+                               gh (github-repo repo-dir)]]
                      {:repo repo
+                      :dir repo-dir
                       :sha sha
                       :gh gh})
             failed? (some #(#{:failed :skipped} (:status %)) (vals results))]

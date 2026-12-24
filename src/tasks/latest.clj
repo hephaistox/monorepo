@@ -3,11 +3,10 @@
   current commit of their local sibling by default, the latest commit of their `main` branch on their remote with
   `--remote`."
   (:require
-   [auto-build.os.cmd            :as build-cmd]
    [auto-build.project.cfg-mgt   :refer [extract-project git-subdir-data is-git-repo? project-dir]]
    [auto-build.project.deps      :as    pd
                                  :refer [update-deps-edn]]
-   [auto-build.tasks.maintenance :refer [parse-ls-remote]]
+   [auto-build.tasks.maintenance :as maintenance]
    [clojure.set]
    [tasks.common                 :refer [missing-dir-msg monorepo-deps pushed? sub-project-dirs]]
    [tasks.projects               :refer [print-repos]]))
@@ -33,26 +32,16 @@
   [dir]
   (when dir (:actual-sha (cached [:local dir] #(git-subdir-data dir)))))
 
-(defn remote-main-sha
-  "The latest commit of the `main` branch of the repo at `url`, `nil` if it can't be read."
+(defn- remote-main-sha
+  "The latest commit of the `main` branch of the repo at `url`, read once, `nil` if it can't be read."
   [url]
-  (cached [:remote url]
-          #(let [{:keys [status out-stream]}
-                 (build-cmd/as-string ["git" "ls-remote" url "refs/heads/main"] ".")]
-             (when (= :success status) (parse-ls-remote out-stream)))))
-
-(defn dep-url
-  "The url of the repo of the dependency `dep-alias`: the one it declares, otherwise the github repo named after it."
-  [dep-alias dep]
-  (or (:hephaistox/url dep)
-      (:git/url dep)
-      (str "https://github.com/hephaistox/" (extract-project dep-alias) ".git")))
+  (cached [:remote url] #(maintenance/latest-sha url ".")))
 
 (defn target-sha
   "The sha to pin the dependency `dep-alias` on: the latest commit of `main` on its remote when `remote?`, the
   current commit of its local sibling in `dir` otherwise."
   [remote? dep-alias dep dir]
-  (if remote? (remote-main-sha (dep-url dep-alias dep)) (local-sha dir)))
+  (if remote? (remote-main-sha (maintenance/dep-url dep-alias dep)) (local-sha dir)))
 
 (defn warn-not-pushed
   "Tells when the local commit `sha` a dependency `dep-alias` is pinned on, the current commit of `dir`, is on none of

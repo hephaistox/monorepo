@@ -1,6 +1,7 @@
 (ns tasks.propagate-test
   "`bb propagate` on a temporary monorepo whose repos push to local bare remotes."
   (:require
+   [auto-build.tasks.ship         :as ship]
    [babashka.fs                   :as fs]
    [babashka.process              :as p]
    [clojure.edn                   :as edn]
@@ -209,6 +210,74 @@
           (is (= (remote-sha remotes "lib_web" "main")
                  (get-in (remote-edn remotes "landing" "la" "deps.edn")
                          [:deps 'com.github.hephaistox/lib-web-sub :git/sha]))))))))
+
+(deftest shared-files-test
+  (testing
+    "REQ-PPG-002, REQ-PPG-014: the shared files come from the commit pinned, the versions only the project sets are kept"
+    (let [tmp (fs/create-temp-dir)
+          root (fs/path tmp "mono")
+          remotes (fs/path tmp "remotes")
+          versions ".github/tool-versions.env"
+          _ (fs/create-dirs root)
+          _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+          tool0 (repo! root
+                       remotes
+                       "tool"
+                       {"deps.edn" {}
+                        "from.txt" "old"
+                        versions "BB_VERSION=1\n"})
+          app0 (repo! root
+                      remotes
+                      "lib_app"
+                      {"bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
+                       "ext_src.edn" {'com.github.hephaistox/tool
+                                      {:files [versions ["from.txt" "a/to.txt"]]}}
+                       versions "BB_VERSION=1\n# Its own\nCHROME_VERSION=7\n"})
+          _ (commit! (fs/path root "tool")
+                     {"from.txt" "new"
+                      versions "BB_VERSION=2\n"}
+                     "change")
+          out (propagate root ["tool"])
+          remote-text #(git (fs/path remotes "lib_app.git") "show" (str "main:" %))]
+      (is (str/includes? out ":exit 0") out)
+      (is (= "new" (remote-text "a/to.txt")))
+      (is (= "BB_VERSION=2\n# Its own\nCHROME_VERSION=7" (remote-text versions)))
+      (is (= 1 (count-commits remotes "lib_app" app0 "main"))
+          "The pins and the shared files are one commit"))))
+
+(deftest watch-runs-test
+  (let [run (fn [status conclusion]
+              {:workflowName "Commit validation"
+               :status status
+               :conclusion conclusion
+               :url "u"})
+        watch (fn [turns]
+                (let [turns (atom turns)
+                      printed (atom [])]
+                  (with-redefs [ship/pause-ms 0
+                                sut/watch-minutes 1/10000
+                                ship/runs-of
+                                (fn [_ _ _]
+                                  (let [[r & more] @turns]
+                                    (when more (reset! turns more))
+                                    (if (= :no-answer r) (throw (ex-info "no" {})) r)))]
+                    [(boolean (sut/watch-runs {:normalln (fn [& _])
+                                               :errorln #(swap! printed conj %)}
+                                              [{:repo "lib"
+                                                :dir "."
+                                                :sha "s"
+                                                :gh "o/lib"}
+                                               {:repo "not on github"}]))
+                     (count @printed)])))]
+    (testing "REQ-PPG-013: waits for the end of the runs, GitHub not answering being no result"
+      (is (= [true 0]
+             (watch [:no-answer
+                     []
+                     [(run "in_progress" "")]
+                     [(run "completed" "success") (run "completed" "skipped")]]))))
+    (testing "REQ-PPG-013: a run that fails, or is not over in time, is told and is a failure"
+      (is (= [false 1] (watch [[(run "completed" "success") (run "completed" "failure")]])))
+      (is (= [false 1] (watch [[(run "in_progress" "")]]))))))
 
 (deftest layers-property-test
   (testing
