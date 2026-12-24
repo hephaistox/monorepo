@@ -42,7 +42,7 @@ git clone git@github.com:hephaistox/auto-core.git auto_core # and so on, a direc
 | =bb local <p>=             | Takes from their directory the dependencies that need it, pins the others; =--all= for every one |
 | =bb latest <p>=            | Pins the dependencies on their local commit; =--remote= on the =main= of their remote           |
 | =bb dirs <p>=              | Declares the missing =:hephaistox/dir= of the dependencies                                     |
-| =bb propagate <p>=         | Pushes =<p>=, then pins, commits and pushes each project depending on it: on =main=, or on =la= by a pull request for an application; a site, which =main= puts online, and the vigie once checked on a branch |
+| =bb propagate <p>=         | Pushes =<p>= and each project depending on it, pinned, on a branch, all at once; then moves =main=, or =la= for an application, by a pull request, to each commit once checked, after its dependencies |
 | =bb claude-propagate <p>=  | The same, then follows the tests of each one                                                   |
 
 ** A change across projects

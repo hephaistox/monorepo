@@ -172,12 +172,11 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-005 "Branche cible du projet" : event-driven
     source "AC-005-03"
     :: "Une application reçoit ses commits sur la, par une pull request, une fois ses contrôles réussis ; sa mise en
-        production, bb claude-promote, demande un accord. Un site et la vigie les reçoivent sur main, depuis une branche :
-        arriver sur main met un site en ligne. La pull request, propre à GitHub, passe par les fonctions
-        d'auto-build, testées là-bas"
+        production, bb claude-promote, demande un accord. Les autres, bibliothèques comprises, les reçoivent sur main,
+        depuis une branche : arriver sur main met un site en ligne. La branche et la pull request, propres à GitHub,
+        passent par les fonctions d'auto-build, testées là-bas"
     "Quand un projet est poussé, le monorepo doit le pousser sur la branche que resources/propagate.edn lui donne, ou sur
-     main à défaut ; si cette branche n'est pas main, il doit passer par une pull request, et si elle ne l'est pas ou si ce
-     fichier donne des contrôles au projet, n'avancer la branche que sur le commit validé."
+     main à défaut, n'avancer cette branche que sur le commit validé, et passer par une pull request si ce n'est pas main."
     priority must
 
   REQ-PPG-006 "Tests avant le push" : event-driven
@@ -212,9 +211,10 @@ requirements "Propagation" scoped-to Propagation {
 
   REQ-PPG-010 "Push refusé" : unwanted
     source "AC-005-01"
-    :: "Un commit a pu arriver entre-temps sur la branche cible. Sans test automatisé"
-    "Si un push est refusé, alors le monorepo doit rebaser le projet sur sa branche cible et pousser une seconde fois
-     avant de le considérer en échec."
+    :: "Un commit a pu arriver entre-temps sur la branche cible. Le rebaser changerait son identifiant, que les projets
+        suivants ont déjà épinglé : la propagation est à relancer"
+    "Si la branche cible d'un projet a avancé pendant la propagation, alors le monorepo doit la laisser telle quelle et
+     traiter ce projet comme en échec, en disant de relancer."
     priority should
 
   REQ-PPG-011 "Essai sans push" : event-driven
@@ -251,6 +251,17 @@ requirements "Propagation" scoped-to Propagation {
     :: "Un projet en plein travail reçoit la modification plus tard, par sa propre livraison"
     "Quand l'option --except nomme un projet, le monorepo doit traiter ce projet comme s'il n'était pas autorisé."
     priority should
+
+  REQ-PPG-016 "Contrôles en même temps, avance dans l'ordre" : event-driven
+    depends-on REQ-PPG-001, REQ-PPG-005, REQ-PPG-007
+    source "AC-005-01 ; décision d'Anthony Caumond du 2026-12-24"
+    :: "Attendre chaque projet avant de préparer le suivant prenait l'essentiel du temps. Un commit garde son identifiant
+        en arrivant sur sa branche cible, qui avance dessus par fast-forward : les projets suivants l'épinglent dès sa
+        branche. Un échec laisse ce projet et ceux qui en dépendent sur leur branche, les autres avancent"
+    "Quand une modification est propagée, le monorepo doit pousser tous les commits sur leur branche sans attendre leurs
+     contrôles, puis avancer la branche cible de chaque projet une fois ses contrôles réussis et les branches cibles de
+     ses dépendances avancées."
+    priority must
 }
 
 requirements "Outillage" scoped-to Outillage {

@@ -3,9 +3,14 @@
 ;; auto-socle, that has auto-build as its tooling only and keeps its pin by itself. Another repo of the directory is never touched.
 ;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
 ;; applications: they receive them on `la`, by a pull request; `bb claude-promote` then moves their `main`.
-;; :checks - the checks that succeed on a branch before the target one moves, for a project that is no library: an
-;; application, a site, which reaching main puts online, or the vigie.
+;; :checks - the checks of each project that succeed on its branch before the target one moves to the same commit.
 {:checks {"agora" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "auto-network-design" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "auto_build" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "auto_core" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "auto_opti" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "auto_sim" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "auto_web" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "box63" ["Commit validation" "Vulnerabilities" "Dependencies up to date" "Audit" "Links"]
           "escaliers-blues" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "himalaya" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]

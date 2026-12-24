@@ -67,11 +67,11 @@
 <text x="32" y="217">bb try : site web,</text>
 <text x="32" y="230">portfolio, démos livrées</text>
 <text x="190" y="297">bb bp, réunit 1 à 4 en A,</text>
-<text x="190" y="310">pousse sur main</text>
+<text x="190" y="310">pousse sur ship/…</text>
 <text x="360" y="377">Commit validation : bb gha</text>
 <text x="360" y="390">Vulnerabilities, Monte-Carlo</text>
-<text x="360" y="403">Dependencies up to date :</text>
-<text x="360" y="416">règles du socle traitées</text>
+<text x="360" y="403">Dependencies up to date,</text>
+<text x="360" y="416">puis main avance sur A</text>
 <text x="190" y="485">candidat 1.2.3-rc.1</text>
 <text x="360" y="485">pose le tag du candidat,</text>
 <text x="360" y="498">publie la documentation</text>
@@ -87,7 +87,7 @@
 <text x="32" y="738">vaut pour 8 et 9</text>
 <text x="190" y="725">applications : P passe</text>
 <text x="190" y="738">de la à main</text>
-<text x="360" y="725">bibliothèques : dès l’étape 6</text>
+<text x="360" y="725">bibliothèques : après leurs tests</text>
 <text x="360" y="738">applications : en production</text>
 <text x="190" y="805">finale 1.2.3, quand P est</text>
 <text x="190" y="818">validé sur chaque main</text>

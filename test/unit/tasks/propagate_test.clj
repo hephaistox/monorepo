@@ -247,13 +247,64 @@
 
 (deftest configuration-test
   (let [{:keys [projects checks target-branches]} (sut/read-config ".")]
-    (testing
-      "REQ-PPG-005: a project not receiving its commits on main has checks, a site and the vigie too"
+    (testing "REQ-PPG-005: every project has the checks its target branch waits for, a library too"
       (is (every? (set projects) (concat (keys checks) (keys target-branches))))
-      (is (every? checks (concat (keys target-branches) ["himalaya" "escaliers-blues" "vigie"]))))
+      (is (every? checks projects)))
     (testing "REQ-PPG-005: the branch proposing a commit to main tells the checks where it goes"
       (is (= "ship/propagate-auto_build" (sut/proposal-branch "auto_build" "main")))
       (is (= "propagate/auto_build" (sut/proposal-branch "auto_build" "la"))))))
+
+(deftest deliver-proposals-test
+  (let [graph {"core" #{}
+               "web" #{"core"}
+               "app" #{"web"}
+               "opti" #{"core"}
+               "late" #{"core" "old"}}
+        order ["core" "old" "web" "opti" "late" "app"]
+        proposed {:status :proposed
+                  :sha "s"
+                  :proposal {:target "main"}}
+        results (assoc (zipmap order (repeat proposed)) "old" {:status :up-to-date})
+        deliver (fn [close!]
+                  (let [moved (atom [])
+                        res (sut/deliver-proposals
+                             graph
+                             results
+                             order
+                             (fn [repo result]
+                               (when (close! repo result) (swap! moved conj repo) true)))]
+                    [(update-vals res :status) @moved res]))]
+    (testing "REQ-PPG-016: each project moves once, after those it depends on"
+      (let [[statuses moved] (deliver (constantly true))
+            rank (zipmap moved (range))]
+        (is (= (assoc (zipmap order (repeat :pushed)) "old" :up-to-date) statuses))
+        (is (= 5 (count moved)))
+        (is (every? (fn [[r ups]] (every? #(< (rank % -1) (rank r)) ups)) graph))))
+    (testing "REQ-PPG-016: the checks are waited for at the same time, not one after the other"
+      (let [both (java.util.concurrent.CountDownLatch. 2)
+            [statuses] (deliver (fn [repo _]
+                                  (or (not (#{"web" "opti"} repo))
+                                      (do (.countDown both)
+                                          (.await both 5 java.util.concurrent.TimeUnit/SECONDS)))))]
+        (is (= [:pushed :pushed] (map statuses ["web" "opti"])))))
+    (testing
+      "REQ-PPG-007, REQ-PPG-016: a project whose checks fail does not move, nor those depending on it; the others do"
+      (let [[statuses moved res]
+            (deliver (fn [repo _] (if (= "web" repo) (throw (ex-info "GitHub refuses" {})) true)))]
+        (is (= {"core" :pushed
+                "old" :up-to-date
+                "web" :failed
+                "opti" :pushed
+                "late" :pushed
+                "app" :skipped}
+               statuses))
+        (is (= #{"core" "opti" "late"} (set moved)))
+        (is (= "GitHub refuses" (get-in res ["web" :reason])))
+        (is (str/includes? (get-in res ["app" :reason]) "`web` is not delivered"))))
+    (testing "REQ-PPG-010: a target that moved meanwhile is told, and the project fails"
+      (let [[statuses _ res] (deliver (fn [repo _] (not= "opti" repo)))]
+        (is (= :failed (statuses "opti")))
+        (is (str/includes? (get-in res ["opti" :reason]) "moved meanwhile"))))))
 
 (deftest shared-files-test
   (testing

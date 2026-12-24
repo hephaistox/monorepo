@@ -5,9 +5,10 @@
   Each project is checked out in a worktree of its target branch on its remote, in a temporary directory laid out as
   the monorepo: the local checkouts and their branches are never touched. A project gets its hephaistox
   dependencies pinned on the commit just pushed by the projects it depends on, its shared files copied from them
-  (`ext_src.edn`), one commit, then a push on its target branch, `main`; an application gets it on `la`, by a pull
-  request, a site or a tool on `main` from a branch, once its checks succeeded. The next layer starts as soon as these commits are pushed, without waiting for
-  the CI of the libraries.
+  (`ext_src.edn`), one commit, then a push on a branch of its own, with a pull request for an application. Nothing is
+  waited for meanwhile: every project is checked at the same time. Then each target branch, `main`, or `la` for an
+  application, moves to that very commit once its checks succeeded and its dependencies moved. Never changed, a commit
+  is pinned before its delivery ends. One that fails stays on its branch, and so do those depending on it.
 
   With `--branch <name>`, a project having that branch, the change itself or the adaptation a consumer needs, gets
   it rebased on its target branch before its pins; it is then tested locally (`bb gha`) and pushed only when its
@@ -273,16 +274,6 @@
                (try (contains? (:tasks (edn/read-string (slurp (str f)))) (symbol task))
                     (catch Exception _ false))))))
 
-(defn- push!
-  "Pushes the head of `w` on `target`; when refused, as a commit arrived meanwhile, rebases on it and pushes again."
-  [w target]
-  (let [push #(ok? (git w "push" "-q" "origin" (str "HEAD:refs/heads/" target)))]
-    (or (push)
-        (and (ok? (git w "fetch" "-q" "origin" target))
-             (or (ok? (git w "rebase" "-q" (str "refs/remotes/origin/" target)))
-                 (do (git w "rebase" "--abort") false))
-             (push)))))
-
 (defn github-repo
   "The `owner/name` of the github repo of `repo-dir`, `nil` when its origin is not on github."
   [repo-dir]
@@ -297,9 +288,10 @@
   (str (if (= "main" target) "ship/propagate-" "propagate/") source))
 
 (defn- process-project
-  "Propagates to the project `repo`: pushed on its target branch, or, when `checks` gives some for it or this branch is
-  not main, proposed on another branch, by a pull request in the last case, the target moved to that commit once its
-  checks succeeded. A secret in what would be pushed stops it. Returns `{:status :pushed|:up-to-date|:dry-run|:failed, :reason, :sha}`."
+  "Prepares the commit of the project `repo` and pushes it on a branch proposing it, by a pull request when its target is
+  not main. Its checks are not waited for, see [[deliver-proposals]]. A project whose remote is not on github, that
+  checks nothing, has its target moved at once. A secret in what would be pushed stops it. Returns `{:status
+  :proposed|:pushed|:up-to-date|:dry-run|:failed, :reason, :sha, :proposal}`."
   [{:keys [normalln errorln]
     :as printers}
    projects
@@ -316,7 +308,11 @@
             _ (shared/copy-beside! w)
             _ (format-changed! w)
             changed (changed-files w)
-            copied? (some #(not (re-find #"(^|/)(deps|bb)\.edn$" %)) changed)]
+            copied? (some #(not (re-find #"(^|/)(deps|bb)\.edn$" %)) changed)
+            proposal {:branch (proposal-branch source target)
+                      :target target
+                      :pr? (not= "main" target)
+                      :checks (get checks repo ["Commit validation"])}]
         (when (seq changed)
           (git! w "add" "-A")
           (git! w "commit" "-q" "-m" (commit-message moved copied? source)))
@@ -335,26 +331,54 @@
                                                "gha"))))))
           {:status :failed
            :reason "its tests fail"}
-          (and (or (not= "main" target) (get checks repo))
-               (github-repo (get-in projects [repo :repo-dir])))
-          (if (ship/propose! printers
-                             w
-                             (head w)
-                             {:branch (proposal-branch source target)
-                              :target target
-                              :pr? (not= "main" target)
-                              :checks (get checks repo ["Commit validation"])})
-            {:status :pushed
-             :sha (head w)}
-            {:status :failed
-             :reason (str target " moved meanwhile, run it again")})
+          (github-repo (get-in projects [repo :repo-dir]))
+          (do (ship/open-proposal! printers w (head w) proposal)
+              {:status :proposed
+               :sha (head w)
+               :proposal proposal})
           (do (ship/refuse-secrets! w (str "refs/remotes/origin/" target) (head w))
-              (push! w target))
+              (ok? (git w "push" "-q" "origin" (str "HEAD:refs/heads/" target))))
           {:status :pushed
            :sha (head w)}
           :else (do (errorln "Push refused")
                     {:status :failed
                      :reason "push refused"}))))))
+
+(defn- blocking
+  "The first repo among those `repo` depends on in `graph` whose `results` stop it."
+  [graph results repo]
+  (some #(when (#{:failed :skipped} (get-in results [% :status])) %) (get graph repo)))
+
+(defn deliver-proposals
+  "Ends the `:proposed` ones of `results` (`{repo result}`), all at the same time, each after the repos of `graph` it
+  depends on: `(close! repo result)` waits for its checks, then moves its target, `false` when that one moved meanwhile.
+  Returns the `results`, `:pushed`, `:failed` or, when a repo it depends on did not move, `:skipped`."
+  [graph results order close!]
+  (let [ends (reduce
+              (fn [ends repo]
+                (let [result (get results repo)]
+                  (assoc ends
+                         repo
+                         (if (not= :proposed (:status result))
+                           (delay result)
+                           (future
+                            (let [ups (into {}
+                                            (keep (fn [r] (when-let [e (get ends r)] [r @e])))
+                                            (get graph repo))]
+                              (if-let [r (blocking graph ups repo)]
+                                {:status :skipped
+                                 :reason (format "`%s` is not delivered, it stays on its branch" r)}
+                                (try (if (close! repo result)
+                                       (assoc result :status :pushed)
+                                       {:status :failed
+                                        :reason (str (get-in result [:proposal :target])
+                                                     " moved meanwhile, run it again")})
+                                     (catch Exception e
+                                       {:status :failed
+                                        :reason (ex-message e)})))))))))
+              {}
+              order)]
+    (update-vals ends deref)))
 
 ;; ********************************************************************************
 ;; Watch
@@ -443,9 +467,7 @@
             results (reduce
                      (fn [results repo]
                        (subtitle (format "%s (%s)" repo (get-in projects [repo :target])))
-                       (let [blocked (some #(when (#{:failed :skipped} (get-in results [% :status]))
-                                              %)
-                                           (get graph repo))
+                       (let [blocked (blocking graph results repo)
                              result (if blocked
                                       {:status :skipped
                                        :reason (format "`%s` is not pushed" blocked)}
@@ -455,12 +477,26 @@
                                               :reason (ex-message e)})))]
                          (case (:status result)
                            :pushed (normalln "Pushed" (uri-str (subs (:sha result) 0 7)))
+                           :proposed (normalln "Proposed" (uri-str (subs (:sha result) 0 7))
+                                               "on" (uri-str (get-in result [:proposal :branch])))
                            :up-to-date (normalln "Already up to date")
                            :dry-run (normalln "Not pushed (--dry-run)")
                            (errorln (name (:status result)) "-" (:reason result)))
                          (assoc results repo result)))
                      {}
                      (apply concat plan))
+            _ (when (some #(= :proposed (:status %)) (vals results))
+                (subtitle "Delivery, each once its checks succeeded and its dependencies moved"))
+            results (deliver-proposals graph
+                                       results
+                                       (apply concat plan)
+                                       (fn [repo {:keys [sha proposal]}]
+                                         (ship/close-proposal!
+                                          ;; several projects print at the same time
+                                          (update printers :normalln #(partial % (str repo ":")))
+                                          (get-in projects [repo :dir])
+                                          sha
+                                          proposal)))
             pushed (for [[repo {:keys [status sha]}] results
                          :when (= :pushed status)
                          :let [repo-dir (get-in projects [repo :repo-dir])

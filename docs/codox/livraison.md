@@ -74,17 +74,21 @@ Un nouveau push arrête la validation du précédent. Il n'arrête jamais un dé
 
 ## 2. Bibliothèques : jusqu'à la version publiée
 
-**On privilégie la vitesse d'intégration.** Une modification arrive directement sur `main`. Les projets qui utilisent la bibliothèque l'essaient au plus tôt.
+**On privilégie la vitesse d'intégration, sans rien d'invalide sur `main`.** Le commit part sur une branche `ship/`, y est testé, puis `main` avance dessus. C'est un fast-forward : le commit id ne change pas, et rien n'est à retester.
+
+**Les projets qui utilisent la bibliothèque n'attendent pas ses tests.** `bb claude-propagate` épingle le commit dès sa branche, et tous les projets sont testés en même temps. Un projet n'avance qu'après ses dépendances.
 
 **Pourquoi `main` :**
 
-- **Les consommateurs regardent là.** `bb claude-propagate` et la mise à jour de chaque semaine partent de `main`.
+- **Les consommateurs regardent là.** La mise à jour de chaque semaine part de `main`.
 - **Un commit id y reste valable.** GitHub refuse de réécrire `main`.
 - **Le commit essayé est celui qu'on publie.** Aucun rebase ne change son commit id.
 
-Pour un changement risqué, `bb claude-propagate auto_core --branch ma-branche` teste d'abord la branche sur le poste. Elle n'arrive sur `main` que si les tests réussissent.
+Pour un changement risqué, `bb claude-propagate auto_core --branch ma-branche` teste d'abord la branche sur le poste. Elle ne part sur GitHub que si les tests réussissent.
 
-**Ce qu'on accepte :** un commit en échec peut se trouver sur `main`. On le corrige par un nouveau commit.
+**Si un test échoue :** le commit reste sur sa branche, et ceux des projets qui en dépendent aussi. `main` ne bouge pas.
+
+**Si `main` a bougé entre-temps :** le commit est rebasé, son commit id change, et les tests sont refaits.
 
 **Ce qui protège les utilisateurs :** une version ne part que d'un commit validé.
 
@@ -97,7 +101,7 @@ Pour un changement risqué, `bb claude-propagate auto_core --branch ma-branche` 
 **Les commandes qu'elle enchaîne.** Chacune peut aussi se lancer seule, pour reprendre après un échec :
 
 - `bb claude-release 1.2.3-rc.1 -m "…"` : étape 5.
-- `bb claude-propagate auto_core`, depuis le monorepo : étapes 6 et 7. Elle suit la chaîne des consommateurs : elle pousse sur `main` pour une bibliothèque, sur `la` par une pull request pour une application, et attend leurs tests.
+- `bb claude-propagate auto_core`, depuis le monorepo : étapes 6 et 7. Elle pousse tous les consommateurs sur une branche, sans attendre, puis avance chacun une fois ses tests réussis et ses dépendances avancées : `main` pour une bibliothèque, `la` par une pull request pour une application.
 - `bb claude-promote`, dans chaque application : étape 8.
 - `bb claude-release 1.2.3 -m "…"` : étape 9, quand tous les consommateurs sont validés sur `main`.
 

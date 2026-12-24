@@ -25,7 +25,8 @@ Ce tableau relie chaque règle de la page aux exigences qui la portent. `bb deli
 | 1. Outillage : arriver sur main, c'est livrer | Un commit est validé sur une branche avant d'arriver, tel quel, sur `main` | `socle:REQ-DPT-010`, `socle:REQ-CHD-002`, `socle:REQ-CHD-015`, `auto-build:REQ-SHP-003` |
 | 1. Outillage : arriver sur main, c'est livrer | GitHub refuse sur `main` un commit non validé | `socle:REQ-DPT-009` |
 | 1. Outillage : arriver sur main, c'est livrer | La documentation est publiée à chaque changement de `main` | `socle:REQ-LIV-005`, `socle:REQ-LIV-006`, `REQ-DOC-001` |
-| 2. Bibliothèques : jusqu'à la version publiée | Une modification arrive directement sur `main`, où elle est validée | `auto-build:REQ-SHP-003`, `socle:REQ-DPT-001` |
+| 2. Bibliothèques : jusqu'à la version publiée | Une modification est validée sur une branche, puis `main` avance sur ce même commit | `auto-build:REQ-SHP-003`, `auto-build:REQ-MNT-031`, `socle:REQ-DPT-001` |
+| 2. Bibliothèques : jusqu'à la version publiée | Les consommateurs épinglent le commit dès sa branche ; chacun n'avance qu'après ses dépendances | `auto-build:REQ-MNT-032`, `REQ-PPG-016` |
 | 2. Bibliothèques : jusqu'à la version publiée | Un candidat ne part que d'un commit validé, et rien ne le bloque dans le dépôt | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-SHP-005` |
 | 2. Bibliothèques : jusqu'à la version publiée | La documentation est publiée avec le candidat | `socle:REQ-BIB-012`, `auto-build:REQ-DOC-010` |
 | 2. Bibliothèques : jusqu'à la version publiée | Chaque consommateur est épinglé sur le commit et testé, une adaptation étant testée avant d'être poussée | `socle:REQ-BIB-006`, `REQ-PPG-001`, `REQ-PPG-002`, `REQ-PPG-005`, `REQ-PPG-006`, `REQ-PPG-008`, `REQ-PPG-013` |
