@@ -37,7 +37,7 @@ Le parcours d'un commit dépend du projet. Les sections suivent l'ordre chronolo
 | Dans `specs/socle.edn` | Sur GitHub |
 | --- | --- |
 | règle tenue | accepté |
-| dérogation, avec sa raison | accepté |
+| dérogation, avec sa raison et l’exigence du projet qui la pose | accepté |
 | règle sans objet, avec sa raison | accepté |
 | écart, avec une issue ouverte | accepté, avec un avertissement |
 | écart sans issue ouverte | **refusé** |
