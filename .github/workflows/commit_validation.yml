@@ -1,15 +1,12 @@
 name: Commit validation
-# Runs `bb gha`, and nothing else, on the latest auto-build (REQ-OTL-002): a new check is added there, never here, so the
+# Runs `bb gha`, and nothing else: a new check is added there, never here, so the
 # same ones run on the developer's computer. Validated once per commit, on its branch: main only receives, unchanged, a
 # commit validated (REQ-LVR-001). Texts are validated too: main asks for this check whatever the change.
 on:
   push:
     branches: ['**', '!main']
-  # Started by « Dependabot merge » on a branch it rebased, which triggers no workflow
+  # Started by « Dependencies », and by « Dependabot merge » on a branch it rebased, which trigger no workflow
   workflow_dispatch:
-  # A change of auto-build or of the socle triggers nothing here: the week catches it
-  schedule:
-    - cron: '0 6 * * 1'
 concurrency:
   # A new push stops the validation of the former one
   group: validation-${{ github.ref }}
@@ -24,16 +21,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Checkout auto-build
-        # bb.edn takes it from the sibling directory (REQ-OTL-001)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: hephaistox/auto-build
-          ref: main
-          path: auto_build
       - name: Versions of the tools
-        # Those auto-build fixes and keeps up to date (REQ-OTL-002)
-        run: grep -E '^[A-Z0-9_]+=' auto_build/.github/tool-versions.env >> "$GITHUB_ENV"
+        # Fixed in .github/tool-versions.env, out of the workflows (REQ-OTL-002)
+        run: grep -E '^[A-Z0-9_]+=' .github/tool-versions.env >> "$GITHUB_ENV"
       - name: Cache clojure dependencies
         # Restored before the first bb call, so a run does not depend on Maven Central answering (socle:REQ-CHD-011)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -42,7 +32,7 @@ jobs:
             ~/.m2/repository
             ~/.gitlibs
             ~/.deps.clj
-          key: cljdeps-${{ github.workflow }}-${{ hashFiles('bb.edn', 'auto_build/deps.edn') }}
+          key: cljdeps-${{ github.workflow }}-${{ hashFiles('bb.edn') }}
           restore-keys: cljdeps-${{ github.workflow }}-
       - name: Install java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -62,7 +52,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install specy
-        # At the commit auto-build fixes with its tools, SPECY_REF (REQ-OTL-002); a refused download is tried again 30
+        # At the commit fixed with the versions of the tools, SPECY_REF (REQ-OTL-002); a refused download is tried again 30
         # then 60 s later (socle:REQ-CHD-011)
         run: |
           dir="$RUNNER_TEMP/specy"

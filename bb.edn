@@ -1,4 +1,4 @@
-{:deps {com.github.hephaistox/auto-build {:local/root "auto_build"}}
+{:deps {com.github.hephaistox/auto-build {:git/sha "4a610d7653a1bb68c42d381ff65b267750427a8d"}}
  :mvn/repos {"central" {:url "https://maven-central.storage-download.googleapis.com/maven2/"}
              "maven-central" {:url "https://repo1.maven.org/maven2/"}}
  :paths ["src"]
@@ -14,18 +14,34 @@
   {:doc
    "Deliver the work: one commit, tested, validated on a branch, then main moved to that very commit"
    :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.ship :as ship]]
-   :task (System/exit (ship/ship level1-header
-                                 "."
-                                 {:kind :tool
-                                  :checks ["Commit validation"]}))}
+   :task (System/exit
+          (ship/ship level1-header
+                     "."
+                     {:kind :tool
+                      :checks ["Commit validation" "Vulnerabilities" "Dependencies up to date"]}))}
+  copy
+  {:doc
+   "Copy the files shared by the projects, listed in ext_src.edn, from the commit of auto-build bb.edn pins"
+   :requires [[tasks.shared :as ts]]
+   :task (ts/copy! ".")}
+  deps
+  {:doc
+   "Upgrade auto-build to the last commit of its main, and the tools of the chain to their version published since 7 days, at once for the one fixing a vulnerability with --security"
+   :requires [[auto-build.echo :refer [level1-header]]
+              [auto-build.tasks.maintenance :as maintenance]]
+   :task (System/exit
+          ;; No deps.edn here: auto-build and the tools of the chain are the only dependencies
+          (or (maintenance/update-pins level1-header ".")
+              (maintenance/upgrade-tools level1-header
+                                         "."
+                                         {:security? (boolean (some #{"--security" "-s"}
+                                                                    *command-line-args*))})))}
   deps-check
   {:doc
-   "Check the references of the specs to the socle, and that specs/socle.edn treats each of its requirements"
-   :requires [[auto-build.tasks.socle :as socle]
-              [auto-build.tasks.socle-registry :as socle-registry]
-              [auto-build.echo :refer [level1-header]]]
-   :task (System/exit
-          (or (socle/check level1-header ".") (socle-registry/check level1-header ".") 0))}
+   "auto-build pinned on the last commit of its main, the references of the specs to the socle, and each of its requirements treated in specs/socle.edn"
+   :requires [[auto-build.echo :refer [level1-header]]
+              [auto-build.tasks.maintenance :as maintenance]]
+   :task (System/exit (or (maintenance/check level1-header ".") 0))}
   dirs
   {:doc
    "Declares the :hephaistox/dir of the deps of monorepo target and its dependencies lacking it, found by a search of their sibling repo"
@@ -92,12 +108,14 @@
                    [tasks.docs-test]
                    [tasks.latest-test]
                    [tasks.local-test]
-                   [tasks.propagate-test]]
+                   [tasks.propagate-test]
+                   [tasks.shared-test]]
         :task (let [{:keys [fail error]} (t/run-tests 'tasks.chain-test
                                                       'tasks.docs-test
                                                       'tasks.latest-test
                                                       'tasks.local-test
-                                                      'tasks.propagate-test)]
+                                                      'tasks.propagate-test
+                                                      'tasks.shared-test)]
                 (System/exit (if (zero? (+ fail error)) 0 1)))}
   tidy
   {:doc
@@ -109,7 +127,6 @@
        :task (System/exit (tp/run level1-header (concat *command-line-args* ["--dry-run"])))}
   vulns
   {:doc
-   "Published vulnerabilities of the tools auto-build fixes, of its dependencies and of the third-party steps, those of auto-build first"
+   "Published vulnerabilities of the tools of the chain, of auto-build and of the third-party steps"
    :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.vulns :as build-vulns]]
-   :task (System/exit (max (build-vulns/vulns level1-header "." {:chain-dir "auto_build"})
-                           (build-vulns/vulns level1-header ".")))}}}
+   :task (System/exit (build-vulns/vulns level1-header "."))}}}

@@ -1,6 +1,6 @@
 #+title: Hephaistox monorepo
 
-[[https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml][https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/vulnerabilities.yml][https://github.com/hephaistox/monorepo/actions/workflows/vulnerabilities.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/documentation.yml][https://github.com/hephaistox/monorepo/actions/workflows/documentation.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates][https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates/badge.svg]]
+[[https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml][https://github.com/hephaistox/monorepo/actions/workflows/commit_validation.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/deps_check.yml][https://github.com/hephaistox/monorepo/actions/workflows/deps_check.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/vulnerabilities.yml][https://github.com/hephaistox/monorepo/actions/workflows/vulnerabilities.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/dependencies.yml][https://github.com/hephaistox/monorepo/actions/workflows/dependencies.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/documentation.yml][https://github.com/hephaistox/monorepo/actions/workflows/documentation.yml/badge.svg]] [[https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates][https://github.com/hephaistox/monorepo/actions/workflows/dependabot/dependabot-updates/badge.svg]]
 
 [[https://github.com/hephaistox/hephaistox/wiki][https://img.shields.io/badge/wiki-hephaistox-blue.svg]] [[https://github.com/hephaistox/hephaistox/discussions][https://img.shields.io/badge/discussions-blue.svg]]
 [[https://hephaistox.github.io/monorepo/][https://img.shields.io/badge/documentation-blue.svg]]
@@ -22,10 +22,10 @@ Makes the Hephaistox projects evolve together. Each project keeps its own git re
 | =agora=               | Living documents, a web application        | =auto_core=, =auto_web=        |
 | =vigie=               | Watch of the applications, private         |                                |
 
-Every project also takes =auto_build=, by its =bb.edn=.
+Every project also takes =auto_build=, by its =bb.edn=, and so does this one: its tasks run on the commit pinned there, whatever the state of the directory =auto_build=.
 
 * Setup
-Clone with an ssh key, =auto_build= first as the tasks run on it:
+Clone with an ssh key:
 #+begin_src sh
 git clone git@github.com:hephaistox/monorepo.git hephaistox && cd hephaistox
 git clone git@github.com:hephaistox/auto-build.git auto_build
@@ -70,7 +70,9 @@ A project that can't be pushed keeps its pins and still works; those depending o
 | =bb claude-ship -m "…"= | Delivers the work: one commit, validated on a branch, then =main= moved to it |
 | =bb test=          | Tests of the tasks                                                  |
 | =bb format=, =bb lint= | Format and lint                                                 |
-| =bb deps-check=    | Conformity to the socle: every requirement treated; =bb socle= gives the entries to write |
+| =bb deps=          | Pins =auto_build= on the last commit of its =main=, upgrades the tools of the chain |
+| =bb copy=          | Copies the files the projects share, listed in [[file:ext_src.edn][ext_src.edn]], from the commit of =auto_build= pinned |
+| =bb deps-check=    | =auto_build= pinned on its last commit, and conformity to the socle: every requirement treated; =bb socle= gives the entries to write |
 | =bb tidy=          | Nothing left behind once a work is over                             |
 | =bb vulns=         | Published vulnerabilities of the tools, of =auto_build= and of the third-party steps of the chain |
 | =bb resources=     | Every image is listed below, with its licence                       |

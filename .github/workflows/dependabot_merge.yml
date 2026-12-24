@@ -1,7 +1,10 @@
 name: Dependabot merge
-# A Dependabot pull request reaches main as soon as « Commit validation » succeeds on its head commit: main moves to that
-# very commit (socle:REQ-MAJ-005, socle:REQ-MAJ-006). When main moved meanwhile, the pull request is rebased, then
-# validated again (REQ-LVR-002). The script is the one auto-build shares.
+# Shared by the hephaistox projects, copied from auto-build by `bb copy`.
+# A Dependabot pull request, security fix or weekly version update, reaches the integration branch, the default one
+# (main for a library, la for an application), as soon as « Commit validation » and every other check succeed on its
+# head commit: the branch is moved to that very commit (socle:REQ-MAJ-003, socle:REQ-MAJ-005, socle:REQ-MAJ-006,
+# auto-build:REQ-SOC-002). Dependabot's pushes run « Commit validation » like any push; this workflow runs afterwards,
+# with a token that can merge.
 on:
   workflow_run:
     workflows: ['Commit validation']
@@ -18,11 +21,9 @@ jobs:
       actions: write
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout auto-build
+      - name: Checkout
+        # The default branch, never the proposal: its script is the one run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: hephaistox/auto-build
-          ref: main
       - name: Integrate the validated Dependabot pull request
         env:
           GH_TOKEN: ${{ github.token }}

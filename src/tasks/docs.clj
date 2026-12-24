@@ -2,13 +2,14 @@
   "Writes the documentation of the monorepo, that its chain publishes on GitHub Pages: the code of the tasks read by
   codox, the pages written by hand in `docs/codox/` with their images, and the Specy models of `specs/` as pages.
 
-  codox and its version are those of the `:codox` alias of auto-build (REQ-OTL-002): nothing to keep up to date here."
+  codox and its version are those of the `:codox` alias of auto-build (REQ-OTL-001): nothing to keep up to date here."
   (:require
    [auto-build.os.cmd     :as build-cmd]
    [auto-build.tasks.docs :as build-docs]
    [babashka.fs           :as fs]
    [babashka.process      :as p]
-   [clojure.edn           :as edn]))
+   [clojure.edn           :as edn]
+   [tasks.common          :refer [auto-build-dir]]))
 
 (def site-dir "Directory of the documentation, ignored by git." "target/site")
 
@@ -41,7 +42,7 @@
   "Runs codox with the pages `pages`. The code is read with the libraries of `bb.edn` and those babashka embeds."
   [pages]
   (let [bb-deps (edn/read-string (:out (p/shell {:out :string} "bb print-deps --format deps")))
-        build-deps (edn/read-string (slurp "auto_build/deps.edn"))]
+        build-deps (edn/read-string (slurp (str (fs/path auto-build-dir "deps.edn"))))]
     (:exit (p/shell {:continue true}
                     "clojure"
                     "-Sdeps"

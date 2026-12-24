@@ -1,87 +1,95 @@
 name: Vulnerabilities
-# Every morning, looks for the vulnerabilities published since the last change (`bb vulns`, which « Commit validation » runs
-# on each change by `bb gha`): those of the tools auto-build fixes, of its dependencies and of the third-party steps
-# (REQ-OTL-003). The fix of a tool comes with the next commit of auto-build, which proposes it itself. No token of a
-# workflow may change a workflow, and Dependabot does not alert for a step fixed by a commit: the line to write for a
-# vulnerable step is given in an issue, closed when none is left (REQ-OTL-004).
+# Shared by the hephaistox projects, copied from auto-build by `bb copy`.
+# Fails when a dependency the project delivers, Maven or npm, has a published vulnerability of critical or high
+# severity (`bb vulns`; those of the tools, of the third-party steps and of the npm development packages are told as
+# warnings), on every push and every morning, so a vulnerable dependency is seen as soon as it comes in or is found
+# (socle:REQ-MAJ-004, socle:REQ-SEC-014, auto-build:REQ-MNT-021, auto-build:REQ-MNT-028).
+# A failure on the integration branch, the default one (main for a library, la for an application), and every morning a
+# vulnerability of a tool whose fix is published, start « Dependencies » as a security fix: it proposes the version that
+# fixes, that one only without waiting 7 days (socle:REQ-MAJ-003, socle:REQ-MAJ-007, auto-build:REQ-MNT-027). A
+# vulnerable third-party step starts « Dependencies up to date », which gives the line to write in an issue.
+# An advisory accepted after review is declared in vulns-ignore.edn.
+# « Release » calls this workflow with the permissions below: one more would make it refuse to start.
 on:
+  push:
+    branches: '**'
+  # every morning too, on the default branch: an advisory published since the last push is seen
   schedule:
     - cron: '0 4 * * *'
   workflow_dispatch:
-concurrency:
-  # One at a time: two could each open the issue
-  group: vulnerabilities
-  cancel-in-progress: false
+  # Called by « Release »
+  workflow_call:
 jobs:
   vulnerabilities:
     permissions:
       contents: read
-      issues: write
+      actions: write
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Checkout auto-build
-        # bb.edn takes it from the sibling directory (REQ-OTL-001)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: hephaistox/auto-build
-          ref: main
-          path: auto_build
       - name: Versions of the tools
-        # Those auto-build fixes and keeps up to date (REQ-OTL-002)
-        run: grep -E '^[A-Z0-9_]+=' auto_build/.github/tool-versions.env >> "$GITHUB_ENV"
+        # Fixed in .github/tool-versions.env, out of the workflows (socle:REQ-CHD-012, socle:REQ-MAJ-008)
+        run: grep -E '^[A-Z0-9_]+=' .github/tool-versions.env >> "$GITHUB_ENV"
       - name: Cache clojure dependencies
-        # Restored before the first bb call, so a run does not depend on Maven Central answering (socle:REQ-CHD-011)
+        # Restored before the first bb or clojure call, so a run does not depend on Maven Central and
+        # GitHub answering: both refuse robots with 429 at times (auto-build:REQ-NFR-009, socle:REQ-CHD-011)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.gitlibs
             ~/.deps.clj
-          key: cljdeps-${{ github.workflow }}-${{ hashFiles('bb.edn', 'auto_build/deps.edn') }}
+          key: cljdeps-${{ github.workflow }}-${{ hashFiles('deps.edn', 'bb.edn') }}
           restore-keys: cljdeps-${{ github.workflow }}-
       - name: Install java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: ${{ env.JAVA_VERSION }}
+      - name: Install Node.js
+        # npm audits the packages of the project and of its tools: at the fixed version, not the one of the runner
+        # (socle:REQ-CHD-012)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       - name: Install clojure tools
         uses: DeLaGuardo/setup-clojure@904f30e4c15ed93873427f018aac3de830a2f04a #v13.8.0
         with:
           cli: ${{ env.CLOJURE_CLI_VERSION }}
           bb: ${{ env.BB_VERSION }}
       - name: Known vulnerabilities
-        # A source that refuses a dependency is tried again 30 then 60 s later (socle:REQ-CHD-011)
+        id: vulns
+        # A dependency source that refuses a download (429), fails (5xx) or does not answer is tried again, 30 then 60 s
+        # later; a vulnerability is not (auto-build:REQ-NFR-009, socle:REQ-CHD-011)
         run: |
           set -o pipefail
           for attempt in 1 2 3; do
-            if bb vulns 2>&1 | tee "$RUNNER_TEMP/bb.log"; then exit 0; fi
-            grep -qE "Can't read|Could not transfer artifact|Failed to read artifact descriptor|(HTTP|status code:) (429|5[0-9][0-9])|Too Many Requests|unable to access|Connection (reset|timed out)" \
-              "$RUNNER_TEMP/bb.log" || exit 1
+            if bb vulns 2>&1 | tee "$RUNNER_TEMP/vulns.log"; then exit 0; fi
+            grep -qE 'Could not transfer artifact|Failed to read artifact descriptor|(HTTP|status code:) (429|5[0-9][0-9])|Too Many Requests|unable to access|Connection (reset|timed out)' \
+              "$RUNNER_TEMP/vulns.log" || exit 1
             [ "$attempt" = 3 ] && exit 1
-            echo "::warning::A download was refused, run again in $((attempt * 30)) s"
+            echo "::warning::A dependency source refused a download, run again in $((attempt * 30)) s"
             sleep $((attempt * 30))
           done
-      - name: Issue of the third-party steps to fix
-        # Reached only when the vulnerabilities could be read: the issue is never closed for want of an answer
+      - name: Propose a fixed version
+        # « Dependencies » upgrades the Clojure dependencies and the tools, and proposes the result to the integration
+        # branch. For a tool, every morning only: a push would start it at each commit while the fix is not adopted.
+        # Not on the branch « Dependencies » proposes: it would start itself again
+        if: >-
+          (failure() && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)) ||
+          (success() && github.event_name == 'schedule' && steps.vulns.outputs.fix == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          title="Étapes tierces de la chaîne à corriger"
-          bb -m auto-build.tasks.vulns > "$RUNNER_TEMP/steps.md"
-          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
-                     -q ".[] | select(.title == \"$title\") | .number" | head -1)
-          if [ -s "$RUNNER_TEMP/steps.md" ]; then
-            { echo "Étapes tierces des workflows qui ont une vulnérabilité publiée, critique ou haute. Aucun robot ne peut les"
-              echo "changer (socle:REQ-MAJ-008) : la ligne à écrire est donnée pour chacune."
-              echo
-              cat "$RUNNER_TEMP/steps.md"; } > "$RUNNER_TEMP/body.md"
-            if [ -n "$number" ]; then
-              gh issue edit "$number" --body-file "$RUNNER_TEMP/body.md"
-            else
-              gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md"
-            fi
-          elif [ -n "$number" ]; then
-            gh issue close "$number" --comment "Aucune étape tierce n'a plus de vulnérabilité publiée critique ou haute."
-          fi
+          branch=$(gh repo view "$GITHUB_REPOSITORY" --json defaultBranchRef -q .defaultBranchRef.name)
+          gh workflow run dependencies.yml --ref "$branch" -f security=true -R "$GITHUB_REPOSITORY"
+      - name: Propose the fix of the third-party steps
+        # No token of a workflow may change a workflow (socle:REQ-MAJ-008), and Dependabot does not alert for a step fixed by
+        # a commit: the line to write is given in an issue, kept by « Dependencies up to date »
+        if: always() && github.event_name == 'schedule' && steps.vulns.outputs.steps == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=$(gh repo view "$GITHUB_REPOSITORY" --json defaultBranchRef -q .defaultBranchRef.name)
+          gh workflow run deps_check.yml --ref "$branch" -R "$GITHUB_REPOSITORY"

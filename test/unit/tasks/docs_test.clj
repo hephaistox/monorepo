@@ -5,6 +5,7 @@
    [babashka.process :as p]
    [clojure.string   :as str]
    [clojure.test     :refer [deftest is testing]]
+   [tasks.common     :refer [auto-build-dir]]
    [tasks.docs       :as sut]))
 
 (deftest codox-alias-test
@@ -50,7 +51,7 @@
          :continue true
          :extra-env {"PATH" (str bin ":" (System/getenv "PATH"))}}
         "bb"
-        "-cp" (str (fs/absolutize "src") ":" (fs/absolutize "auto_build/src"))
+        "-cp" (str (fs/absolutize "src") ":" (fs/path auto-build-dir "src"))
         "-e"
         "(require '[tasks.docs :as t] '[auto-build.echo :refer [level1-header]]) (println :exit (t/run level1-header))")]
       (str out err))))

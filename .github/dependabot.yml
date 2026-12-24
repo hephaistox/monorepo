@@ -1,7 +1,7 @@
 # The GitHub actions are the only external dependencies fixed here: Dependabot keeps them up to date once a week, and
 # « Dependabot merge » merges them once validated. It does not alert for one fixed by a commit: « Vulnerabilities » looks
 # for their vulnerabilities each day, and gives the line to write (REQ-OTL-004).
-# The versions of the tools are those of auto-build (REQ-OTL-002).
+# auto-build and the tools of the chain are upgraded by « Dependencies » (bb deps, REQ-OTL-002).
 version: 2
 updates:
   - package-ecosystem: github-actions

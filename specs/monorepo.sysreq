@@ -248,31 +248,35 @@ requirements "Propagation" scoped-to Propagation {
 requirements "Outillage" scoped-to Outillage {
   prd-source "monorepo.prd"
 
-  REQ-OTL-001 "auto-build du dossier voisin" : ubiquitous
-    source "Constraint: Outillage pris en local"
-    :: "Dérogation à socle:REQ-MAJ-009 et socle:REQ-CHD-012 : la racine sert à faire évoluer l'outillage, elle doit
-        tourner sur sa version en cours. Aucun projet ne dépend d'elle. Sans test automatisé : lecture de bb.edn"
-    "Le monorepo doit exécuter ses tâches avec l'auto-build du dossier voisin auto_build, et non avec un commit épinglé."
+  REQ-OTL-001 "auto-build au commit épinglé" : ubiquitous
+    source "Constraint: Outillage au commit épinglé"
+    :: "Décision d'Anthony Caumond du 2026-12-24 : la racine suit les mêmes règles que les autres projets. Le dossier voisin
+        auto_build est une copie de travail : en retard ou en cours de modification, elle casserait les tâches de la
+        racine. babashka récupère à part le commit épinglé. bb local, bb latest, bb status et bb propagate agissent, eux,
+        sur les dossiers voisins"
+    "Le monorepo doit exécuter ses tâches avec l'auto-build du commit qu'épingle son bb.edn, quel que soit l'état du
+     dossier voisin auto_build."
     priority must
 
-  REQ-OTL-002 "Chaîne sur l'outillage publié" : event-driven
+  REQ-OTL-002 "Outillage à version fixée et tenue à jour" : event-driven
     depends-on REQ-OTL-001
-    source "Constraint: Outillage pris en local ; Constraint: Socle"
-    :: "Un clone neuf n'a pas de dossier auto_build : la chaîne le récupère. Les versions de ses outils sont celles
-        qu'auto-build fixe et tient à jour, sans copie à maintenir ici : les empreintes des outils téléchargés aussi.
-        Vérifiée hors test : lecture du workflow"
-    "Quand un changement est poussé, la chaîne du monorepo doit le vérifier avec le dernier commit de la branche main
-     d'auto-build et les versions d'outils que ce commit fixe."
+    source "Constraint: Outillage au commit épinglé ; Constraint: Socle ; socle:REQ-CHD-012, socle:REQ-CHD-018,
+            socle:REQ-CHD-019, socle:REQ-MAJ-001, socle:REQ-MAJ-009"
+    :: "Un changement d'auto-build n'atteint la racine que par un commit, vérifié comme un autre. Les versions des outils
+        et leurs empreintes sont dans .github/tool-versions.env. La chaîne des mises à jour, « Dependencies », est
+        celle que partagent les projets, testée dans auto-build"
+    "Quand les dépendances du monorepo sont mises à jour, la tâche bb deps doit épingler auto-build sur le dernier commit
+     de sa branche main et passer chaque outil de la chaîne à sa dernière version admise."
     priority must
 
   REQ-OTL-003 "Failles cherchées à chaque changement et chaque jour" : event-driven
     depends-on REQ-OTL-002, REQ-LVR-003
     source "Constraint: Socle ; socle:REQ-MAJ-003, socle:REQ-MAJ-004"
     :: "Une faille est publiée sans que rien ne change ici : la recherche du matin la voit. La racine ne livre aucune
-        dépendance, donc une faille est signalée sans arrêter le changement ; celle d'un outil est corrigée par
-        auto-build, dont la chaîne prend le dernier commit. La recherche elle-même est testée dans auto-build"
-    "Quand un changement est poussé, et chaque matin, la chaîne du monorepo doit chercher les failles publiées des outils
-     que fixe auto-build, de ses dépendances et des étapes tierces des workflows."
+        dépendance, donc une faille est signalée sans arrêter le changement ; celle d'un outil lance « Dependencies », qui
+        propose la version corrigée. La recherche elle-même est testée dans auto-build"
+    "Quand un changement est poussé, et chaque matin, la chaîne du monorepo doit chercher les failles publiées de ses
+     outils, d'auto-build, de ses dépendances et des étapes tierces des workflows."
     priority must
 
   REQ-OTL-004 "Correctif d'une étape tierce proposé" : event-driven
@@ -282,6 +286,15 @@ requirements "Outillage" scoped-to Outillage {
         il reste à donner la ligne à écrire"
     "Quand la recherche du matin trouve une faille critique ou haute dans une étape tierce, la chaîne du monorepo doit
      donner, dans une issue, la ligne qui la corrige, et fermer cette issue une fois la faille corrigée."
+    priority must
+
+  REQ-OTL-006 "Fichiers partagés au commit épinglé" : event-driven
+    depends-on REQ-OTL-001
+    source "Constraint: Outillage au commit épinglé ; socle:REQ-COD-002"
+    :: "Workflows, script d'intégration et versions des outils sont ceux de tous les projets, listés dans ext_src.edn. Pris
+        dans le dossier voisin, ils pourraient ne pas aller avec l'auto-build épinglé"
+    "Quand on demande la copie des fichiers partagés, le monorepo doit les prendre au commit d'auto-build qu'épingle son
+     bb.edn, et garder les versions que lui seul définit."
     priority must
 
   REQ-OTL-005 "Image sans licence déclarée" : unwanted
@@ -338,7 +351,7 @@ requirements "Documentation" scoped-to Documentation {
 
   REQ-DOC-002 "Code, spécifications et pages écrites à la main dans la documentation" : event-driven
     source "Constraint: Documentation publiée ; socle:REQ-LIV-005"
-    :: "Un seul endroit où lire ce que font les tâches et pourquoi. codox est celui d'auto-build (REQ-OTL-002) : aucune
+    :: "Un seul endroit où lire ce que font les tâches et pourquoi. codox est celui d'auto-build (REQ-OTL-001) : aucune
         version à tenir à jour ici"
     "Quand on demande la documentation, le monorepo doit écrire une page pour chaque espace de noms de ses tâches, avec
      un lien vers sa source, une page pour chaque modèle Specy de specs, et une page, avec ses images, pour chaque

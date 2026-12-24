@@ -236,8 +236,8 @@ product "monorepo" {
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }
 
-  constraint "Outillage pris en local" {
-    statement "Les tâches de la racine tournent sur l'auto-build du dossier voisin, pour qu'une modification de l'outillage serve aussitôt"
+  constraint "Outillage au commit épinglé" {
+    statement "Les tâches de la racine tournent, comme celles de chaque projet, sur un commit épinglé de la branche main d'auto-build, et non sur le dossier voisin"
     source technical
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }

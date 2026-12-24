@@ -21,11 +21,11 @@
    [babashka.fs                  :as fs]
    [babashka.process             :as p]
    [clojure.edn                  :as edn]
-   [clojure.java.io              :as io]
    [clojure.set                  :as set]
    [clojure.string               :as str]
    [tasks.common                 :refer [monorepo-deps]]
-   [tasks.latest                 :as latest]))
+   [tasks.latest                 :as latest]
+   [tasks.shared                 :as shared]))
 
 ;; ********************************************************************************
 ;; Shell
@@ -217,31 +217,6 @@
       (pin! (partial pd/update-bb-edn printers) w bb-dep "bb.edn"))
     @moved))
 
-(defn- auto-build-src
-  "The directory of the code of the auto-build the tasks run on."
-  []
-  (-> (io/resource "auto_build/tasks/copy.clj")
-      io/file
-      fs/canonicalize
-      ;; tasks, auto_build, then src
-      (->> (iterate fs/parent))
-      (nth 3)
-      str))
-
-(defn copy-shared!
-  "Copies the files the project in `w` shares with other projects, as its `ext_src.edn` lists them. This is the
-  `bb copy` of auto-build, run in `w`: the projects beside it are the ones of the tree, so on the commits it is pinned
-  on. It is the one the tasks run on, as the auto-build `w` pins may not be pushed yet."
-  [w]
-  (when (fs/exists? (fs/path w "ext_src.edn"))
-    (p/shell {:dir (str w)}
-             "bb"
-             "-cp" (auto-build-src)
-             "-e" (pr-str
-                   '(do
-                     (require 'auto-build.tasks.copy 'auto-build.echo)
-                     (auto-build.tasks.copy/run auto-build.echo/level1-header "ext_src.edn"))))))
-
 (defn- changed-files
   "The files of `w` changed and not committed, new ones included."
   [w]
@@ -310,7 +285,7 @@
       {:status :failed
        :reason error}
       (let [moved (pin-project! printers projects repo)
-            _ (copy-shared! w)
+            _ (shared/copy-beside! w)
             _ (format-changed! w)
             changed (changed-files w)
             copied? (some #(not (re-find #"(^|/)(deps|bb)\.edn$" %)) changed)]

@@ -19,8 +19,8 @@
    {:titre "Contenu livré contrôlé"
     :statut :sans-objet
     :raison
-    "La racine ne livre que ses tâches : sa seule dépendance, auto-build, est prise du dossier voisin et n'en fait pas partie"
-    :le "2026-12-23"
+    "La racine ne livre que ses tâches : son outillage, auto-build, est récupéré par babashka au commit épinglé et n'en fait pas partie"
+    :le "2026-12-24"
     :lu "ddb1bac47a56"}
    "REQ-CHD-011"
    {:titre "Téléchargements qui résistent aux refus passagers"
@@ -31,11 +31,10 @@
     :lu "36779601f262"}
    "REQ-CHD-012"
    {:titre "Outils de la chaîne à version fixée"
-    :statut :derogation
-    :par "REQ-OTL-001"
-    :raison
-    "Les versions des outils sont fixées par auto-build, dont la chaîne prend le dernier commit : une copie ici serait à tenir à jour pour rien"
-    :le "2026-12-23"
+    :statut :tenue
+    :preuve
+    ".github/tool-versions.env, que lisent tous les workflows, et auto-build épinglé dans bb.edn ; test tasks.chain-test/pinned-tooling-test"
+    :le "2026-12-24"
     :lu "ecb4dae8731a"}
    "REQ-CHD-015"
    {:titre "Essai avant la livraison"
@@ -48,23 +47,21 @@
    {:titre "Droits minimaux de la chaîne"
     :statut :tenue
     :preuve
-    "Réglage du dépôt : jeton en lecture par défaut ; chaque tâche des quatre workflows déclare ses droits"
+    "Réglage du dépôt : jeton en lecture par défaut ; chaque tâche des workflows déclare ses droits"
     :le "2026-12-24"
     :lu "07a60e6388bc"}
    "REQ-CHD-018"
    {:titre "Outil téléchargé contrôlé par son empreinte"
-    :statut :derogation
-    :par "REQ-OTL-002"
-    :raison
-    "La chaîne n'installe pas fd, seul outil téléchargé comme fichier, si son empreinte diffère (sha256sum -c) ; mais l'empreinte est fixée par auto-build, avec la version, et non dans ce dépôt"
+    :statut :tenue
+    :preuve
+    "fd, seul outil que la chaîne télécharge comme fichier : FD_SHA256 de .github/tool-versions.env, contrôlé par sha256sum -c dans commit_validation.yml, documentation.yml et dependencies.yml ; test tasks.chain-test/pinned-tooling-test"
     :le "2026-12-24"
     :lu "6b8f306d7edd"}
    "REQ-CHD-019"
    {:titre "Programmes d'exécution fixés et suivis"
-    :statut :derogation
-    :par "REQ-OTL-002"
-    :raison
-    "Les programmes dont les tâches ont besoin (babashka, CLI Clojure, zprint, fd, specy, Node.js) sont fixés et tenus à jour par auto-build, et non dans ce dépôt ; leurs failles sont cherchées ici aussi, par bb vulns"
+    :statut :tenue
+    :preuve
+    ".github/tool-versions.env fixe babashka, la CLI Clojure, Java, Node.js, clj-kondo, zprint, fd et specy ; bb deps les tient à jour, bb vulns cherche leurs failles ; test tasks.chain-test/pinned-tooling-test. git et gh viennent de l'image d'exécution de GitHub"
     :le "2026-12-24"
     :lu "b7c45b640560"}
    "REQ-COD-001"
@@ -78,7 +75,7 @@
    {:titre "Bibliothèques de l'organisation d'abord"
     :statut :tenue
     :preuve
-    "tasks.latest et tasks.propagate utilisent celles d'auto-build : maintenance (latest-sha, dep-url, project-dirs), ship (sh, runs-of, propose!), copy/run ; tests tasks.latest-test/remote-test, tasks.propagate-test/shared-files-test et watch-runs-test ; relecture du 2026-12-24 de src/ : pas d'autre fonction qu'auto-build offre"
+    "Les tâches utilisent celles d'auto-build : maintenance (latest-sha, dep-url, project-dirs, update-pins, upgrade-tools, check), ship (sh, runs-of, propose!), copy/run ; tests tasks.latest-test/remote-test, tasks.propagate-test/shared-files-test et watch-runs-test, tasks.shared-test/copy-test ; relecture du 2026-12-24 de src/ : pas d'autre fonction qu'auto-build offre"
     :le "2026-12-24"
     :lu "efa04c48422f"}
    "REQ-COD-003"
@@ -108,7 +105,8 @@
    "REQ-DPT-004"
    {:titre "Conformité au socle tenue à jour"
     :statut :tenue
-    :preuve "specs/socle.edn, contrôlé par bb deps-check dans bb gha, à chaque push et chaque lundi"
+    :preuve
+    "specs/socle.edn, contrôlé par bb deps-check à chaque push et chaque lundi (deps_check.yml)"
     :le "2026-12-24"
     :lu "bc22d03ddbeb"}
    "REQ-DPT-005"
@@ -136,7 +134,7 @@
    {:titre "Badges en tête du README"
     :statut :tenue
     :preuve
-    "Tête de README.org : validation, failles, documentation publiée, Dependabot, puis documentation, wiki et discussions ; test tasks.chain-test/badges-test"
+    "Tête de README.org : validation, dépendances, failles, mise à jour, documentation publiée, Dependabot, puis documentation, wiki et discussions ; test tasks.chain-test/badges-test"
     :le "2026-12-24"
     :lu "e9140f6a603f"}
    "REQ-DPT-009"
@@ -199,14 +197,14 @@
    {:titre "Exigence non classée bloquante"
     :statut :tenue
     :preuve
-    "bb deps-check, dans bb gha, échoue sur une exigence non classée ou un écart sans issue ouverte"
+    "bb deps-check, dans bb gha et deps_check.yml, échoue sur une exigence non classée ou un écart sans issue ouverte"
     :le "2026-12-24"
     :lu "3199e28de748"}
    "REQ-DPT-018"
    {:titre "Commit non accepté signalé"
     :statut :tenue
     :preuve
-    "Règle « Main » de GitHub, sans exception : un commit que la chaîne n'a pas accepté ne peut pas arriver sur main ; commit_validation.yml y repasse chaque lundi"
+    "Règle « Main » de GitHub, sans exception : un commit que la chaîne n'a pas accepté ne peut pas arriver sur main ; deps_check.yml et vulnerabilities.yml repassent sur chaque commit de main"
     :le "2026-12-24"
     :lu "5781fa42600b"}
    "REQ-EXP-002"
@@ -226,8 +224,8 @@
    {:titre "Pas de dépendance inutile livrée"
     :statut :sans-objet
     :raison
-    "La racine ne livre que ses tâches : sa seule dépendance, auto-build, est prise du dossier voisin et n'en fait pas partie"
-    :le "2026-12-23"
+    "La racine ne livre que ses tâches : son outillage, auto-build, est récupéré par babashka au commit épinglé et n'en fait pas partie"
+    :le "2026-12-24"
     :lu "f33eb56854c2"}
    "REQ-LIV-005"
    {:titre "Spécifications publiées à chaque livraison"
@@ -264,68 +262,75 @@
     :lu "4e6dacaf7698"}
    "REQ-MAJ-001"
    {:titre "Mise à jour des dépendances"
-    :statut :tenue
-    :preuve
-    ".github/dependabot.yml pour les étapes tierces ; auto-build pris à son dernier commit par commit_validation.yml"
-    :le "2026-12-23"
+    :statut :ecart
+    :issue 18
+    :raison
+    "bb deps met à jour auto-build et les outils, Dependabot les étapes tierces ; mais dependencies.yml ne peut pas ouvrir sa pull request, le réglage du dépôt l'interdit aux workflows"
+    :le "2026-12-24"
     :lu "5a3e419f741d"}
-   "REQ-MAJ-002" {:titre "Mises à jour proposées chaque semaine"
-                  :statut :tenue
-                  :preuve ".github/dependabot.yml, chaque lundi"
-                  :le "2026-12-23"
-                  :lu "746f01d1a768"}
+   "REQ-MAJ-002"
+   {:titre "Mises à jour proposées chaque semaine"
+    :statut :ecart
+    :issue 18
+    :raison
+    "Dependabot propose chaque lundi les étapes tierces ; dependencies.yml, lancé chaque lundi, ne peut pas ouvrir sa pull request, le réglage du dépôt l'interdit aux workflows"
+    :le "2026-12-24"
+    :lu "746f01d1a768"}
    "REQ-MAJ-003"
    {:titre "Correctifs de sécurité proposés automatiquement"
-    :statut :tenue
-    :preuve
-    "vulnerabilities.yml, chaque matin : une issue donne la ligne qui corrige une étape tierce, que le jeton d'un workflow ne peut pas modifier (REQ-OTL-004, socle:REQ-MAJ-008) ; le correctif d'un outil est proposé par auto-build, dont la chaîne prend le dernier commit ; test tasks.chain-test/vulnerabilities-test"
+    :statut :ecart
+    :issue 18
+    :raison
+    "Une issue donne la ligne qui corrige une étape tierce (deps_check.yml) ; mais le correctif d'un outil, que lance vulnerabilities.yml, passe par dependencies.yml, qui ne peut pas ouvrir sa pull request"
     :le "2026-12-24"
     :lu "5451af40da0b"}
    "REQ-MAJ-004"
    {:titre "Failles cherchées à chaque changement"
     :statut :tenue
     :preuve
-    "bb vulns, dans bb gha à chaque push : outils que fixe auto-build, dépendances de bb.edn et étapes tierces, outils non suivis nommés (REQ-OTL-003) ; test tasks.chain-test/gha-test"
+    "bb vulns, dans bb gha et vulnerabilities.yml à chaque push : outils, auto-build et ses dépendances, étapes tierces, outils non suivis nommés (REQ-OTL-003) ; test tasks.chain-test/gha-test"
     :le "2026-12-24"
     :lu "0d4698e53563"}
    "REQ-MAJ-005"
    {:titre "Mise à jour vérifiée avant d'être fusionnée"
     :statut :tenue
     :preuve
-    "dependabot_merge.yml ne part qu'après « Commit validation » réussie, et integrate.sh attend chaque contrôle ou le lance ; règle « Main » de GitHub"
+    "integrate.sh, lancé par dependabot_merge.yml et dependencies.yml, attend chaque contrôle ou le lance ; règle « Main » de GitHub"
     :le "2026-12-24"
     :lu "849d16467596"}
    "REQ-MAJ-006"
    {:titre "Mise à jour validée fusionnée sur la branche d'intégration"
     :statut :tenue
-    :preuve "dependabot_merge.yml et integrate.sh d'auto-build : main avance sur le commit vérifié"
+    :preuve
+    ".github/scripts/integrate.sh, lancé par dependabot_merge.yml et dependencies.yml : main avance sur le commit vérifié"
     :le "2026-12-24"
     :lu "c365eb507e1f"}
-   "REQ-MAJ-007" {:titre "Délai avant d'adopter une version externe"
-                  :statut :tenue
-                  :preuve "Délai de 7 jours (cooldown) dans .github/dependabot.yml"
-                  :le "2026-12-23"
-                  :lu "727f6356942e"}
+   "REQ-MAJ-007"
+   {:titre "Délai avant d'adopter une version externe"
+    :statut :tenue
+    :preuve
+    "Délai de 7 jours (cooldown) dans .github/dependabot.yml, et dans bb deps pour les outils, levé par --security pour la version qui corrige"
+    :le "2026-12-24"
+    :lu "727f6356942e"}
    "REQ-MAJ-008"
    {:titre "Chaîne d'intégration hors de portée des mises à jour automatiques"
     :statut :tenue
     :preuve
-    "Seul Dependabot propose des mises à jour, et seulement des étapes tierces (.github/dependabot.yml) ; bb propagate garde les versions que seul un projet définit dans .github/tool-versions.env (REQ-PPG-014, test tasks.propagate-test/shared-files-test)"
+    "Le jeton de dependencies.yml n'a pas le droit de modifier un workflow ; versions dans .github/tool-versions.env ; étapes tierces par Dependabot seul ; bb propagate et bb copy gardent les versions que seul un projet définit (tests tasks.propagate-test/shared-files-test et tasks.shared-test/copy-test)"
     :le "2026-12-24"
     :lu "85793f7bbfaa"}
    "REQ-MAJ-009"
    {:titre "Dépendances internes à jour exigées sur la branche d'intégration"
-    :statut :derogation
-    :par "REQ-OTL-001"
-    :raison
-    "La racine sert à faire évoluer l'outillage : elle tourne sur l'auto-build du dossier voisin, en local même sur main"
-    :le "2026-12-23"
+    :statut :tenue
+    :preuve
+    "bb deps-check, dans bb gha et deps_check.yml : échoue vers main si auto-build est en retard ou pris en local, le signale ailleurs"
+    :le "2026-12-24"
     :lu "61054d0cd02c"}
    "REQ-MAJ-010"
    {:titre "Mise à jour en retard reprise"
     :statut :tenue
     :preuve
-    "integrate.sh d'auto-build, lancé par dependabot_merge.yml : une proposition en retard est rebasée, vérifiée de nouveau, puis main avance (REQ-LVR-002)"
+    ".github/scripts/integrate.sh : une proposition en retard est rebasée, vérifiée de nouveau, puis main avance (REQ-LVR-002)"
     :le "2026-12-24"
     :lu "f0e1bebbb795"}
    "REQ-SEC-012" {:titre "Aucun secret exposé"
@@ -338,7 +343,7 @@
    {:titre "Pas de dépendance vulnérable livrée"
     :statut :sans-objet
     :raison
-    "La racine ne livre que ses tâches, sans fichier compilé : sa seule dépendance, auto-build, est prise du dossier voisin et n'en fait pas partie"
+    "La racine ne livre que ses tâches, sans fichier compilé : son outillage, auto-build, est récupéré par babashka au commit épinglé et n'en fait pas partie"
     :le "2026-12-24"
     :lu "cdd3b3af54fa"}
    "REQ-STR-001"

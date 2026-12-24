@@ -1,0 +1,8 @@
+;; Files shared by the hephaistox projects, copied by `bb copy` from the commit of auto-build bb.edn pins.
+{com.github.hephaistox/auto-build {:files [".zprintrc"
+                                           ".github/scripts/integrate.sh"
+                                           ".github/tool-versions.env"
+                                           ".github/workflows/dependabot_merge.yml"
+                                           ".github/workflows/dependencies.yml"
+                                           ".github/workflows/deps_check.yml"
+                                           ".github/workflows/vulnerabilities.yml"]}}

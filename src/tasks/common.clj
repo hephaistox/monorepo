@@ -5,7 +5,19 @@
                             :refer [extract-paths-to-deps flatten-deps]]
    [auto-build.tasks.socle  :as build-socle]
    [babashka.fs             :as fs]
+   [clojure.java.io         :as io]
    [clojure.string          :as str]))
+
+(def auto-build-dir
+  "The directory of the auto-build the tasks run on: the checkout babashka makes of the commit `bb.edn` pins."
+  (->> (io/resource "auto_build/tasks/copy.clj")
+       io/file
+       fs/canonicalize
+       ;; tasks, auto_build, src, then the repository
+       (iterate fs/parent)
+       (drop 4)
+       first
+       str))
 
 (def ^:private local-deps-repo "Cache of local repos used to limit git usage." (atom {}))
 

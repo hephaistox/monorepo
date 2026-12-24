@@ -10,6 +10,7 @@
    [clojure.test.check            :as tc]
    [clojure.test.check.generators :as gen]
    [clojure.test.check.properties :as prop]
+   [tasks.common                  :refer [auto-build-dir]]
    [tasks.latest                  :as latest]
    [tasks.local                   :as local]))
 
@@ -44,7 +45,7 @@
           :err :string
           :continue true}
          "bb"
-         "-cp" (str (fs/absolutize "src") ":" (fs/absolutize "auto_build/src"))
+         "-cp" (str (fs/absolutize "src") ":" (fs/path auto-build-dir "src"))
          "-e"
          (format
           "(require '[%s :as t] '[auto-build.echo :refer [level1-header]]) (t/run level1-header %s)"

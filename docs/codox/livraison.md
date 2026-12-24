@@ -23,7 +23,7 @@ Le parcours d'un commit dépend du projet. Les sections suivent l'ordre chronolo
 | `bb try` | sur le poste, étape 2 | lance ce qu'on essaie à la main |
 | `bb bp` | sur le poste, dans `bb claude-ship` | tests rapides : `bb format`, `bb lint`, `bb test` |
 | `bb gha` | GitHub, « Commit validation » | exactement ce que fait le workflow : il ne lance que cette tâche |
-| `bb deps-check` | GitHub, « Dependencies up to date » ; pour l'outillage, dans `bb gha` | versions épinglées, règles du socle toutes traitées |
+| `bb deps-check` | GitHub, « Dependencies up to date » ; pour l'outillage, aussi dans `bb gha` | versions épinglées, règles du socle toutes traitées |
 | `bb vulns` | GitHub, « Vulnerabilities » ; pour le monorepo, aussi dans `bb gha` | failles des dépendances, des outils et des étapes tierces |
 
 **Un nouveau test s'ajoute dans le `bb gha` du projet**, jamais dans le workflow. On peut donc refaire sur le poste, à l'identique, ce que fait GitHub.

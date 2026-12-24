@@ -6,7 +6,8 @@
    [babashka.fs                :as fs]
    [clojure.edn                :as edn]
    [clojure.string             :as str]
-   [clojure.test               :refer [deftest is testing]]))
+   [clojure.test               :refer [deftest is testing]]
+   [tasks.common               :refer [auto-build-dir]]))
 
 (defn- workflow [file] (slurp (str (fs/path ".github" "workflows" file))))
 
@@ -29,14 +30,32 @@
                 (map second)
                 set)))))
 
-(deftest vulnerabilities-test
+(deftest pinned-tooling-test
   (testing
-    "REQ-OTL-003, REQ-OTL-004: every morning, the vulnerabilities are looked for, then the issue of the steps written"
-    (let [text (workflow "vulnerabilities.yml")
-          search (str/index-of text "if bb vulns")
-          issue (str/index-of text "bb -m auto-build.tasks.vulns >")]
-      (is (re-find #"cron: '\d+ \d+ \* \* \*'" text))
-      (is (and search issue (< search issue))))))
+    "REQ-OTL-001: auto-build is a commit, that the tasks run on, and not the directory beside"
+    (is (= [:git/sha]
+           (keys (get-in (edn/read-string (slurp "bb.edn"))
+                         [:deps 'com.github.hephaistox/auto-build]))))
+    (is (not (fs/starts-with? auto-build-dir (fs/canonicalize ".")))))
+  (testing
+    "REQ-OTL-002: the versions of the tools and their checksums are fixed here, and every workflow reads them"
+    (let [versions (->> (slurp ".github/tool-versions.env")
+                        (re-seq #"(?m)^([A-Z0-9_]+)=\S+$")
+                        (map second)
+                        set)]
+      (is (every? versions
+                  ["BB_VERSION" "CLOJURE_CLI_VERSION" "FD_VERSION" "FD_SHA256" "SPECY_REF"]))
+      (doseq [file (map (comp str fs/file-name) (fs/glob ".github/workflows" "*.yml"))
+              used (map second (re-seq #"\$\{\{ env\.([A-Z0-9_]+) \}\}" (workflow file)))]
+        (is (versions used) (str file " " used))))))
+
+(deftest shared-files-test
+  (testing "REQ-OTL-006: the shared workflows are the ones of the auto-build pinned"
+    (doseq [file (get-in (edn/read-string (slurp "ext_src.edn"))
+                         ['com.github.hephaistox/auto-build :files])
+            :when (not= ".github/tool-versions.env" file)]
+      (is (= (slurp (str (fs/path auto-build-dir file))) (slurp file))
+          (str file ": run `bb copy`")))))
 
 (deftest badges-test
   (testing
