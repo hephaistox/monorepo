@@ -1,4 +1,4 @@
-{:deps {com.github.hephaistox/auto-build {:git/sha "6380265754945bcc9d98aed6be9169a00808c1dd"}}
+{:deps {com.github.hephaistox/auto-build {:git/sha "168b3ed399b51b583b0af8c30340188608a2cdf0"}}
  :mvn/repos {"central" {:url "https://maven-central.storage-download.googleapis.com/maven2/"}
              "maven-central" {:url "https://repo1.maven.org/maven2/"}}
  :paths ["src"]
@@ -7,7 +7,7 @@
       :task (do (shell "bb format") (shell "bb lint") (shell "bb test"))}
   claude-propagate
   {:doc
-   "Pins a project, by its last commit of main, in every project depending on it, layer after layer: on main for a library, by a pull request to la for an application; follows their tests"
+   "Pins a project, by its last commit of main, in every project depending on it, layer after layer: on main for a library, by a pull request to la for an application, from a checked branch for a site, which main puts online, and the vigie; --except <project> leaves one alone; follows their tests"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
    :task (System/exit (tp/run level1-header (concat *command-line-args* ["--watch"])))}
   claude-ship
@@ -90,7 +90,7 @@
             :task (tp/print-repos level1-header)}
   propagate
   {:doc
-   "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested locally), --check tests every project, --dry-run pushes nothing, --watch waits for the CI at the end"
+   "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested locally), --except <project> leaves one alone, --check tests every project, --dry-run pushes nothing, --watch waits for the CI at the end"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
    :task (System/exit (tp/run level1-header *command-line-args*))}
   resources {:doc

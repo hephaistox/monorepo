@@ -1,11 +1,17 @@
 ;; Read by `bb propagate` (src/tasks/propagate.clj).
-;; :projects - the projects it may push to, every consumer of a library but auto_js, set aside for now; another repo of
-;; the directory is never touched: auto-socle and vigie consume no library, and pin auto-build by themselves.
+;; :projects - the projects it may push to: every one depending on another, but auto_js, set aside for now, and
+;; auto-socle, that comes before auto-build. Another repo of the directory is never touched.
 ;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
-;; applications: they receive them on `la`, by a pull request, once every check of :checks succeeded; `bb claude-promote`
-;; then moves their `main`.
+;; applications: they receive them on `la`, by a pull request; `bb claude-promote` then moves their `main`.
+;; :checks - the checks that succeed on a branch before the target one moves, for a project that is no library: an
+;; application, a site, which reaching main puts online, or the vigie.
 {:checks {"agora" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
-          "landing" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]}
+          "box63" ["Commit validation" "Vulnerabilities" "Dependencies up to date" "Audit" "Links"]
+          "escaliers-blues" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "himalaya" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "landing"
+          ["Commit validation" "Vulnerabilities" "Dependencies up to date" "Audit" "Links"]
+          "vigie" ["Commit validation" "Vulnerabilities"]}
  :projects ["agora"
             "auto-network-design"
             "auto_build"
@@ -13,6 +19,11 @@
             "auto_opti"
             "auto_sim"
             "auto_web"
-            "landing"]
+            "box63"
+            "escaliers-blues"
+            "himalaya"
+            "landing"
+            "vigie"]
  :target-branches {"agora" "la"
+                   "box63" "la"
                    "landing" "la"}}

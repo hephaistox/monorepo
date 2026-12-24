@@ -212,6 +212,49 @@
                  (get-in (remote-edn remotes "landing" "la" "deps.edn")
                          [:deps 'com.github.hephaistox/lib-web-sub :git/sha]))))))))
 
+(deftest tools-apart-and-except-test
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        remotes (fs/path tmp "remotes")
+        _ (fs/create-dirs root)
+        _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+        _ (write-files root
+                       {"resources/propagate.edn" {:projects ["tool" "watcher" "busy" "away"]}})
+        tool0 (repo! root remotes "tool" {"deps.edn" {}})
+        pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
+        _ (repo! root
+                 remotes
+                 "watcher"
+                 {"bb.edn" {}
+                  "tools/bb.edn" (str ";; its tools\n" (pr-str pin) "\n")})
+        busy0 (repo! root remotes "busy" {"bb.edn" pin})
+        tool1 (commit! (fs/path root "tool") {"src.clj" "(ns a)"} "change")
+        out (propagate root ["tool" "--except" "busy"])]
+    (testing "REQ-PPG-004: a pin in the bb.edn of a directory of tools follows"
+      (is (str/includes? out ":exit 0") out)
+      (is (= tool1
+             (get-in (remote-edn remotes "watcher" "main" "tools/bb.edn")
+                     [:deps 'com.github.hephaistox/tool :git/sha]))))
+    (testing "REQ-PPG-002: only the sha changes, the comments of the file stay"
+      (is (= (str ";; its tools\n" (str/replace (pr-str pin) tool0 tool1))
+             (git (fs/path remotes "watcher.git") "show" "main:tools/bb.edn"))))
+    (testing "REQ-PPG-012: an allowed project that is not on this computer is told"
+      (is (str/includes? out "they keep their pins: away")))
+    (testing "REQ-PPG-015: the project --except names is left alone"
+      (is (= busy0 (remote-sha remotes "busy" "main"))))
+    (testing "REQ-PPG-015: a name that is no project is told, nothing is pushed"
+      (is (str/includes? (propagate root ["tool" "--except" "bsy"]) ":exit 1")))))
+
+(deftest configuration-test
+  (let [{:keys [projects checks target-branches]} (sut/read-config ".")]
+    (testing
+      "REQ-PPG-005: a project not receiving its commits on main has checks, a site and the vigie too"
+      (is (every? (set projects) (concat (keys checks) (keys target-branches))))
+      (is (every? checks (concat (keys target-branches) ["himalaya" "escaliers-blues" "vigie"]))))
+    (testing "REQ-PPG-005: the branch proposing a commit to main tells the checks where it goes"
+      (is (= "ship/propagate-auto_build" (sut/proposal-branch "auto_build" "main")))
+      (is (= "propagate/auto_build" (sut/proposal-branch "auto_build" "la"))))))
+
 (deftest shared-files-test
   (testing
     "REQ-PPG-002, REQ-PPG-014: the shared files come from the commit pinned, the versions only the project sets are kept"

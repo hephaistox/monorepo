@@ -6,13 +6,13 @@
   the monorepo: the local checkouts and their branches are never touched. A project gets its hephaistox
   dependencies pinned on the commit just pushed by the projects it depends on, its shared files copied from them
   (`ext_src.edn`), one commit, then a push on its target branch, `main`; an application gets it on `la`, by a pull
-  request, once its checks succeeded. The next layer starts as soon as these commits are pushed, without waiting for
+  request, a site or a tool on `main` from a branch, once its checks succeeded. The next layer starts as soon as these commits are pushed, without waiting for
   the CI of the libraries.
 
   With `--branch <name>`, a project having that branch, the change itself or the adaptation a consumer needs, gets
   it rebased on its target branch before its pins; it is then tested locally (`bb gha`) and pushed only when its
   tests pass. With `--check`, every project is. A project not pushed keeps its former pins, so it still works; the
-  projects depending on it are skipped."
+  projects depending on it are skipped. With `--except <project>`, that project is left alone, as one not allowed."
   (:require
    [auto-build.project.cfg-mgt   :refer [extract-project local-repos]]
    [auto-build.project.deps      :as pd]
@@ -83,6 +83,14 @@
           (some (fn [[repo w]] (when (or (= d w) (str/starts-with? d (str w "/"))) repo)) tree)))
       (alias-repo (keys tree) dep-alias)))
 
+(defn bb-dirs
+  "The directories of the project in `w` whose `bb.edn` may pin a dependency: its own, and those just below it, where a
+  project keeps its tools apart from what it runs."
+  [w]
+  (->> (cons (fs/path w "bb.edn") (sort (fs/glob w "*/bb.edn")))
+       (filter fs/exists?)
+       (map (comp str fs/parent))))
+
 (defn- canonical-tree [projects] (update-vals projects #(str (fs/canonicalize (:dir %)))))
 
 (defn upstreams
@@ -93,7 +101,8 @@
     (-> (set (concat (for [d (maintenance/project-dirs printers w)
                            {:keys [dep-alias dir]} (monorepo-deps d printers)]
                        (dep-repo tree dep-alias dir))
-                     (for [{:keys [dep-alias]} (pd/bb-hephaistox-deps printers w)]
+                     (for [d (bb-dirs w)
+                           {:keys [dep-alias]} (pd/bb-hephaistox-deps printers d)]
                        (dep-repo tree dep-alias nil))))
         (disj nil repo))))
 
@@ -187,6 +196,17 @@
 ;; A project
 ;; ********************************************************************************
 
+(defn- write-pin
+  "An `update-fn` for [[tasks.latest/pin]] on the `file` of the dependency `dep`: when only its sha changes, only the sha
+  is written, so the comments and the layout stay; else `update-fn` writes the file anew."
+  [update-fn dep file]
+  (fn [dir path pinned]
+    (let [f (str (fs/path dir file))
+          former (:git/sha dep)]
+      (if (and former (= (dissoc dep :git/sha) (dissoc pinned :git/sha)))
+        (spit f (str/replace (slurp f) former (:git/sha pinned)))
+        (update-fn dir path pinned)))))
+
 (defn pin-project!
   "Pins each hephaistox dependency of the project `repo`, its sub projects included, on the head of its project in
   `projects`. Returns the pins moved, as `{repo sha}`."
@@ -206,15 +226,16 @@
                (if-let [r (dep-repo tree dep-alias (:dir flat-dep))]
                  (let [sha (head (get-in projects [r :dir]))]
                    (when (or (:local/root dep) (not= sha (:git/sha dep))) (swap! moved assoc r sha))
-                   (latest/pin printers update-fn false dir flat-dep sha file))
+                   (latest/pin printers (write-pin update-fn dep file) false dir flat-dep sha file))
                  (errorln (format "`%s` (%s) is not a project of the monorepo, left as is"
                                   dep-alias
                                   file))))]
     (doseq [d (maintenance/project-dirs printers w)
             flat-dep (monorepo-deps d printers)]
       (pin! (partial pd/update-deps-edn printers) d flat-dep "deps.edn"))
-    (doseq [bb-dep (pd/bb-hephaistox-deps printers w)]
-      (pin! (partial pd/update-bb-edn printers) w bb-dep "bb.edn"))
+    (doseq [d (bb-dirs w)
+            bb-dep (pd/bb-hephaistox-deps printers d)]
+      (pin! (partial pd/update-bb-edn printers) d bb-dep "bb.edn"))
     @moved))
 
 (defn- changed-files
@@ -269,9 +290,16 @@
            (re-find #"github\.com[:/](.+?)(?:\.git)?$")
            second))
 
+(defn proposal-branch
+  "The branch proposing to `target` what comes from `source`. Without a pull request, its name tells the checks where the
+  commit goes (auto-build:REQ-MNT-011)."
+  [source target]
+  (str (if (= "main" target) "ship/propagate-" "propagate/") source))
+
 (defn- process-project
-  "Propagates to the project `repo`: pushed on its target branch, or, when it is not main, proposed there by a pull
-  request, the target moved to that commit once its checks succeeded. Returns `{:status :pushed|:up-to-date|:dry-run|:failed, :reason, :sha}`."
+  "Propagates to the project `repo`: pushed on its target branch, or, when `checks` gives some for it or this branch is
+  not main, proposed on another branch, by a pull request in the last case, the target moved to that commit once its
+  checks succeeded. A secret in what would be pushed stops it. Returns `{:status :pushed|:up-to-date|:dry-run|:failed, :reason, :sha}`."
   [{:keys [normalln errorln]
     :as printers}
    projects
@@ -307,20 +335,23 @@
                                                "gha"))))))
           {:status :failed
            :reason "its tests fail"}
-          (and (not= "main" target) (github-repo (get-in projects [repo :repo-dir])))
+          (and (or (not= "main" target) (get checks repo))
+               (github-repo (get-in projects [repo :repo-dir])))
           (if (ship/propose! printers
                              w
                              (head w)
-                             {:branch (str "propagate/" source)
+                             {:branch (proposal-branch source target)
                               :target target
-                              :pr? true
+                              :pr? (not= "main" target)
                               :checks (get checks repo ["Commit validation"])})
             {:status :pushed
              :sha (head w)}
             {:status :failed
              :reason (str target " moved meanwhile, run it again")})
-          (push! w target) {:status :pushed
-                            :sha (head w)}
+          (do (ship/refuse-secrets! w (str "refs/remotes/origin/" target) (head w))
+              (push! w target))
+          {:status :pushed
+           :sha (head w)}
           :else (do (errorln "Push refused")
                     {:status :failed
                      :reason "push refused"}))))))
@@ -374,6 +405,7 @@
       (nil? a) res
       (#{"--branch" "-b"} a) (recur (rest more) (assoc res :branch (first more)))
       (#{"--check" "-c"} a) (recur more (assoc res :check? true))
+      (#{"--except" "-e"} a) (recur (rest more) (update res :except (fnil conj #{}) (first more)))
       (= "--dry-run" a) (recur more (assoc res :dry-run? true))
       (#{"--watch" "-w"} a) (recur more (assoc res :watch? true))
       :else (recur more (update res :projects (fnil conj []) a)))))
@@ -384,15 +416,19 @@
     :as printers}
    root
    source
-   {:keys [branch watch?]
+   {:keys [branch watch? except]
     :as opts}]
   (let [config (read-config root)
         opts (assoc opts :checks (:checks config))
         repos (filter #(and (some (fn [f] (fs/exists? (fs/path root % f))) ["deps.edn" "bb.edn"])
                             (or (nil? (:projects config)) (some #{%} (:projects config))))
-                      (local-repos root))]
-    (if-not (some #{source} repos)
-      (do (errorln "Unknown project" (uri-str source) "- choose one among:" (str/join ", " repos))
+                      (local-repos root))
+        unknown (first (remove (set repos) (cons source except)))
+        absent (remove (set (concat repos except)) (:projects config))
+        repos (remove (set except) repos)]
+    (if (or unknown (contains? except source))
+      (do (errorln "Unknown project" (uri-str (or unknown source))
+                   "- choose one among:" (str/join ", " repos))
           1)
       (let [{:keys [projects]
              :as tree}
@@ -400,6 +436,9 @@
             graph (into {} (for [r (keys projects)] [r (upstreams printers projects r)]))
             plan (layers graph (downstream graph source))
             _ (title "Propagation of" source)
+            ;; told, not failing: a project can be allowed and not cloned on this computer
+            _ (when (seq absent)
+                (errorln "Not cloned here, they keep their pins:" (str/join ", " absent)))
             _ (normalln "Layers:" (str/join " → " (map #(str/join ", " %) plan)))
             results (reduce
                      (fn [results repo]
@@ -449,7 +488,7 @@
           1)))))
 
 (defn run
-  "`bb propagate <project> [--branch <name>] [--check] [--dry-run] [--watch]`."
+  "`bb propagate <project> [--branch <name>] [--except <project>] [--check] [--dry-run] [--watch]`."
   [{:keys [errorln]
     :as printers}
    cli-args]
@@ -458,6 +497,7 @@
         (parse-args cli-args)]
     (if (= 1 (count projects))
       (propagate printers "." (first projects) opts)
-      (do (errorln
-           "Usage: bb propagate <project> [--branch <name>] [--check] [--dry-run] [--watch]")
-          2))))
+      (do
+        (errorln
+         "Usage: bb propagate <project> [--branch <name>] [--except <project>] [--check] [--dry-run] [--watch]")
+        2))))

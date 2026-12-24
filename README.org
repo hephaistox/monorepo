@@ -42,7 +42,7 @@ git clone git@github.com:hephaistox/auto-core.git auto_core # and so on, a direc
 | =bb local <p>=             | Takes from their directory the dependencies that need it, pins the others; =--all= for every one |
 | =bb latest <p>=            | Pins the dependencies on their local commit; =--remote= on the =main= of their remote           |
 | =bb dirs <p>=              | Declares the missing =:hephaistox/dir= of the dependencies                                     |
-| =bb propagate <p>=         | Pushes =<p>=, then pins, commits and pushes each project depending on it: on =main=, or on =la= by a pull request for an application |
+| =bb propagate <p>=         | Pushes =<p>=, then pins, commits and pushes each project depending on it: on =main=, or on =la= by a pull request for an application; a site, which =main= puts online, and the vigie once checked on a branch |
 | =bb claude-propagate <p>=  | The same, then follows the tests of each one                                                   |
 
 ** A change across projects
@@ -57,6 +57,7 @@ When a consumer must be adapted, commit the change and each adaptation on a bran
 | =--dry-run=           | Shows the commits, pushes nothing                                          |
 | =--check=             | Tests each project (=bb gha=) before its push                              |
 | =--branch <name>=     | Brings the branches of that name, rebased and tested                       |
+| =--except <project>=  | Leaves this project alone; may be given several times                      |
 | =--watch=             | Waits for the CI of the pushed commits at the end                          |
 
 A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and the worktrees are kept to look into it. The projects it may push to, and their branches, are in [[file:resources/propagate.edn][propagate.edn]].

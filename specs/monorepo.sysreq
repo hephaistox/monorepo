@@ -148,7 +148,7 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-002 "Un commit par consommateur" : event-driven
     depends-on REQ-PPG-001
     source "AC-005-01"
-    :: "Un commit à lire et à annuler. Les fichiers partagés, listés dans ext_src.edn, doivent venir du commit épinglé"
+    :: "Un commit à lire et à annuler : dans un épinglage, seul le sha change, les commentaires du fichier restent. Les fichiers partagés, listés dans ext_src.edn, doivent venir du commit épinglé"
     "Quand un consommateur est traité, le monorepo doit réunir en un seul commit ses nouveaux épinglages et la copie
      des fichiers qu'il partage."
     priority must
@@ -163,20 +163,21 @@ requirements "Propagation" scoped-to Propagation {
 
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
     source "AC-005-03"
-    :: "Les consommateurs d'une bibliothèque y sont, applications comprises : une version finale les attend. auto-js en
-        consomme, mais il est mis de côté pour l'instant. auto-socle et vigie sont des dépôts voisins qui n'en consomment
-        aucune : ils tiennent eux-mêmes à jour leur épinglage d'auto-build"
+    :: "Tout projet qui dépend d'un autre y est, applications, sites et vigie compris : un seul oublié se met à jour à la
+        main, et prend du retard. auto-js est mis de côté pour l'instant. auto-socle et le monorepo précèdent auto-build
+        (socle:REQ-COD-002) : ils n'y sont pas. La vigie épingle auto-build dans le bb.edn d'un sous-dossier"
     "Le monorepo ne doit pousser que des projets listés dans resources/propagate.edn."
     priority must
 
   REQ-PPG-005 "Branche cible du projet" : event-driven
     source "AC-005-03"
     :: "Une application reçoit ses commits sur la, par une pull request, une fois ses contrôles réussis ; sa mise en
-        production, bb claude-promote, demande un accord. La pull request, propre à GitHub, passe par les fonctions
+        production, bb claude-promote, demande un accord. Un site et la vigie les reçoivent sur main, depuis une branche :
+        arriver sur main met un site en ligne. La pull request, propre à GitHub, passe par les fonctions
         d'auto-build, testées là-bas"
     "Quand un projet est poussé, le monorepo doit le pousser sur la branche que resources/propagate.edn lui donne, ou sur
-     main à défaut, et, si cette branche n'est pas main, passer par une pull request et n'avancer la branche que sur le
-     commit validé."
+     main à défaut ; si cette branche n'est pas main, il doit passer par une pull request, et si elle ne l'est pas ou si ce
+     fichier donne des contrôles au projet, n'avancer la branche que sur le commit validé."
     priority must
 
   REQ-PPG-006 "Tests avant le push" : event-driven
@@ -225,7 +226,7 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-012 "Bilan" : event-driven
     source "AC-007-02"
     :: "Après un échec, les copies de travail servent à comprendre ; sinon elles sont retirées"
-    "Quand une propagation se termine, le monorepo doit donner chaque commit poussé et chaque projet laissé de côté avec
+    "Quand une propagation se termine, le monorepo doit avoir nommé chaque projet autorisé absent du poste, puis donner chaque commit poussé et chaque projet laissé de côté avec
      sa raison, et garder les copies de travail si un projet est en échec."
     priority must
 
@@ -243,6 +244,13 @@ requirements "Propagation" scoped-to Propagation {
         recopier tel quel les effacerait, et sa chaîne échouerait. La copie est celle d'auto-build, bb copy"
     "Le monorepo doit garder, en copiant un fichier de variables partagé, chaque variable que seul le projet définit."
     priority must
+
+  REQ-PPG-015 "Projet laissé de côté à la demande" : event-driven
+    depends-on REQ-PPG-004
+    source "AC-005-03 ; décision d'Anthony Caumond du 2026-12-24"
+    :: "Un projet en plein travail reçoit la modification plus tard, par sa propre livraison"
+    "Quand l'option --except nomme un projet, le monorepo doit traiter ce projet comme s'il n'était pas autorisé."
+    priority should
 }
 
 requirements "Outillage" scoped-to Outillage {
