@@ -20,7 +20,8 @@
                       flatten
                       (tree-seq coll? seq)
                       (filter #(and (string? %) (str/starts-with? % "bb "))))]
-      (is (= #{"bb lint" "bb test" "bb deps-check" "bb resources" "bb vulns" "bb docs"}
+      (is (= #{"bb lint" "bb test" "bb deps-check" "bb delivery-check" "bb resources" "bb vulns"
+               "bb docs"}
              (set checks)))
       (is (every? #(contains? tasks (symbol (subs % 3))) checks))))
   (testing "REQ-LVR-003: « Commit validation » runs no other task, `bb prepare` only fetching"

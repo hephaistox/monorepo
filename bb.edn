@@ -24,6 +24,9 @@
    "Copy the files shared by the projects, listed in ext_src.edn, from the commit of auto-build bb.edn pins"
    :requires [[tasks.shared :as ts]]
    :task (ts/copy! ".")}
+  delivery-check {:doc "Every rule of the page on delivery is held by a requirement, that exists"
+                  :requires [[auto-build.echo :refer [level1-header]] [tasks.delivery :as td]]
+                  :task (System/exit (td/check level1-header "."))}
   deps
   {:doc
    "Upgrade auto-build to the last commit of its main, and the tools of the chain to their version published since 7 days, at once for the one fixing a vulnerability with --security"
@@ -59,10 +62,15 @@
   gha {:doc
        "Every check, exactly what the workflow « Commit validation » runs: a new one is added here"
        :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.gha :as gha]]
-       :task (System/exit
-              (gha/gha level1-header
-                       "."
-                       ["bb lint" "bb test" "bb deps-check" "bb resources" "bb vulns" "bb docs"]))}
+       :task (System/exit (gha/gha level1-header
+                                   "."
+                                   ["bb lint"
+                                    "bb test"
+                                    "bb deps-check"
+                                    "bb delivery-check"
+                                    "bb resources"
+                                    "bb vulns"
+                                    "bb docs"]))}
   latest
   {:doc
    "References of monorepo target and its dependencies are moved to their latest local commit, or to the latest commit of their remote `main` with --remote."
@@ -105,12 +113,14 @@
         :extra-paths ["test/unit"]
         :requires [[clojure.test :as t]
                    [tasks.chain-test]
+                   [tasks.delivery-test]
                    [tasks.docs-test]
                    [tasks.latest-test]
                    [tasks.local-test]
                    [tasks.propagate-test]
                    [tasks.shared-test]]
         :task (let [{:keys [fail error]} (t/run-tests 'tasks.chain-test
+                                                      'tasks.delivery-test
                                                       'tasks.docs-test
                                                       'tasks.latest-test
                                                       'tasks.local-test

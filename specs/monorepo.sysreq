@@ -365,4 +365,23 @@ requirements "Documentation" scoped-to Documentation {
     "Si specs n'a aucun modèle Specy, ou si l'un d'eux ne peut pas être converti, alors le monorepo doit le dire, rendre
      un code d'échec et laisser telle quelle la documentation déjà écrite."
     priority must
+
+  REQ-DOC-005 "Document de livraison qui fait foi" : ubiquitous
+    depends-on REQ-DOC-002
+    source "Constraint: Documentation publiée ; socle:REQ-LIV-010"
+    :: "Décision d'Anthony Caumond du 2026-12-24 : « le document de livraison fait foi ». C'est la page « Du commit local à
+        la production », docs/codox/livraison.md. Un projet qui s'en écarte se corrige, comme une exigence qui la
+        contredit ; la page ne change que par une décision. Sans test automatisé : chaque projet classe
+        socle:REQ-LIV-010 dans son registre"
+    "Le monorepo doit publier une seule description du parcours d'un commit, qui fait foi pour tous les projets."
+    priority must
+
+  REQ-DOC-006 "Règles de livraison reliées aux exigences" : unwanted
+    depends-on REQ-DOC-005
+    source "Constraint: Documentation publiée ; socle:REQ-LIV-010"
+    :: "Une règle que rien ne porte n'est contrôlée nulle part, une exigence disparue ne veut plus rien dire. Le lien est
+        dans docs/codox/livraison-exigences.md"
+    "Si une section du document de livraison n'est reliée à aucune exigence, ou si une exigence qui lui est reliée
+     n'existe ni dans le monorepo, ni dans auto-build, ni dans le socle, alors la chaîne du monorepo doit échouer."
+    priority must
 }

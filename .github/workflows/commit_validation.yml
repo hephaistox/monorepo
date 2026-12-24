@@ -116,3 +116,22 @@ jobs:
             echo "::warning::A download was refused, run again in $((attempt * 30)) s"
             sleep $((attempt * 30))
           done
+  result:
+    # GitHub does not count, for the rule protecting main, a check started by hand, as « Dependencies » and a rebase do:
+    # the commit of a robot would be refused. Its result is written on the commit (socle:REQ-MAJ-006), apart from
+    # « validate », which runs the tools and can write nothing; started only when it succeeded.
+    needs: validate
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (startsWith(github.ref_name, 'deps/') || startsWith(github.ref_name, 'dependabot/'))
+    permissions:
+      statuses: write
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Write the result on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" --silent -f state=success -f context=validate \
+            -f description='« Commit validation » succeeded' -f target_url="$LINK"

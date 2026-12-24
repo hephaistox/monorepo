@@ -70,6 +70,7 @@ A project that can't be pushed keeps its pins and still works; those depending o
 | =bb claude-ship -m "…"= | Delivers the work: one commit, validated on a branch, then =main= moved to it |
 | =bb test=          | Tests of the tasks                                                  |
 | =bb format=, =bb lint= | Format and lint                                                 |
+| =bb delivery-check= | Every rule of the page on delivery is held by a requirement, that exists |
 | =bb deps=          | Pins =auto_build= on the last commit of its =main=, upgrades the tools of the chain |
 | =bb copy=          | Copies the files the projects share, listed in [[file:ext_src.edn][ext_src.edn]], from the commit of =auto_build= pinned |
 | =bb deps-check=    | =auto_build= pinned on its last commit, and conformity to the socle: every requirement treated; =bb socle= gives the entries to write |
@@ -80,7 +81,7 @@ A project that can't be pushed keeps its pins and still works; those depending o
 
 =main= only accepts a commit its chain has accepted: =bb claude-ship= pushes it on a branch, waits for its checks, moves =main= to it and deletes the branch.
 
-The [[https://hephaistox.github.io/monorepo/][documentation]], the code of the tasks, the specs and the pages of [[file:docs/codox/][docs/codox/]], is published at each change of =main=. It describes [[https://hephaistox.github.io/monorepo/livraison.html][how a commit of a project reaches production]].
+The [[https://hephaistox.github.io/monorepo/][documentation]], the code of the tasks, the specs and the pages of [[file:docs/codox/][docs/codox/]], is published at each change of =main=. It describes [[https://hephaistox.github.io/monorepo/livraison.html][how a commit of a project reaches production]]: that page rules every project, and [[https://hephaistox.github.io/monorepo/livraison-exigences.html][a table]] links each of its rules to the requirements holding it.
 
 What the tasks guarantee, and why, is in [[file:specs/][specs/]]: the [[file:specs/monorepo.prd][product]], the [[file:specs/monorepo.sysreq][system requirements]] and the [[file:specs/socle.edn][conformity registry]].
 

@@ -2,6 +2,8 @@
 
 Le parcours d'un commit dépend du projet. Les sections suivent l'ordre chronologique : l'outillage, les bibliothèques, les sites statiques, puis les applications. Les mises à jour automatiques, communes à presque tous les projets, viennent à la fin.
 
+**Cette page fait foi pour tous les projets.** [Un tableau](livraison-exigences.html) relie chaque règle aux exigences qui la portent.
+
 **Lire un diagramme.** Il y en a un par section. On le lit de haut en bas.
 
 - **Trois colonnes disent qui agit** : vous, Claude, GitHub. Vous pouvez aussi lancer les commandes de Claude.
@@ -66,7 +68,7 @@ Un nouveau push arrête la validation du précédent. Il n'arrête jamais un dé
 
 **La commande :** `bb claude-ship -m "…"` fait les étapes 3 à 5.
 
-**La documentation suit la même règle partout.** Elle est publiée à chaque changement de `main` par `bb docs` : le code et les spécifications.
+**La documentation de l'outillage est publiée à chaque changement de `main`** par `bb docs` : le code et les spécifications.
 
 **Projets concernés :** monorepo, auto-socle, vigie.
 
