@@ -73,12 +73,11 @@
     :lu "bc96822f00fb"}
    "REQ-COD-002"
    {:titre "Bibliothèques de l'organisation d'abord"
-    :statut :ecart
-    :issue 21
+    :statut :sans-objet
     :raison
-    "Le monorepo vient avant auto-build dans l'ordre des dépendances, et s'en sert encore : épinglage et tâches de bb.edn, fonctions appelées dans src/tasks, workflows et scripts recopiés dans .github, exigences citées dans docs/codox/livraison-exigences.md"
+    "Le monorepo ne dépend d'aucun projet de l'organisation : il n'a pas de deps.edn ; auto-build, dans bb.edn, est l'outillage de ses tâches et de sa chaîne"
     :le "2026-12-24"
-    :lu "4f6a0b3f1c7b"}
+    :lu "98139dc91bd3"}
    "REQ-COD-003"
    {:titre "Version locale suivie jusqu'à sa reprise"
     :statut :sans-objet

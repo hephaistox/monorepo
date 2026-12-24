@@ -1,6 +1,6 @@
 ;; Read by `bb propagate` (src/tasks/propagate.clj).
 ;; :projects - the projects it may push to: every one depending on another, but auto_js, set aside for now, and
-;; auto-socle, that comes before auto-build. Another repo of the directory is never touched.
+;; auto-socle, that has auto-build as its tooling only and keeps its pin by itself. Another repo of the directory is never touched.
 ;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
 ;; applications: they receive them on `la`, by a pull request; `bb claude-promote` then moves their `main`.
 ;; :checks - the checks that succeed on a branch before the target one moves, for a project that is no library: an

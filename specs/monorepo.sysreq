@@ -164,8 +164,8 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
     source "AC-005-03"
     :: "Tout projet qui dépend d'un autre y est, applications, sites et vigie compris : un seul oublié se met à jour à la
-        main, et prend du retard. auto-js est mis de côté pour l'instant. auto-socle et le monorepo précèdent auto-build
-        (socle:REQ-COD-002) : ils n'y sont pas. La vigie épingle auto-build dans le bb.edn d'un sous-dossier"
+        main, et prend du retard. auto-js est mis de côté pour l'instant. auto-socle et le monorepo n'y sont pas : ils
+        n'ont auto-build que pour outillage, et tiennent eux-mêmes son épinglage à jour. La vigie épingle auto-build dans le bb.edn d'un sous-dossier"
     "Le monorepo ne doit pousser que des projets listés dans resources/propagate.edn."
     priority must
 
