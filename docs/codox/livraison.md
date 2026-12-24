@@ -115,6 +115,8 @@ Pour un changement risqué, `bb claude-propagate auto_core --branch ma-branche` 
 
 **La commande :** `bb claude-ship -m "…"` fait toutes les étapes à partir de la 3, jusqu'à la mise en ligne. `bb claude-promote`, qu'elle enchaîne à l'étape 5, peut aussi se lancer seule après un échec.
 
+**Projets concernés :** escaliers-blues, himalaya.
+
 ## 4. Applications : jusqu'à la production, par la
 
 **On privilégie la sûreté de la production.** Une fonctionnalité passe par quatre endroits : le poste, sa feature branch, `la`, puis `main`. `la` et `main` ne reçoivent que des commits validés, car tout ce qui arrive sur `main` est mis en ligne.
@@ -131,6 +133,8 @@ Pour un changement risqué, `bb claude-propagate auto_core --branch ma-branche` 
 
 - `bb claude-ship -m "…"` : étapes 3 à 5. Elle ouvre la pull request, attend les tests et avance `la`. Elle s'arrête là, pour l'essai.
 - `bb claude-promote` : étape 7, après accord. La mise en production et le test en production suivent, sans autre commande.
+
+**Projets concernés :** landing, box63, agora.
 
 ## 5. Mises à jour automatiques
 
@@ -149,6 +153,6 @@ La branche principale est `la` pour les applications, `main` pour les autres pro
 | Quand | Qui | Ce qui se passe |
 | --- | --- | --- |
 | Lundi, 5 h UTC | « Dependencies » | met à jour auto-build et les dépendances, ouvre une pull request, la vérifie, puis avance la branche principale sur ce même commit |
-| Selon Dependabot | « Dependabot merge » | avance la branche principale sur la proposition, une fois « Commit validation » réussi |
+| Selon Dependabot | « Dependabot merge » | avance la branche principale sur la proposition, une fois tous les contrôles du projet réussis |
 | Chaque jour, 4 h UTC | « Vulnerabilities » | cherche les failles ; si une dépendance livrée ou un outil en a une, lance « Dependencies » en correctif ; pour une étape tierce, une issue donne la ligne à écrire |
 | Lundi, 6 h UTC | « Dependencies up to date » | contrôle l'épinglage et tient l'issue des règles du socle à classer |

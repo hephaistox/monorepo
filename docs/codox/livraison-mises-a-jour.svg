@@ -41,9 +41,9 @@
 <text x="190" y="560">bb claude-ship</text>
 </g>
 <g fill="#52514e"><text x="360" y="137">Dependencies, ou Dependabot</text>
-<text x="360" y="217">les workflows du projet</text>
-<text x="360" y="297">Dependencies,</text>
-<text x="360" y="310">Dependabot merge</text>
+<text x="360" y="217">tous les contrôles du projet</text>
+<text x="360" y="297">tous réussis : Dependencies,</text>
+<text x="360" y="310">ou Dependabot merge</text>
 <text x="360" y="377">déploiement, documentation,</text>
 <text x="360" y="390">s’il y en a</text>
 <text x="360" y="477">R devient S, retour à l’étape 2</text>

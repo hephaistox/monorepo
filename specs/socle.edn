@@ -262,34 +262,30 @@
     :lu "4e6dacaf7698"}
    "REQ-LIV-010"
    {:titre "Parcours de livraison commun"
-    :statut :ecart
-    :issue 18
-    :raison
-    "Comparé le 2026-12-24 à la page, section « Outillage » : bb try, bb bp (format, lint, test), bb claude-ship (un commit, une branche, main avancé sur ce commit), bb gha seul dans « Commit validation », protection de main et documentation la suivent. Section « Mises à jour automatiques » : « Dependencies » ne peut pas ouvrir sa pull request, le réglage du dépôt l'interdit aux workflows"
+    :statut :tenue
+    :preuve
+    "Comparé le 2026-12-24 à la page. « Outillage » : bb try, bb bp (format, lint, test), bb claude-ship (un commit, une branche, main avancé sur ce commit), bb gha seul dans « Commit validation », protection de main, documentation. « Mises à jour automatiques » : « Dependencies » a ouvert la pull request 20, l'a vérifiée, puis a avancé main sur ce même commit (0e87cca)"
     :le "2026-12-24"
     :lu "2f87c9377b7a"}
    "REQ-MAJ-001"
    {:titre "Mise à jour des dépendances"
-    :statut :ecart
-    :issue 18
-    :raison
-    "bb deps met à jour auto-build et les outils, Dependabot les étapes tierces ; mais dependencies.yml ne peut pas ouvrir sa pull request, le réglage du dépôt l'interdit aux workflows"
+    :statut :tenue
+    :preuve
+    "bb deps (bb.edn) met à jour auto-build et les outils, lancé par .github/workflows/dependencies.yml, qui le propose par une pull request (la 20, le 2026-12-24) ; .github/dependabot.yml, les étapes tierces"
     :le "2026-12-24"
     :lu "5a3e419f741d"}
    "REQ-MAJ-002"
    {:titre "Mises à jour proposées chaque semaine"
-    :statut :ecart
-    :issue 18
-    :raison
-    "Dependabot propose chaque lundi les étapes tierces ; dependencies.yml, lancé chaque lundi, ne peut pas ouvrir sa pull request, le réglage du dépôt l'interdit aux workflows"
+    :statut :tenue
+    :preuve
+    ".github/workflows/dependencies.yml et .github/dependabot.yml, chaque lundi ; les workflows peuvent ouvrir une pull request (la 20, ouverte par « Dependencies » le 2026-12-24)"
     :le "2026-12-24"
     :lu "746f01d1a768"}
    "REQ-MAJ-003"
    {:titre "Correctifs de sécurité proposés automatiquement"
-    :statut :ecart
-    :issue 18
-    :raison
-    "Une issue donne la ligne qui corrige une étape tierce (deps_check.yml) ; mais le correctif d'un outil, que lance vulnerabilities.yml, passe par dependencies.yml, qui ne peut pas ouvrir sa pull request"
+    :statut :tenue
+    :preuve
+    ".github/workflows/vulnerabilities.yml, chaque jour, lance dependencies.yml avec --security, qui propose le correctif par une pull request comme la mise à jour de la semaine (la 20, le 2026-12-24) ; pour une étape tierce, Dependabot, et l'issue de deps_check.yml donne la ligne à écrire"
     :le "2026-12-24"
     :lu "5451af40da0b"}
    "REQ-MAJ-004"
