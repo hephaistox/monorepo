@@ -166,23 +166,28 @@
 
 (defn make-tree
   "Checks out each project of `repos` in a worktree of a temporary directory laid out as the monorepo (see
-  [[checkout-project]]). A project whose target branch can't be fetched is left out. Returns `{:dir, :projects}`."
+  [[checkout-project]]), all at the same time. A project whose target branch can't be fetched is left out. Returns `{:dir, :projects}`."
   [{:keys [errorln]} root config repos source branch]
   (let [dir (str (fs/create-temp-dir {:prefix "propagate"}))]
     (when (fs/exists? (fs/path root ".zprintrc"))
       (fs/copy (fs/path root ".zprintrc") (fs/path dir ".zprintrc")))
     {:dir dir
      :projects
-     (into
-      {}
-      (for [repo repos
-            :let [repo-dir (str (fs/canonicalize (fs/path root repo)))
-                  target (target-branch config repo)]
-            :when (or (and (ok? (git repo-dir "fetch" "-q" "origin"))
-                           (has-ref? repo-dir (str "refs/remotes/origin/" target)))
-                      (errorln (format "`%s`: no `origin/%s`, left out" repo target)))]
-        [repo
-         (checkout-project repo-dir (str (fs/path dir repo)) target (= repo source) branch)]))}))
+     (->>
+       repos
+       ;; Each repo in its own thread: most of the time is spent waiting for its remote
+       (mapv
+        (fn [repo]
+          (future
+           (let [repo-dir (str (fs/canonicalize (fs/path root repo)))
+                 target (target-branch config repo)]
+             (if (and (ok? (git repo-dir "fetch" "-q" "origin"))
+                      (has-ref? repo-dir (str "refs/remotes/origin/" target)))
+               [repo
+                (checkout-project repo-dir (str (fs/path dir repo)) target (= repo source) branch)]
+               (errorln (format "`%s`: no `origin/%s`, left out" repo target)))))))
+       (keep deref)
+       (into {}))}))
 
 (defn remove-tree
   "Removes the worktrees of `tree` and its directory."

@@ -113,7 +113,7 @@ Pour un changement risqué, `bb claude-propagate auto_core --branch ma-branche` 
 
 **Ce qu'on accepte :** il n'y a pas de site d'essai hébergé. Le test local en tient lieu.
 
-**Ce qui protège les visiteurs :** les tests passent une dernière fois avant l'envoi. S'ils échouent, l'ancienne version reste en ligne.
+**Ce qui protège les visiteurs :** seule la copie du site acceptée par les tests de ce commit, le jour même, est envoyée. S'il n'y en a pas, elle est refaite et testée avant l'envoi. Si un test échoue, l'ancienne version reste en ligne.
 
 ![Sites statiques : le parcours d'un commit, du poste au site en ligne](livraison-sites-statiques.svg)
 

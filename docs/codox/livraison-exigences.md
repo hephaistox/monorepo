@@ -35,7 +35,7 @@ Ce tableau relie chaque règle de la page aux exigences qui la portent. `bb deli
 | 2. Bibliothèques : jusqu'à la version publiée | Un accord est toujours demandé, une fois le candidat essayé partout ; il vaut pour la mise en production des applications et pour la version finale | `auto-build:REQ-SHP-007` |
 | 2. Bibliothèques : jusqu'à la version publiée | Chaque commande se lance seule, pour reprendre après un échec | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
 | 3. Sites statiques : arriver sur main met en ligne | Un commit validé sur sa branche arrive sur `main`, et la mise en ligne suit sans autre accord | `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-006` |
-| 3. Sites statiques : arriver sur main met en ligne | Les tests passent une dernière fois avant l'envoi ; en échec, l'ancienne version reste en ligne | `socle:REQ-CHD-002` |
+| 3. Sites statiques : arriver sur main met en ligne | Seule la copie testée le jour même est envoyée, sinon elle est refaite et testée ; en échec, l'ancienne version reste en ligne | `socle:REQ-CHD-002` |
 | 3. Sites statiques : arriver sur main met en ligne | Un test vérifie que le site en ligne a la bonne version | `socle:REQ-CHD-017` |
 | 3. Sites statiques : arriver sur main met en ligne | `bb claude-promote` se lance seule après un échec | `auto-build:REQ-SHP-008` |
 | 4. Applications : jusqu'à la production, par la | Une pull request, puis `la`, puis `main`, sur le même commit | `socle:REQ-CHD-007`, `socle:REQ-CHD-008`, `socle:REQ-CHD-009`, `auto-build:REQ-SHP-006` |

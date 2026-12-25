@@ -262,6 +262,15 @@ requirements "Propagation" scoped-to Propagation {
      contrôles, puis avancer la branche cible de chaque projet une fois ses contrôles réussis et les branches cibles de
      ses dépendances avancées."
     priority must
+
+  REQ-PPG-017 "Dépôts lus en même temps" : event-driven
+    depends-on REQ-PPG-003
+    source "AC-005-01 ; demande d'Anthony Caumond du 2026-12-25"
+    :: "Lus l'un après l'autre, les douze dépôts retardaient le premier projet de 25 secondes, presque toutes passées à
+        attendre GitHub ; ensemble, 4 secondes"
+    "Quand une propagation commence, le monorepo doit lire en même temps les branches distantes de tous les projets
+     autorisés."
+    priority should
 }
 
 requirements "Outillage" scoped-to Outillage {

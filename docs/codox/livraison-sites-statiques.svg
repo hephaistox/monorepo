@@ -37,7 +37,7 @@
 <text x="360" y="360">4. Tests GitHub</text>
 <text x="24" y="456">Rien à faire</text>
 <text x="190" y="456">5. claude-promote</text>
-<text x="360" y="536">6. Tests avant envoi</text>
+<text x="360" y="536">6. Avant l’envoi</text>
 <text x="360" y="632">7. Envoi chez OVH</text>
 <text x="360" y="712">8. Test en production</text>
 </g>
@@ -55,7 +55,7 @@
 <text x="24" y="486">elle enchaîne jusqu’au bout,</text>
 <text x="24" y="499">tant que tout est vert</text>
 <text x="190" y="473">main avance jusqu’à A</text>
-<text x="360" y="553">bb gha, une dernière fois</text>
+<text x="360" y="553">copie testée à l’étape 4,</text>
 <text x="360" y="567">réglages d’OVH, certificats</text>
 <text x="360" y="649">Deploy prod, seulement</text>
 <text x="360" y="662">si l’étape 6 a réussi</text>

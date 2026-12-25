@@ -444,6 +444,39 @@
           (is (str/includes? out "doesn't rebase"))
           (is (untouched? core1)))))))
 
+(deftest repos-read-together-test
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        remotes (fs/path tmp "remotes")
+        _ (fs/create-dirs root)
+        names ["lib_a" "lib_b" "lib_c"]
+        shas (into {} (for [n names] [n (repo! root remotes n {"deps.edn" {}})]))
+        _ (git (fs/path root "lib_c") "remote" "set-url" "origin" (str (fs/path tmp "absent")))
+        started (java.util.concurrent.CountDownLatch. (count names))
+        together? (atom [])
+        errors (atom [])
+        sh ship/sh]
+    (testing
+      "REQ-PPG-017: every remote is asked before any has answered, one not answering is left out"
+      (with-redefs [ship/sh (fn [dir & args]
+                              (when (= ["git" "fetch"] (take 2 args))
+                                (.countDown started)
+                                (swap! together? conj
+                                  (.await started 5 java.util.concurrent.TimeUnit/SECONDS)))
+                              (apply sh dir args))]
+        (let [{:keys [projects]
+               :as tree}
+              (sut/make-tree {:errorln (fn [& msg] (swap! errors conj (str/join " " msg)) nil)}
+                             root
+                             {}
+                             names
+                             "lib_a"
+                             nil)]
+          (is (= [true true true] @together?))
+          (is (= (dissoc shas "lib_c") (update-vals projects :base)))
+          (is (= ["`lib_c`: no `origin/main`, left out"] @errors))
+          (sut/remove-tree tree))))))
+
 (defn- local-state
   "What a propagation must leave as is in the repo `dir`: files, current branch, local branches."
   [dir]
