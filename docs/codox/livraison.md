@@ -56,6 +56,17 @@ Le contrôle a lieu à trois moments :
 
 Un nouveau push arrête la validation du précédent. Il n'arrête jamais un déploiement.
 
+**Le fast-forward : avancer une branche sans créer de commit.** `main` pointait sur le commit d'avant ; elle pointe maintenant sur A, le commit déjà validé sur sa branche. Il n'y a ni fusion ni rebase, donc le commit id ne change pas et rien n'est à retester.
+
+**Vous n'avez pas de commande à lancer pour cela** : les commandes du parcours le font, une fois les contrôles réussis.
+
+| Qui avance la branche | Ce qui est lancé |
+| --- | --- |
+| `bb claude-ship`, `bb claude-propagate` | `git push origin <commit id>:refs/heads/main` (`la` pour une application) |
+| Les robots, sur GitHub | l'API de GitHub, `force=false` |
+
+**GitHub refuse si la branche a bougé entre-temps**, car ce push n'est jamais forcé. `bb claude-ship` et les robots rebasent alors le commit, dont l'id change, et le font revalider. `bb claude-propagate` s'arrête pour ce projet, et se relance.
+
 ## 1. Outillage : arriver sur main, c'est livrer
 
 **On privilégie un `main` toujours sain.** Les autres projets se servent directement du monorepo et du socle : une erreur les toucherait aussitôt.

@@ -21,6 +21,7 @@ Ce tableau relie chaque règle de la page aux exigences qui la portent. `bb deli
 | Les règles communes | Les règles à classer sont listées chaque lundi, et dites avant de pousser | `auto-build:REQ-MNT-019`, `auto-build:REQ-MNT-020`, `auto-build:REQ-SHP-004` |
 | Les règles communes | Lancer `bb claude-ship` vaut accord pour la suite, jusqu'au premier échec ; `bb claude-promote` en demande un second | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-006`, `auto-build:REQ-SHP-007` |
 | Les règles communes | Les résultats de GitHub font foi, à partir d'une copie propre | `socle:REQ-DPT-001`, `socle:REQ-CHD-001` |
+| Les règles communes | Une branche avance par fast-forward sur le commit validé ; si elle a bougé, il est rebasé et revalidé, ou la propagation est à relancer | `auto-build:REQ-SHP-003`, `socle:REQ-MAJ-006`, `REQ-PPG-010`, `REQ-PPG-016` |
 | Les règles communes | Un nouveau push arrête la validation du précédent, jamais un déploiement | `auto-build:REQ-SOC-002` |
 | 1. Outillage : arriver sur main, c'est livrer | Un commit est validé sur une branche avant d'arriver, tel quel, sur `main` | `socle:REQ-DPT-010`, `socle:REQ-CHD-002`, `socle:REQ-CHD-015`, `auto-build:REQ-SHP-003` |
 | 1. Outillage : arriver sur main, c'est livrer | GitHub refuse sur `main` un commit non validé | `socle:REQ-DPT-009` |
