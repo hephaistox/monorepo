@@ -14,7 +14,7 @@ Ce tableau relie chaque règle de la page aux exigences qui la portent. `bb deli
 | Les règles communes | Un commit poussé sur la branche principale n'est plus modifié | `socle:REQ-DPT-009` |
 | Les règles communes | Les tâches portent le même nom dans tous les projets | `socle:REQ-LIV-010` |
 | Les règles communes | `bb bp` passe avant de pousser | `auto-build:REQ-QUA-010`, `auto-build:REQ-SHP-001` |
-| Les règles communes | « Commit validation » ne lance que `bb gha`, qu'on refait à l'identique sur le poste | `socle:REQ-DPT-015`, `auto-build:REQ-QUA-013` |
+| Les règles communes | « Commit validation » ne lance que `bb gha` : en cas d'échec, la même commande refait les mêmes contrôles sur le poste | `socle:REQ-DPT-015`, `auto-build:REQ-QUA-013` |
 | Les règles communes | Épinglages et règles du socle contrôlés | `socle:REQ-MAJ-009`, `auto-build:REQ-MNT-002`, `auto-build:REQ-MNT-003`, `auto-build:REQ-MNT-011`, `auto-build:REQ-MNT-016` |
 | Les règles communes | Failles cherchées | `socle:REQ-MAJ-004`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-028` |
 | Les règles communes | Chaque règle du socle a une ligne au registre ; sans elle, ou sans issue ouverte pour un écart, le commit est refusé | `socle:REQ-DPT-004`, `socle:REQ-DPT-017`, `auto-build:REQ-MNT-017`, `auto-build:REQ-MNT-018` |
