@@ -10,7 +10,6 @@
           "auto_core" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "auto_opti" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "auto_sim" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
-          "auto_web" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "box63" ["Commit validation" "Vulnerabilities" "Dependencies up to date" "Audit" "Links"]
           "escaliers-blues" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "himalaya" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
@@ -23,7 +22,6 @@
             "auto_core"
             "auto_opti"
             "auto_sim"
-            "auto_web"
             "box63"
             "escaliers-blues"
             "himalaya"

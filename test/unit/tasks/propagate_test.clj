@@ -198,11 +198,20 @@
           (is (str/includes? out "its tests fail"))
           (is (str/includes? out "skipped")))))
     (testing
-      "REQ-PPG-006, REQ-PPG-008: once its tests pass, the adaptation is pushed with the pins, and its consumers follow"
+      "REQ-PPG-006, REQ-PPG-008: once its tests pass, npm packages installed, the adaptation is pushed, its consumers follow"
       (let [web-dir (fs/path root "lib_web")
             core2 (remote-sha remotes "lib_core" "main")]
         (git web-dir "switch" "-q" "adapt")
-        (commit! web-dir {"bb.edn" "{:tasks {gha (System/exit 0)}}"} "tests fixed")
+        (commit!
+         web-dir
+         {"bb.edn"
+          "{:tasks {gha (System/exit (if (babashka.fs/exists? \"node_modules/tool/package.json\") 0 1))}}"
+          "package.json"
+          "{\"name\":\"web\",\"version\":\"1.0.0\",\"dependencies\":{\"tool\":\"file:tool\"}}"
+          "package-lock.json"
+          "{\"name\":\"web\",\"version\":\"1.0.0\",\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"web\",\"version\":\"1.0.0\",\"dependencies\":{\"tool\":\"file:tool\"}},\"node_modules/tool\":{\"resolved\":\"tool\",\"link\":true},\"tool\":{\"version\":\"1.0.0\"}}}"
+          "tool/package.json" "{\"name\":\"tool\",\"version\":\"1.0.0\"}"}
+         "tests fixed, that need an npm package")
         (git web-dir "switch" "-q" "main")
         (let [out (propagate root ["lib_core" "--branch" "adapt"])]
           (is (str/includes? out ":exit 0") out)

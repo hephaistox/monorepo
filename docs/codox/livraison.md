@@ -116,7 +116,7 @@ Pour un changement risqué, `bb claude-propagate auto_core --branch ma-branche` 
 - `bb claude-promote`, dans chaque application : étape 8.
 - `bb claude-release 1.2.3 -m "…"` : étape 9, quand tous les consommateurs sont validés sur `main`.
 
-**Projets concernés :** auto-build, auto-core, auto-opti, auto-web, auto-sim, auto-network-design. Ce dernier s'arrête à l'étape 4, sans version.
+**Projets concernés :** auto-build, auto-core, auto-opti, auto-sim, auto-network-design. Ce dernier s'arrête à l'étape 4, sans version.
 
 ## 3. Sites statiques : arriver sur main met en ligne
 

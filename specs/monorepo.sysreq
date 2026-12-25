@@ -107,7 +107,7 @@ requirements "Bascule entre local et publié" scoped-to Bascule {
 
   REQ-BAS-010 "Déclaration des dossiers manquants" : event-driven
     source "AC-004-01"
-    :: "auto-core est dans auto_core, auto-web-cljc dans le sous-projet auto_web/auto_web_cljc"
+    :: "auto-core est dans auto_core"
     "Quand on demande de déclarer les dossiers d'un projet, le monorepo doit écrire celui de chaque dépendance qui n'en
      a pas, quand un seul dossier voisin porte son nom, et signaler les autres."
     priority should
@@ -181,9 +181,10 @@ requirements "Propagation" scoped-to Propagation {
 
   REQ-PPG-006 "Tests avant le push" : event-driven
     source "AC-006-01"
-    :: "Une adaptation est toujours testée ; un simple ré-épinglage l'est sur demande, sa chaîne le testant de toute façon"
+    :: "Une adaptation est toujours testée ; un simple ré-épinglage l'est sur demande, sa chaîne le testant de toute façon.
+        Le projet est testé dans une copie neuve, sans paquets npm : un projet qui en verrouille les reçoit d'abord"
     "Quand un projet a une branche du nom de la modification, ou que l'option --check est donnée, le monorepo ne doit le
-     pousser que si bb gha y réussit."
+     pousser que si ses paquets npm, quand il a un package-lock.json, s'installent et si bb gha y réussit."
     priority must
 
   REQ-PPG-007 "Projet en échec laissé intact" : unwanted

@@ -11,9 +11,10 @@
   is pinned before its delivery ends. One that fails stays on its branch, and so do those depending on it.
 
   With `--branch <name>`, a project having that branch, the change itself or the adaptation a consumer needs, gets
-  it rebased on its target branch before its pins; it is then tested locally (`bb gha`) and pushed only when its
-  tests pass. With `--check`, every project is. A project not pushed keeps its former pins, so it still works; the
-  projects depending on it are skipped. With `--except <project>`, that project is left alone, as one not allowed."
+  it rebased on its target branch before its pins; it is then tested locally (`bb gha`, after `npm ci` for a project
+  with npm packages) and pushed only when its tests pass. With `--check`, every project is. A project not pushed keeps
+  its former pins, so it still works; the projects depending on it are skipped. With `--except <project>`, that project
+  is left alone, as one not allowed."
   (:require
    [auto-build.project.cfg-mgt   :refer [extract-project local-repos]]
    [auto-build.project.deps      :as pd]
@@ -292,6 +293,17 @@
   [source target]
   (str (if (= "main" target) "ship/propagate-" "propagate/") source))
 
+(defn- install-npm!
+  "Installs in the worktree `w` the npm packages its tests need, when it locks some: a new worktree has none. Returns
+  `false` if they can't be."
+  [{:keys [normalln]} w]
+  (or (not (fs/exists? (fs/path w "package-lock.json")))
+      (do (normalln "Packages: npm ci")
+          (zero? (:exit (p/shell {:dir w
+                                  :continue true}
+                                 "npm" "ci"
+                                 "--no-audit" "--no-fund"))))))
+
 (defn- process-project
   "Prepares the commit of the project `repo` and pushes it on a branch proposing it, by a pull request when its target is
   not main. Its checks are not waited for, see [[deliver-proposals]]. A project whose remote is not on github, that
@@ -328,6 +340,9 @@
                         :sha (head w)})
           (and (or check? branch?) (not (has-task? w "gha"))) {:status :failed
                                                                :reason "no `gha` task to test it"}
+          (and (or check? branch?) (not (install-npm! printers w)))
+          {:status :failed
+           :reason "its npm packages can't be installed"}
           (and (or check? branch?)
                (do (normalln "Tests: bb gha")
                    (not (zero? (:exit (p/shell {:dir w
