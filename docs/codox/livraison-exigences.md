@@ -1,49 +1,98 @@
-# Du commit local à la production : les exigences
+# From local commit to production: the requirements
 
-La page [Du commit local à la production](livraison.html) fait foi pour tous les projets : `socle:REQ-LIV-010` impose à chacun le parcours de sa nature. Si une exigence la contredit, c'est l'exigence qui est à corriger.
+[From local commit to production](livraison.html) says what to do. This page says who holds each rule, and where to write a new one.
 
-Ce tableau relie chaque règle de la page aux exigences qui la portent. `bb delivery-check` refuse une section de la page sans exigence, et une exigence qui n'existe pas.
+## Who holds what
 
-- **`socle:`** : les règles communes à tous les projets, dans [auto-socle](https://hephaistox.github.io/auto-socle/).
-- **`auto-build:`** : les commandes et les workflows partagés, dans [auto-build](https://github.com/hephaistox/auto-build/blob/main/specs/auto_build.sysreq).
-- **sans préfixe** : la propagation et cette page, dans [le monorepo](monorepo-sysreq.html).
+**The socle says what is required, auto-build does it, each project says how it applies to itself.**
 
-| Section | Règle | Exigences |
+<table>
+<tr><th>Place</th><th>What we put there</th><th>What we never put there</th></tr>
+<tr><td><strong><a href="https://hephaistox.github.io/auto-socle/">auto-socle</a></strong></td><td>the rules shared by all projects of a kind, and why</td><td>the name of a project, code</td></tr>
+<tr><td><strong><a href="https://github.com/hephaistox/auto-build/blob/main/specs/auto_build.sysreq">auto-build</a></strong></td><td>the shared commands and workflows that apply these rules</td><td>the folders, branches or choices of a project</td></tr>
+<tr><td><strong><a href="monorepo-sysreq.html">monorepo</a></strong></td><td>what happens between projects: propagation, and this page</td><td>what a project can do alone</td></tr>
+<tr><td><strong>Each project</strong>, in <code>specs/</code></td><td>its own features, its settings, its exceptions with their reason</td><td>a copy of a rule of the socle</td></tr>
+</table>
+
+**An example, vulnerabilities:**
+
+1. **auto-socle** requires every project to look for them (`socle:REQ-MAJ-004`).
+2. **auto-build** provides `bb vulns` and the Vulnerabilities workflow (`auto-build:REQ-MNT-021`).
+3. **Each project** runs them, and lists the alerts it sets aside, with the reason, in `vulns-ignore.edn`.
+
+<br>
+
+---
+
+## Where do I write a new rule?
+
+- **It is true for every project of a kind**, whatever the tool: auto-socle.
+- **It says how a shared command behaves**: auto-build.
+- **It is about several projects at once**: monorepo.
+- **It is true for one project only**: that project.
+
+<br>
+
+---
+
+## How a project follows the socle
+
+1. It **adopts** the files of its kind, for example `socle_bibliotheque.sysreq` for a library. Their rules apply at once, future ones included: nothing is copied.
+2. It **classifies each rule** in `specs/socle.edn`:
+    - `:tenue`: the rule is followed; it gives the proof
+    - `:ecart`: not yet; it gives the open issue
+    - `:derogation`: the project sets it aside; it gives the reason, and its own requirement
+    - `:sans-objet`: the project does not have what the rule is about; it gives the reason
+3. `bb deps-check`, from auto-build, **refuses the commit** if a rule is not classified, or a gap has no open issue.
+
+<br>
+
+---
+
+## Every rule of the page, and its requirements
+
+If a requirement contradicts [the page](livraison.html), the requirement is the one to fix (`socle:REQ-LIV-010`). The prefix tells who holds it: `socle:`, `auto-build:`, or none for the monorepo. `bb delivery-check` refuses a section without a requirement, and a requirement that does not exist.
+
+| Section | Rule | Requirements |
 | --- | --- | --- |
-| Les règles communes | Les commits de travail ne quittent pas le poste ; `bb claude-ship` les réunit en un seul par fonctionnalité | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-002` |
-| Les règles communes | Un commit poussé sur la branche principale n'est plus modifié | `socle:REQ-DPT-009` |
-| Les règles communes | Les tâches portent le même nom dans tous les projets | `socle:REQ-LIV-010` |
-| Les règles communes | `bb bp` passe avant de pousser | `auto-build:REQ-QUA-010`, `auto-build:REQ-SHP-001` |
-| Les règles communes | « Commit validation » ne lance que `bb gha` : en cas d'échec, la même commande refait les mêmes contrôles sur le poste | `socle:REQ-DPT-015`, `auto-build:REQ-QUA-013` |
-| Les règles communes | Épinglages et règles du socle contrôlés | `socle:REQ-MAJ-009`, `auto-build:REQ-MNT-002`, `auto-build:REQ-MNT-003`, `auto-build:REQ-MNT-011`, `auto-build:REQ-MNT-016` |
-| Les règles communes | Failles cherchées | `socle:REQ-MAJ-004`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-028` |
-| Les règles communes | Chaque règle du socle a une ligne au registre ; sans elle, ou sans issue ouverte pour un écart, le commit est refusé | `socle:REQ-DPT-004`, `socle:REQ-DPT-017`, `auto-build:REQ-MNT-017`, `auto-build:REQ-MNT-018` |
-| Les règles communes | Les règles à classer sont listées chaque lundi, et dites avant de pousser | `auto-build:REQ-MNT-019`, `auto-build:REQ-MNT-020`, `auto-build:REQ-SHP-004` |
-| Les règles communes | Lancer `bb claude-ship` vaut accord pour la suite, jusqu'au premier échec ; `bb claude-promote` en demande un second | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-006`, `auto-build:REQ-SHP-007` |
-| Les règles communes | Les résultats de GitHub font foi, à partir d'une copie propre | `socle:REQ-DPT-001`, `socle:REQ-CHD-001` |
-| Les règles communes | Une branche avance par fast-forward sur le commit validé ; si elle a bougé, il est rebasé et revalidé, ou la propagation est à relancer | `auto-build:REQ-SHP-003`, `socle:REQ-MAJ-006`, `REQ-PPG-010`, `REQ-PPG-016` |
-| Les règles communes | Un nouveau push arrête la validation du précédent, jamais un déploiement | `auto-build:REQ-SOC-002` |
-| 1. Outillage : arriver sur main, c'est livrer | Un commit est validé sur une branche avant d'arriver, tel quel, sur `main` | `socle:REQ-DPT-010`, `socle:REQ-CHD-002`, `socle:REQ-CHD-015`, `auto-build:REQ-SHP-003` |
-| 1. Outillage : arriver sur main, c'est livrer | GitHub refuse sur `main` un commit non validé | `socle:REQ-DPT-009` |
-| 1. Outillage : arriver sur main, c'est livrer | La documentation est publiée à chaque changement de `main` | `socle:REQ-LIV-005`, `socle:REQ-LIV-006`, `REQ-DOC-001` |
-| 2. Bibliothèques : jusqu'à la version publiée | Une modification est validée sur une branche, puis `main` avance sur ce même commit | `auto-build:REQ-SHP-003`, `auto-build:REQ-MNT-031`, `socle:REQ-DPT-001` |
-| 2. Bibliothèques : jusqu'à la version publiée | Les consommateurs épinglent le commit dès sa branche ; chacun n'avance qu'après ses dépendances | `auto-build:REQ-MNT-032`, `REQ-PPG-016` |
-| 2. Bibliothèques : jusqu'à la version publiée | Un candidat ne part que d'un commit validé, et rien ne le bloque dans le dépôt | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-SHP-005` |
-| 2. Bibliothèques : jusqu'à la version publiée | La documentation est publiée avec le candidat | `socle:REQ-BIB-012`, `auto-build:REQ-DOC-010` |
-| 2. Bibliothèques : jusqu'à la version publiée | Chaque consommateur est épinglé sur le commit et testé, une adaptation étant testée avant d'être poussée | `socle:REQ-BIB-006`, `REQ-PPG-001`, `REQ-PPG-002`, `REQ-PPG-005`, `REQ-PPG-006`, `REQ-PPG-008`, `REQ-PPG-013` |
-| 2. Bibliothèques : jusqu'à la version publiée | La version finale attend que tous les consommateurs aient validé ce commit sur leur `main` | `socle:REQ-BIB-009`, `socle:REQ-BIB-016`, `auto-build:REQ-PUB-012`, `auto-build:REQ-PUB-013` |
-| 2. Bibliothèques : jusqu'à la version publiée | Le tag final est posé sur le commit essayé, et ne change plus | `socle:REQ-BIB-010`, `socle:REQ-BIB-011`, `auto-build:REQ-PUB-008`, `auto-build:REQ-PUB-012` |
-| 2. Bibliothèques : jusqu'à la version publiée | Un accord est toujours demandé, une fois le candidat essayé partout ; il vaut pour la mise en production des applications et pour la version finale | `auto-build:REQ-SHP-007` |
-| 2. Bibliothèques : jusqu'à la version publiée | Chaque commande se lance seule, pour reprendre après un échec | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
-| 3. Sites statiques : arriver sur main met en ligne | Un commit validé sur sa branche arrive sur `main`, et la mise en ligne suit sans autre accord | `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-006` |
-| 3. Sites statiques : arriver sur main met en ligne | Seule la copie testée le jour même est envoyée, sinon elle est refaite et testée ; en échec, l'ancienne version reste en ligne | `socle:REQ-CHD-002` |
-| 3. Sites statiques : arriver sur main met en ligne | Un test vérifie que le site en ligne a la bonne version | `socle:REQ-CHD-017` |
-| 3. Sites statiques : arriver sur main met en ligne | `bb claude-promote` se lance seule après un échec | `auto-build:REQ-SHP-008` |
-| 4. Applications : jusqu'à la production, par la | Une pull request, puis `la`, puis `main`, sur le même commit | `socle:REQ-CHD-007`, `socle:REQ-CHD-008`, `socle:REQ-CHD-009`, `auto-build:REQ-SHP-006` |
-| 4. Applications : jusqu'à la production, par la | La promotion attend un accord, après l'essai sur `la` | `socle:REQ-CHD-015`, `auto-build:REQ-SHP-006` |
-| 4. Applications : jusqu'à la production, par la | La promotion refuse un commit non validé ou en mauvaise santé sur `la`, et vérifie les réglages de production | `socle:REQ-CHD-002`, `socle:REQ-CHD-013`, `socle:REQ-TST-007`, `auto-build:REQ-SHP-006` |
-| 4. Applications : jusqu'à la production, par la | Un test vérifie que la production a la bonne version | `socle:REQ-CHD-017` |
-| 5. Mises à jour automatiques | Les robots proposent chaque semaine, et intègrent seuls une fois tous les contrôles du projet réussis | `auto-build:REQ-MNT-005`, `auto-build:REQ-MNT-012`, `socle:REQ-MAJ-001`, `socle:REQ-MAJ-002`, `socle:REQ-MAJ-005`, `socle:REQ-MAJ-006`, `auto-build:REQ-SOC-002` |
-| 5. Mises à jour automatiques | Une version attend 7 jours, sauf correctif de sécurité | `socle:REQ-MAJ-007`, `auto-build:REQ-MNT-022` |
-| 5. Mises à jour automatiques | Le commit validé est celui qui arrive ; si la branche a bougé, la mise à jour est rebasée et revalidée | `socle:REQ-MAJ-006`, `socle:REQ-MAJ-010`, `REQ-LVR-002` |
-| 5. Mises à jour automatiques | Chaque jour, une faille lance son correctif, ou une issue donne la ligne à écrire | `socle:REQ-MAJ-003`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-027`, `REQ-OTL-004` |
+| The main steps | The path depends on the kind of project changed | `socle:REQ-LIV-010` |
+| How long until production everywhere? | Every consumer gets the change, each one after its dependencies | `REQ-PPG-001`, `REQ-PPG-016` |
+| Automatic updates | Robots propose every week, and integrate by themselves once every check of the project succeeded | `auto-build:REQ-MNT-005`, `auto-build:REQ-MNT-012`, `socle:REQ-MAJ-001`, `socle:REQ-MAJ-002`, `socle:REQ-MAJ-005`, `socle:REQ-MAJ-006`, `auto-build:REQ-SOC-002` |
+| Automatic updates | A version waits 7 days, except for a security fix | `socle:REQ-MAJ-007`, `auto-build:REQ-MNT-022` |
+| Automatic updates | The validated commit is the one that arrives; if the branch moved, the update is rebased and validated again | `socle:REQ-MAJ-006`, `socle:REQ-MAJ-010`, `REQ-LVR-002` |
+| Automatic updates | Every day, a vulnerability starts its fix, or an issue gives the line to write | `socle:REQ-MAJ-003`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-027`, `REQ-OTL-004` |
+| The commands in detail | A tested commit moves on unchanged; if the branch moved, it is rebased and tested again | `auto-build:REQ-SHP-003` |
+| The commands in detail | A commit is validated on a branch before reaching `main`, unchanged | `socle:REQ-DPT-010`, `socle:REQ-CHD-002`, `socle:REQ-CHD-015`, `auto-build:REQ-SHP-003` |
+| The commands in detail | GitHub refuses on `main` a commit that is not validated | `socle:REQ-DPT-009` |
+| The commands in detail | The documentation is published each time `main` changes | `socle:REQ-LIV-005`, `socle:REQ-LIV-006`, `REQ-DOC-001` |
+| The commands in detail | A change is validated on a branch, then `main` moves to that same commit | `auto-build:REQ-SHP-003`, `auto-build:REQ-MNT-031`, `socle:REQ-DPT-001` |
+| The commands in detail | Consumers pin the commit as soon as it is on its branch; each one moves only after its dependencies | `auto-build:REQ-MNT-032`, `REQ-PPG-016` |
+| The commands in detail | Project by project, only the named consumer moves, after those it depends on | `REQ-PPG-018` |
+| The commands in detail | A candidate only comes from a validated commit, and nothing in the repository blocks it | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-SHP-005` |
+| The commands in detail | The documentation is published as soon as the release candidate | `socle:REQ-BIB-012`, `auto-build:REQ-DOC-010` |
+| The commands in detail | Each consumer is pinned on the commit and tested, an adaptation too, on its branch, before its main branch moves | `socle:REQ-BIB-006`, `REQ-PPG-001`, `REQ-PPG-002`, `REQ-PPG-005`, `REQ-PPG-006`, `REQ-PPG-008`, `REQ-PPG-013` |
+| The commands in detail | The final version waits until every consumer has validated this commit on its `main` | `socle:REQ-BIB-009`, `socle:REQ-BIB-016`, `auto-build:REQ-PUB-012`, `auto-build:REQ-PUB-013` |
+| The commands in detail | The final tag is put on the commit that was tried, and never changes | `socle:REQ-BIB-010`, `socle:REQ-BIB-011`, `auto-build:REQ-PUB-008`, `auto-build:REQ-PUB-012` |
+| The commands in detail | An approval is always asked for, once the candidate is tried everywhere; it covers the production of the applications and the final version | `auto-build:REQ-SHP-007` |
+| The commands in detail | A validated commit waits on its branch during acceptance testing on the computer; once approved, it reaches `main`, which puts it online | `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-011` |
+| The commands in detail | Only the copy tested the same day is sent, otherwise it is built and tested again; on failure, the old version stays online | `socle:REQ-CHD-002` |
+| The commands in detail | A test checks that the online site has the right version | `socle:REQ-CHD-017` |
+| The commands in detail | A pull request, then `la`, then `main`, on the same commit | `socle:REQ-CHD-007`, `socle:REQ-CHD-008`, `socle:REQ-CHD-009`, `auto-build:REQ-SHP-006` |
+| The commands in detail | The promotion waits for an approval, after acceptance testing on `la` | `socle:REQ-CHD-015`, `auto-build:REQ-SHP-006` |
+| The commands in detail | The promotion refuses a commit that is not validated or not healthy on `la`, and checks the production settings | `socle:REQ-CHD-002`, `socle:REQ-CHD-013`, `socle:REQ-TST-007`, `auto-build:REQ-SHP-006` |
+| The commands in detail | A test checks that production has the right version | `socle:REQ-CHD-017` |
+| If something goes wrong | Each command can be run alone, to resume after a failure | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
+| If something goes wrong | `bb claude-promote` can be run alone after a failure | `auto-build:REQ-SHP-008` |
+| Common rules | Work commits never leave the computer; `bb claude-ship` squashes them into one per feature | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-002` |
+| Common rules | A commit pushed on the main branch is never changed | `socle:REQ-DPT-009` |
+| Common rules | Tasks have the same name in every project | `socle:REQ-LIV-010` |
+| Common rules | `bb bp` passes before pushing | `auto-build:REQ-QUA-010`, `auto-build:REQ-SHP-001` |
+| Common rules | "Commit validation" only runs `bb gha`: when it fails, the same command runs the same checks on the computer | `socle:REQ-DPT-015`, `auto-build:REQ-QUA-013` |
+| Common rules | Pins and rules of the socle are checked | `socle:REQ-MAJ-009`, `auto-build:REQ-MNT-002`, `auto-build:REQ-MNT-003`, `auto-build:REQ-MNT-011`, `auto-build:REQ-MNT-016` |
+| Common rules | Vulnerabilities are looked for | `socle:REQ-MAJ-004`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-028` |
+| Common rules | Each rule of the socle has a line in the registry; without it, or without an open issue for a gap, the commit is refused | `socle:REQ-DPT-004`, `socle:REQ-DPT-017`, `auto-build:REQ-MNT-017`, `auto-build:REQ-MNT-018` |
+| Common rules | The rules to classify are listed every Monday, and told before pushing | `auto-build:REQ-MNT-019`, `auto-build:REQ-MNT-020`, `auto-build:REQ-SHP-004` |
+| Common rules | Running `bb claude-ship` is an approval for what follows, until the first failure; `bb claude-promote` asks for a second one | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-006`, `auto-build:REQ-SHP-007` |
+| Common rules | The results of GitHub are the reference, from a clean copy | `socle:REQ-DPT-001`, `socle:REQ-CHD-001` |
+| Common rules | A branch moves by fast-forward to the validated commit; if it moved, the commit is rebased and validated again, or the propagation is to be run again | `auto-build:REQ-SHP-003`, `socle:REQ-MAJ-006`, `REQ-PPG-010`, `REQ-PPG-016` |
+| Common rules | A new push stops the validation of the previous one, never a deployment | `auto-build:REQ-SOC-002` |

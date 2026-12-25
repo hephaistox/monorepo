@@ -55,8 +55,9 @@ When a consumer must be adapted, commit the change and each adaptation on a bran
 |-----------------------+----------------------------------------------------------------------------|
 | =--dry-run=           | Shows the commits, pushes nothing                                          |
 | =--check=             | Tests each project (=npm ci= if needed, then =bb gha=) before its push     |
-| =--branch <name>=     | Brings the branches of that name, rebased and tested                       |
+| =--branch <name>=     | Brings the branches of that name, rebased; GitHub tests them               |
 | =--except <project>=  | Leaves this project alone; may be given several times                      |
+| =--only <project>=    | Updates this project only, then tells the next ones; may be given several times |
 | =--watch=             | Waits for the CI of the pushed commits at the end                          |
 
 A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and the worktrees are kept to look into it. The projects it may push to, and their branches, are in [[file:resources/propagate.edn][propagate.edn]].
@@ -91,9 +92,7 @@ Eclipse Public License 2.0, see [[file:LICENSE.md][LICENSE.md]]. It covers the o
 | Image                                      | Provenance               | Licence                     |
 |--------------------------------------------+--------------------------+-----------------------------|
 | =docs/codox/livraison-applications.svg=    | Made for this repository | Eclipse Public License 2.0  |
-| =docs/codox/livraison-bibliotheques.svg=   | Made for this repository | Eclipse Public License 2.0  |
-| =docs/codox/livraison-mises-a-jour.svg=    | Made for this repository | Eclipse Public License 2.0  |
-| =docs/codox/livraison-outillage.svg=       | Made for this repository | Eclipse Public License 2.0  |
-| =docs/codox/livraison-sites-statiques.svg= | Made for this repository | Eclipse Public License 2.0  |
+| =docs/codox/livraison-globale.svg=         | Made for this repository | Eclipse Public License 2.0  |
+| =docs/codox/livraison-operations.svg=      | Made for this repository | Eclipse Public License 2.0  |
 
 This Source Code may also be made available under the following Secondary Licenses when the conditions for such availability set forth in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License, version 2.0 or any later version.

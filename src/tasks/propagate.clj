@@ -11,10 +11,12 @@
   is pinned before its delivery ends. One that fails stays on its branch, and so do those depending on it.
 
   With `--branch <name>`, a project having that branch, the change itself or the adaptation a consumer needs, gets
-  it rebased on its target branch before its pins; it is then tested locally (`bb gha`, after `npm ci` for a project
-  with npm packages) and pushed only when its tests pass. With `--check`, every project is. A project not pushed keeps
+  it rebased on its target branch before its pins; its chain tests it on its branch, as the others. With `--check`, every
+  project is tested locally first (`bb gha`, after `npm ci` for a project with npm packages) and pushed only when its
+  tests pass; so is an adaptation in a project out of github, that no chain tests. A project not pushed keeps
   its former pins, so it still works; the projects depending on it are skipped. With `--except <project>`, that project
-  is left alone, as one not allowed."
+  is left alone, as one not allowed. With `--only <project>`, only that project follows, once those it depends on did;
+  the next ones that can are told."
   (:require
    [auto-build.project.cfg-mgt   :refer [extract-project local-repos]]
    [auto-build.project.deps      :as pd]
@@ -304,6 +306,12 @@
                                  "npm" "ci"
                                  "--no-audit" "--no-fund"))))))
 
+(defn tested-here?
+  "Is a project tested on this computer before its push? When `--check` asks for it, or for an adaptation, `branch?`, that
+  no chain tests on its branch: `gh`, its github repo, is `nil`."
+  [check? branch? gh]
+  (boolean (or check? (and branch? (nil? gh)))))
+
 (defn- process-project
   "Prepares the commit of the project `repo` and pushes it on a branch proposing it, by a pull request when its target is
   not main. Its checks are not waited for, see [[deliver-proposals]]. A project whose remote is not on github, that
@@ -321,7 +329,9 @@
     (if error
       {:status :failed
        :reason error}
-      (let [moved (pin-project! printers projects repo)
+      (let [gh (github-repo (get-in projects [repo :repo-dir]))
+            test? (tested-here? check? branch? gh)
+            moved (pin-project! printers projects repo)
             _ (shared/copy-beside! w)
             _ (format-changed! w)
             changed (changed-files w)
@@ -338,12 +348,12 @@
           dry-run? (do (normalln (git! w "log" "--stat" "--format=%h %s" (str base "..HEAD")))
                        {:status :dry-run
                         :sha (head w)})
-          (and (or check? branch?) (not (has-task? w "gha"))) {:status :failed
-                                                               :reason "no `gha` task to test it"}
-          (and (or check? branch?) (not (install-npm! printers w)))
-          {:status :failed
-           :reason "its npm packages can't be installed"}
-          (and (or check? branch?)
+          (and test? (not (has-task? w "gha"))) {:status :failed
+                                                 :reason "no `gha` task to test it"}
+          (and test? (not (install-npm! printers w))) {:status :failed
+                                                       :reason
+                                                       "its npm packages can't be installed"}
+          (and test?
                (do (normalln "Tests: bb gha")
                    (not (zero? (:exit (p/shell {:dir w
                                                 :continue true}
@@ -351,11 +361,10 @@
                                                "gha"))))))
           {:status :failed
            :reason "its tests fail"}
-          (github-repo (get-in projects [repo :repo-dir]))
-          (do (ship/open-proposal! printers w (head w) proposal)
-              {:status :proposed
-               :sha (head w)
-               :proposal proposal})
+          gh (do (ship/open-proposal! printers w (head w) proposal)
+                 {:status :proposed
+                  :sha (head w)
+                  :proposal proposal})
           (do (ship/refuse-secrets! w (str "refs/remotes/origin/" target) (head w))
               (ok? (git w "push" "-q" "origin" (str "HEAD:refs/heads/" target))))
           {:status :pushed
@@ -363,6 +372,24 @@
           :else (do (errorln "Push refused")
                     {:status :failed
                      :reason "push refused"}))))))
+
+(defn late-repos
+  "The repos of `graph` to update: those whose pins move (`moves?`), and those depending on them."
+  [graph moves? repos]
+  (into #{} (mapcat #(downstream graph %)) (filter moves? repos)))
+
+(defn next-repos
+  "The repos among `late` depending on no other one of them in `graph`, sorted: they can be updated now."
+  [graph late]
+  (sort (filter #(empty? (set/intersection (set (get graph %)) (disj late %))) late)))
+
+(defn- pins-move?
+  "Is a pin of `repo` behind the heads of `projects`? Its worktree is left as it was."
+  [printers projects repo]
+  (let [quiet (assoc printers :normalln (constantly nil) :errorln (constantly nil))
+        moved (pin-project! quiet projects repo)]
+    (git! (get-in projects [repo :dir]) "reset" "-q" "--hard")
+    (boolean (seq moved))))
 
 (defn- blocking
   "The first repo among those `repo` depends on in `graph` whose `results` stop it."
@@ -450,6 +477,7 @@
       (#{"--branch" "-b"} a) (recur (rest more) (assoc res :branch (first more)))
       (#{"--check" "-c"} a) (recur more (assoc res :check? true))
       (#{"--except" "-e"} a) (recur (rest more) (update res :except (fnil conj #{}) (first more)))
+      (#{"--only" "-o"} a) (recur (rest more) (update res :only (fnil conj #{}) (first more)))
       (= "--dry-run" a) (recur more (assoc res :dry-run? true))
       (#{"--watch" "-w"} a) (recur more (assoc res :watch? true))
       :else (recur more (update res :projects (fnil conj []) a)))))
@@ -460,17 +488,17 @@
     :as printers}
    root
    source
-   {:keys [branch watch? except]
+   {:keys [branch watch? except only]
     :as opts}]
   (let [config (read-config root)
         opts (assoc opts :checks (:checks config))
         repos (filter #(and (some (fn [f] (fs/exists? (fs/path root % f))) ["deps.edn" "bb.edn"])
                             (or (nil? (:projects config)) (some #{%} (:projects config))))
                       (local-repos root))
-        unknown (first (remove (set repos) (cons source except)))
+        unknown (first (remove (set repos) (concat [source] except only)))
         absent (remove (set (concat repos except)) (:projects config))
         repos (remove (set except) repos)]
-    (if (or unknown (contains? except source))
+    (if (or unknown (contains? except source) (some (set except) only))
       (do (errorln "Unknown project" (uri-str (or unknown source))
                    "- choose one among:" (str/join ", " repos))
           1)
@@ -479,37 +507,48 @@
             (make-tree printers root config repos source branch)
             graph (into {} (for [r (keys projects)] [r (upstreams printers projects r)]))
             plan (layers graph (downstream graph source))
+            late (when only
+                   (late-repos graph
+                               #(pins-move? printers projects %)
+                               (remove #{source} (apply concat plan))))
+            order (cond->> (apply concat plan)
+                    only (filter (conj only source)))
             _ (title "Propagation of" source)
             ;; told, not failing: a project can be allowed and not cloned on this computer
             _ (when (seq absent)
                 (errorln "Not cloned here, they keep their pins:" (str/join ", " absent)))
             _ (normalln "Layers:" (str/join " → " (map #(str/join ", " %) plan)))
-            results (reduce
-                     (fn [results repo]
-                       (subtitle (format "%s (%s)" repo (get-in projects [repo :target])))
-                       (let [blocked (blocking graph results repo)
-                             result (if blocked
-                                      {:status :skipped
+            results
+            (reduce
+             (fn [results repo]
+               (subtitle (format "%s (%s)" repo (get-in projects [repo :target])))
+               (let [blocked (blocking graph results repo)
+                     awaited (first (sort (set/intersection (set (get graph repo))
+                                                            (set/difference (set late) only))))
+                     result (cond
+                              blocked {:status :skipped
                                        :reason (format "`%s` is not pushed" blocked)}
-                                      (try (process-project printers projects repo source opts)
-                                           (catch Exception e
-                                             {:status :failed
-                                              :reason (ex-message e)})))]
-                         (case (:status result)
-                           :pushed (normalln "Pushed" (uri-str (subs (:sha result) 0 7)))
-                           :proposed (normalln "Proposed" (uri-str (subs (:sha result) 0 7))
-                                               "on" (uri-str (get-in result [:proposal :branch])))
-                           :up-to-date (normalln "Already up to date")
-                           :dry-run (normalln "Not pushed (--dry-run)")
-                           (errorln (name (:status result)) "-" (:reason result)))
-                         (assoc results repo result)))
-                     {}
-                     (apply concat plan))
+                              awaited {:status :skipped
+                                       :reason (format "`%s` has to be updated first" awaited)}
+                              :else (try (process-project printers projects repo source opts)
+                                         (catch Exception e
+                                           {:status :failed
+                                            :reason (ex-message e)})))]
+                 (case (:status result)
+                   :pushed (normalln "Pushed" (uri-str (subs (:sha result) 0 7)))
+                   :proposed (normalln "Proposed" (uri-str (subs (:sha result) 0 7))
+                                       "on" (uri-str (get-in result [:proposal :branch])))
+                   :up-to-date (normalln "Already up to date")
+                   :dry-run (normalln "Not pushed (--dry-run)")
+                   (errorln (name (:status result)) "-" (:reason result)))
+                 (assoc results repo result)))
+             {}
+             order)
             _ (when (some #(= :proposed (:status %)) (vals results))
                 (subtitle "Delivery, each once its checks succeeded and its dependencies moved"))
             results (deliver-proposals graph
                                        results
-                                       (apply concat plan)
+                                       order
                                        (fn [repo {:keys [sha proposal]}]
                                          (ship/close-proposal!
                                           ;; several projects print at the same time
@@ -533,6 +572,12 @@
         (doseq [[repo {:keys [status reason]}] results
                 :when (#{:failed :skipped} status)]
           (errorln (format "%-10s %s: %s" repo (name status) reason)))
+        (when only
+          (let [left
+                (into #{} (remove #(#{:pushed :up-to-date} (get-in results [% :status]))) late)]
+            (normalln (if (seq left)
+                        (str "Can be updated now: " (str/join ", " (next-repos graph left)))
+                        "Every project is up to date"))))
         (if failed?
           (normalln
            "Worktrees kept in"
@@ -544,7 +589,7 @@
           1)))))
 
 (defn run
-  "`bb propagate <project> [--branch <name>] [--except <project>] [--check] [--dry-run] [--watch]`."
+  "`bb propagate <project> [--branch <name>] [--except <project>] [--only <project>] [--check] [--dry-run] [--watch]`."
   [{:keys [errorln]
     :as printers}
    cli-args]
@@ -555,5 +600,5 @@
       (propagate printers "." (first projects) opts)
       (do
         (errorln
-         "Usage: bb propagate <project> [--branch <name>] [--except <project>] [--check] [--dry-run] [--watch]")
+         "Usage: bb propagate <project> [--branch <name>] [--except <project>] [--only <project>] [--check] [--dry-run] [--watch]")
         2))))

@@ -1,4 +1,4 @@
-{:deps {com.github.hephaistox/auto-build {:git/sha "6ca859cac47416a855992547af4538836d7f5be6"}}
+{:deps {com.github.hephaistox/auto-build {:git/sha "3fd130817211f67f326ba2c5ef125ddf793dca95"}}
  :mvn/repos {"central" {:url "https://maven-central.storage-download.googleapis.com/maven2/"}
              "maven-central" {:url "https://repo1.maven.org/maven2/"}}
  :paths ["src"]
@@ -7,7 +7,7 @@
       :task (do (shell "bb format") (shell "bb lint") (shell "bb test"))}
   claude-propagate
   {:doc
-   "Pins a project, by its last commit of main, in every project depending on it, all checked at the same time on a branch; then moves main, or la for an application, to each validated commit, after its dependencies; --except <project> leaves one alone; follows their tests"
+   "Pins a project, by its last commit of main, in every project depending on it, all checked at the same time on a branch; then moves main, or la for an application, to each validated commit, after its dependencies; --except <project> leaves one alone, --only <project> updates that one only; follows their tests"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
    :task (System/exit (tp/run level1-header (concat *command-line-args* ["--watch"])))}
   claude-ship
@@ -90,7 +90,7 @@
             :task (tp/print-repos level1-header)}
   propagate
   {:doc
-   "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested locally), --except <project> leaves one alone, --check tests every project, --dry-run pushes nothing, --watch waits for the CI at the end"
+   "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested by their chain), --except <project> leaves one alone, --only <project> updates that one only and tells the next ones, --check tests every project locally before its push, --dry-run pushes nothing, --watch waits for the CI at the end"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
    :task (System/exit (tp/run level1-header *command-line-args*))}
   resources {:doc

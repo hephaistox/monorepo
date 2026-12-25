@@ -11,7 +11,8 @@
    [clojure.test.check.generators :as gen]
    [clojure.test.check.properties :as prop]
    [tasks.common                  :refer [auto-build-dir]]
-   [tasks.propagate               :as sut]))
+   [tasks.propagate               :as sut]
+   [tasks.shared                  :as shared]))
 
 (defn- git
   [dir & args]
@@ -179,7 +180,7 @@
         (is (= other0 (remote-sha remotes "other" "main"))
             "A repo out of the `:projects` is never touched")))
     (testing
-      "REQ-PPG-006, REQ-PPG-007: a branch of the change name whose tests fail is not pushed, its consumers skipped"
+      "REQ-PPG-006, REQ-PPG-007: out of github, a branch of the change name whose tests fail is not pushed, its consumers skipped"
       (let [web1 (remote-sha remotes "lib_web" "main")
             la1 (remote-sha remotes "landing" "la")
             web-dir (fs/path root "lib_web")]
@@ -221,6 +222,47 @@
                  (get-in (remote-edn remotes "landing" "la" "deps.edn")
                          [:deps 'com.github.hephaistox/lib-web-sub :git/sha]))))))))
 
+(deftest adaptation-tested-by-its-chain-test
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        remotes (fs/path tmp "remotes")
+        _ (fs/create-dirs root)
+        sha (repo! root remotes "app" {"bb.edn" "{:tasks {gha (System/exit 1)}}"})
+        dir (str (fs/path root "app"))
+        opened (atom [])
+        printers {:normalln (fn [& _])
+                  :errorln (fn [& _])}
+        process (fn [opts]
+                  (reset! opened [])
+                  (with-redefs [sut/pin-project! (constantly [])
+                                sut/format-changed! (constantly nil)
+                                shared/copy-beside! (constantly nil)
+                                sut/github-repo (constantly "hephaistox/app")
+                                ship/open-proposal! (fn [_ _ sha _] (swap! opened conj sha))]
+                    (#'sut/process-project
+                     printers
+                     {"app" {:dir dir
+                             :repo-dir dir
+                             :base "former"
+                             :target "main"
+                             :branch? true}}
+                     "app"
+                     "lib"
+                     opts)))]
+    (testing
+      "REQ-PPG-006: on github, an adaptation is pushed on its branch without being tested here"
+      (is (= :proposed (:status (process {}))))
+      (is (= [sha] @opened)))
+    (testing "REQ-PPG-006: --check tests it here, and pushes nothing when its tests fail"
+      (is (= {:status :failed
+              :reason "its tests fail"}
+             (process {:check? true})))
+      (is (empty? @opened)))
+    (testing "REQ-PPG-006: a mere pin is not tested here, an adaptation that no chain tests is"
+      (is (not (sut/tested-here? nil nil nil)))
+      (is (sut/tested-here? nil true nil)))
+    (fs/delete-tree tmp)))
+
 (deftest tools-apart-and-except-test
   (let [tmp (fs/create-temp-dir)
         root (fs/path tmp "mono")
@@ -253,6 +295,58 @@
       (is (= busy0 (remote-sha remotes "busy" "main"))))
     (testing "REQ-PPG-015: a name that is no project is told, nothing is pushed"
       (is (str/includes? (propagate root ["tool" "--except" "bsy"]) ":exit 1")))))
+
+(deftest only-test
+  (let [graph {"core" #{"build"}
+               "opti" #{"build" "core"}
+               "site" #{"build"}
+               "app" #{"core"}}]
+    (testing "REQ-PPG-018: what depends on a late project is late too, its own pins not moving yet"
+      (is (= #{"core" "opti" "app"} (sut/late-repos graph #{"core"} ["core" "opti" "site" "app"]))))
+    (testing "REQ-PPG-018: a project can be updated when none it depends on is late"
+      (is (= ["core" "site"] (sut/next-repos graph #{"core" "opti" "site" "app"})))
+      (is (= ["app" "opti"] (sut/next-repos graph #{"opti" "app"})))))
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        remotes (fs/path tmp "remotes")
+        _ (fs/create-dirs root)
+        _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+        _ (write-files root {"resources/propagate.edn" {:projects ["tool" "core" "opti" "site"]}})
+        tool0 (repo! root remotes "tool" {"deps.edn" {}})
+        tool-pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
+        core0 (repo! root remotes "core" {"bb.edn" tool-pin})
+        opti0 (repo! root
+                     remotes
+                     "opti"
+                     {"bb.edn" tool-pin
+                      "deps.edn" {:deps {'com.github.hephaistox/core {:git/sha core0
+                                                                      :hephaistox/dir "../core"}}}})
+        site0 (repo! root remotes "site" {"bb.edn" tool-pin})
+        tool1 (commit! (fs/path root "tool") {"src.clj" "(ns a)"} "change")
+        pin #(get-in (remote-edn remotes %1 "main" %2) [:deps %3 :git/sha])]
+    (testing "REQ-PPG-018: a project is not updated before the one it depends on"
+      (let [out (propagate root ["tool" "--only" "opti"])]
+        (is (str/includes? out ":exit 1") out)
+        (is (str/includes? out "`core` has to be updated first"))
+        (is (= opti0 (remote-sha remotes "opti" "main")))))
+    (testing "REQ-PPG-018: only the named project moves, the next ones are told"
+      (let [out (propagate root ["tool" "--only" "core"])]
+        (is (str/includes? out ":exit 0") out)
+        (is (= tool1 (pin "core" "bb.edn" 'com.github.hephaistox/tool)))
+        (is (= 1 (count-commits remotes "core" core0 "main")))
+        (is (= opti0 (remote-sha remotes "opti" "main")))
+        (is (= site0 (remote-sha remotes "site" "main")))
+        (is (str/includes? out "Can be updated now: opti, site"))))
+    (testing "REQ-PPG-018: then the next ones, until all are up to date"
+      (let [out (propagate root ["tool" "--only" "opti" "--only" "site"])]
+        (is (str/includes? out ":exit 0") out)
+        (is (= (remote-sha remotes "core" "main")
+               (pin "opti" "deps.edn" 'com.github.hephaistox/core)))
+        (is (= tool1 (pin "site" "bb.edn" 'com.github.hephaistox/tool)))
+        (is (str/includes? out "Every project is up to date"))))
+    (testing "REQ-PPG-018: a name that is no project is told"
+      (is (str/includes? (propagate root ["tool" "--only" "cor"]) ":exit 1")))
+    (fs/delete-tree tmp)))
 
 (deftest configuration-test
   (let [{:keys [projects checks target-branches]} (sut/read-config ".")]

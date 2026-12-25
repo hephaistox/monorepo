@@ -1,154 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" viewBox="0 0 760 782" role="img" aria-label="Applications : le commit testé sur la passe en production" font-size="11"><rect width="760" height="782" fill="#ffffff"/>
-<defs><marker id="uapp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b5b5a8"/>
-</marker>
-</defs>
-<rect x="544" y="56" width="200" height="714" rx="8" fill="#ededeb"/>
-<text x="24" y="26" font-size="15" font-weight="600" fill="#0b0b0b">Applications : pull request, essai sur la, puis production</text>
-<text x="24" y="46" fill="#52514e">Orange : coder. Rouge : test. Bleu : commande. Blanc : autre action. Rond gris : commit pas encore validé ; vert : validé.</text>
-<g font-size="12.5" font-weight="600" fill="#0b0b0b" text-anchor="middle"><text x="97" y="84">Vous</text>
-<text x="261" y="84">Claude</text>
-<text x="442" y="84">GitHub</text>
-<text x="638" y="72">Commits</text>
-</g>
-<g fill="#52514e" text-anchor="middle"><text x="570" y="90">poste</text>
-<text x="630" y="90">feature</text>
-<text x="676" y="90">la</text>
-<text x="722" y="90">main</text>
-</g>
-<g><rect x="24" y="100" width="146" height="56" rx="8" fill="#eb6834" fill-opacity="0.12" stroke="#eb6834" stroke-width="2"/>
-<rect x="24" y="180" width="146" height="56" rx="8" fill="#d03b3b" fill-opacity="0.12" stroke="#d03b3b" stroke-width="2"/>
-<rect x="182" y="260" width="158" height="56" rx="8" fill="#2a78d6" fill-opacity="0.12" stroke="#2a78d6" stroke-width="2"/>
-<rect x="352" y="340" width="180" height="98" rx="8" fill="#d03b3b" fill-opacity="0.12" stroke="#d03b3b" stroke-width="2"/>
-<rect x="182" y="462" width="158" height="56" rx="8" fill="#2a78d6" fill-opacity="0.12" stroke="#2a78d6" stroke-width="2"/>
-<rect x="24" y="542" width="146" height="56" rx="8" fill="#d03b3b" fill-opacity="0.12" stroke="#d03b3b" stroke-width="2"/>
-<rect x="24" y="622" width="146" height="56" rx="8" fill="#ffffff" fill-opacity="1" stroke="#b5b5a8" stroke-width="1.25"/>
-<rect x="182" y="622" width="158" height="56" rx="8" fill="#2a78d6" fill-opacity="0.12" stroke="#2a78d6" stroke-width="2"/>
-<rect x="352" y="622" width="180" height="56" rx="8" fill="#ffffff" fill-opacity="1" stroke="#b5b5a8" stroke-width="1.25"/>
-<rect x="352" y="702" width="180" height="56" rx="8" fill="#d03b3b" fill-opacity="0.12" stroke="#d03b3b" stroke-width="2"/>
-</g>
-<g><path d="M97 156V178" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<path d="M97 236V248H261V258" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<path d="M261 316V328H442V338" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<path d="M442 438V450H261V460" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<path d="M261 518V530H97V540" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<path d="M97 598V620" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<path d="M170 650H181" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<path d="M340 650H351" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<path d="M442 678V700" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-</g>
-<g font-size="12.5" font-weight="600" fill="#0b0b0b"><text x="32" y="120">1. Coder</text>
-<text x="32" y="200">2. Test local</text>
-<text x="190" y="280">3. bb claude-ship</text>
-<text x="360" y="360">4. Tests GitHub</text>
-<text x="32" y="562">6. Test sur la</text>
-<text x="32" y="642">Votre accord</text>
-<text x="190" y="482">5. claude-ship, suite</text>
-<text x="190" y="642">7. claude-promote</text>
-<text x="360" y="642">Mise en production</text>
-<text x="360" y="722">8. Test en production</text>
-</g>
-<g fill="#52514e"><text x="32" y="137">vous ou Claude</text>
-<text x="32" y="150">règles du socle classées</text>
-<text x="32" y="217">bb try : site web,</text>
-<text x="32" y="230">portfolio, démos livrées</text>
-<text x="190" y="297">bb bp, réunit 1 à 4 en A,</text>
-<text x="190" y="310">ouvre une pull request</text>
-<text x="360" y="377">Commit validation : bb gha</text>
-<text x="360" y="390">Vulnerabilities</text>
-<text x="360" y="403">Dependencies up to date :</text>
-<text x="360" y="416">règles du socle traitées</text>
-<text x="360" y="429">Audit, Links</text>
-<text x="32" y="579">vous essayez le site</text>
-<text x="32" y="592">hébergé, à part</text>
-<text x="32" y="659">pour la production</text>
-<text x="190" y="499">la avance jusqu’à A,</text>
-<text x="190" y="512">pull request fusionnée</text>
-<text x="190" y="659">main avance jusqu’à A</text>
-<text x="360" y="659">workflow Deploy</text>
-<text x="360" y="739">Deploy, suite : le bon</text>
-<text x="360" y="752">commit est en ligne</text>
-</g>
-<g><g stroke="#d5d5cf" stroke-width="2"><line x1="630" x2="630" y1="288" y2="490"/>
-<line x1="676" x2="676" y1="490" y2="650"/>
-<line x1="722" x2="722" y1="650" y2="730"/>
-</g>
-<g><g><circle cx="553" cy="128" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="553" y="131" font-size="8.5" fill="#0b0b0b" text-anchor="middle">1</text>
-</g>
-<g><circle cx="567" cy="128" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="567" y="131" font-size="8.5" fill="#0b0b0b" text-anchor="middle">2</text>
-</g>
-<g><circle cx="581" cy="128" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="581" y="131" font-size="8.5" fill="#0b0b0b" text-anchor="middle">3</text>
-</g>
-</g>
-<g><g><circle cx="553" cy="208" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="553" y="211" font-size="8.5" fill="#0b0b0b" text-anchor="middle">1</text>
-</g>
-<g><circle cx="567" cy="208" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="567" y="211" font-size="8.5" fill="#0b0b0b" text-anchor="middle">2</text>
-</g>
-<g><circle cx="581" cy="208" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="581" y="211" font-size="8.5" fill="#0b0b0b" text-anchor="middle">3</text>
-</g>
-<g><circle cx="595" cy="208" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="595" y="211" font-size="8.5" fill="#0b0b0b" text-anchor="middle">4</text>
-</g>
-</g>
-<g><g><circle cx="553" cy="288" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="553" y="291" font-size="8.5" fill="#0b0b0b" text-anchor="middle">1</text>
-</g>
-<g><circle cx="567" cy="288" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="567" y="291" font-size="8.5" fill="#0b0b0b" text-anchor="middle">2</text>
-</g>
-<g><circle cx="581" cy="288" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="581" y="291" font-size="8.5" fill="#0b0b0b" text-anchor="middle">3</text>
-</g>
-<g><circle cx="595" cy="288" r="6" fill="#ffffff" stroke="#b5b5a8" stroke-width="1.25"/>
-<text x="595" y="291" font-size="8.5" fill="#0b0b0b" text-anchor="middle">4</text>
-</g>
-</g>
-<path d="M604 288H616" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<g fill="#52514e"><text x="547" y="150">commits au fil de l’eau</text>
-<text x="547" y="230">un correctif de plus</text>
-<text x="547" y="266" font-weight="600" fill="#0b0b0b">4 commits réunis en un seul, A</text>
-<text x="640" y="470">A, inchangé</text>
-<text x="686" y="630">inchangé</text>
-</g>
-<g><circle cx="630" cy="288" r="12" fill="#ffffff"/>
-<circle cx="630" cy="288" r="12" fill="#b5b5a8" fill-opacity="0.2" stroke="#b5b5a8" stroke-width="2"/>
-</g>
-<g><circle cx="630" cy="389" r="12" fill="#ffffff"/>
-<circle cx="630" cy="389" r="12" fill="#0ca30c" fill-opacity="0.2" stroke="#0ca30c" stroke-width="2"/>
-</g>
-<g><circle cx="630" cy="490" r="12" fill="#ffffff"/>
-<circle cx="630" cy="490" r="12" fill="#0ca30c" fill-opacity="0.2" stroke="#0ca30c" stroke-width="2"/>
-</g>
-<path d="M643 490H662" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<g><circle cx="676" cy="490" r="12" fill="#ffffff"/>
-<circle cx="676" cy="490" r="12" fill="#0ca30c" fill-opacity="0.2" stroke="#0ca30c" stroke-width="2"/>
-</g>
-<g><circle cx="676" cy="570" r="12" fill="#ffffff"/>
-<circle cx="676" cy="570" r="12" fill="#0ca30c" fill-opacity="0.2" stroke="#0ca30c" stroke-width="2"/>
-</g>
-<g><circle cx="676" cy="650" r="12" fill="#ffffff"/>
-<circle cx="676" cy="650" r="12" fill="#0ca30c" fill-opacity="0.2" stroke="#0ca30c" stroke-width="2"/>
-</g>
-<path d="M689 650H708" fill="none" stroke="#b5b5a8" stroke-width="1.5" marker-end="url(#uapp-arrow)"/>
-<g><circle cx="722" cy="650" r="12" fill="#ffffff"/>
-<circle cx="722" cy="650" r="12" fill="#0ca30c" fill-opacity="0.2" stroke="#0ca30c" stroke-width="2"/>
-</g>
-<g><circle cx="722" cy="730" r="12" fill="#ffffff"/>
-<circle cx="722" cy="730" r="12" fill="#0ca30c" fill-opacity="0.2" stroke="#0ca30c" stroke-width="2"/>
-</g>
-</g>
-<g font-size="11.5" font-weight="600" fill="#0b0b0b" text-anchor="middle"><text x="630" y="292">A</text>
-<text x="630" y="393">A</text>
-<text x="630" y="494">A</text>
-<text x="676" y="494">A</text>
-<text x="676" y="654">A</text>
-<text x="676" y="574">A</text>
-<text x="722" y="654">A</text>
-<text x="722" y="734">A</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 749" role="img" aria-label="An application, from your computer to production" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<rect width="760" height="749" fill="#fff"/><rect x="548" y="70" width="200" height="671" rx="6" fill="#f1f1ee"/>
+<text x="24" y="28" font-size="17" font-weight="700" fill="#111">An application, from your computer to production</text>
+<text x="24" y="52" font-size="12" fill="#55544f">Durations: landing, commit 882d427, 24 December 2026. Total counted from the push, bb bp not measured.</text>
+<circle cx="34" cy="78" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="34" y="81.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">a</text><text x="50" y="82" font-size="12" fill="#55544f">work commit</text>
+<circle cx="142.6" cy="78" r="10" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="142.6" y="81.5" text-anchor="middle" font-size="11" font-weight="700" fill="#111">A</text><text x="158.6" y="82" font-size="12" fill="#55544f">commit to test</text>
+<circle cx="271.0" cy="78" r="10" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="271.0" y="81.5" text-anchor="middle" font-size="11" font-weight="700" fill="#111">A</text><text x="287.0" y="82" font-size="12" fill="#55544f">tested commit</text>
+<text x="94" y="116" text-anchor="end" font-size="12" font-weight="600" fill="#111">Duration</text>
+<text x="108" y="116" text-anchor="start" font-size="12" font-weight="600" fill="#111">Command or action</text>
+<text x="648" y="88" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111">Commits, by branch</text>
+<text x="576" y="108" text-anchor="middle" font-size="11.5" font-weight="600" fill="#111">local</text>
+<path d="M576 175V373" stroke="#c9c9c2" stroke-width="2"/>
+<text x="625" y="108" text-anchor="middle" font-size="11.5" font-weight="600" fill="#111">branch</text>
+<path d="M625 373V558" stroke="#c9c9c2" stroke-width="2"/>
+<text x="674" y="108" text-anchor="middle" font-size="11.5" font-weight="600" fill="#111">la</text>
+<path d="M674 558V684" stroke="#c9c9c2" stroke-width="2"/>
+<text x="720" y="108" text-anchor="middle" font-size="11.5" font-weight="600" fill="#111">main</text>
+<path d="M720 684V714" stroke="#c9c9c2" stroke-width="2"/>
+<rect x="24" y="649" width="512" height="84" rx="5" fill="#1f5fa8" fill-opacity="0.07"/>
+<rect x="24" y="248" width="512" height="329" rx="5" fill="#1f5fa8" fill-opacity="0.07"/>
+<rect x="24" y="140" width="512" height="84" rx="5" fill="#c2410c" fill-opacity="0.07"/>
+<rect x="24" y="126" width="512" height="30" rx="5" fill="#c2410c"/>
+<text x="36" y="146" font-size="14" font-weight="700" fill="#fff">Code<tspan dx="12" font-size="12.5" font-weight="700"></tspan></text>
+<text x="108" y="179" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">git commit</text>
+<text x="262" y="179" font-size="12" fill="#55544f">as you go</text>
+<text x="108" y="209" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb try</text>
+<text x="262" y="209" font-size="12" fill="#55544f">starts it locally, to try it</text>
+<rect x="24" y="234" width="512" height="30" rx="5" fill="#1f5fa8"/>
+<text x="36" y="254" font-size="14" font-weight="700" fill="#fff">Integrate<tspan dx="12" font-size="12.5" font-weight="400" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb claude-ship -m &quot;…&quot;</tspan></text>
+<text x="526" y="255" text-anchor="end" font-size="16" font-weight="700" fill="#fff">1 min 49</text>
+<text x="108" y="287" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">git rebase</text>
+<text x="262" y="287" font-size="12" fill="#55544f">on the latest la, if it moved</text>
+<text x="528" y="287" text-anchor="end" font-size="11.5" font-weight="700" fill="#c2410c">① new id</text>
+<text x="108" y="317" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb bp</text>
+<text x="262" y="317" font-size="12" fill="#55544f">fast tests; if they fail, nothing is sent</text>
+<text x="108" y="347" font-size="12.5" font-weight="600" fill="#111">squash</text>
+<text x="262" y="347" font-size="12" fill="#55544f">four commits into one, A</text>
+<text x="528" y="347" text-anchor="end" font-size="11.5" font-weight="700" fill="#c2410c">② new id</text>
+<text x="108" y="377" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">git push</text>
+<text x="262" y="377" font-size="12" fill="#55544f">and open a pull request</text>
+<text x="528" y="377" text-anchor="end" font-size="11.5" font-weight="700" fill="#0a7f0a">same id</text>
+<text x="94" y="408" text-anchor="end" font-size="15" font-weight="700" fill="#111">1 min 37</text>
+<text x="108" y="407" font-size="12.5" font-weight="600" fill="#111">GitHub checks</text>
+<text x="262" y="407" font-size="12" fill="#55544f">at the same time, on A</text>
+<text x="528" y="407" text-anchor="end" font-size="11.5" font-weight="700" fill="#0a7f0a">③ tested</text>
+<text x="94" y="438" text-anchor="end" font-size="12" font-weight="400" fill="#55544f">1 min 15</text>
+<text x="122" y="437" font-size="11.5" font-weight="400" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb gha</text>
+<rect x="262" y="424" width="126.5" height="18" rx="9" fill="#24292f"/><text x="325.25" y="437" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">Commit validation</text>
+<text x="94" y="462" text-anchor="end" font-size="12" font-weight="400" fill="#55544f">1 min 37</text>
+<text x="122" y="461" font-size="11.5" font-weight="400" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb audit</text>
+<rect x="262" y="448" width="48.5" height="18" rx="9" fill="#24292f"/><text x="286.25" y="461" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">Audit</text>
+<text x="94" y="486" text-anchor="end" font-size="12" font-weight="400" fill="#55544f">54 s</text>
+<text x="122" y="485" font-size="11.5" font-weight="400" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb vulns</text>
+<rect x="262" y="472" width="113.5" height="18" rx="9" fill="#24292f"/><text x="318.75" y="485" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">Vulnerabilities</text>
+<text x="94" y="510" text-anchor="end" font-size="12" font-weight="400" fill="#55544f">29 s</text>
+<text x="122" y="509" font-size="11.5" font-weight="400" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb links</text>
+<rect x="262" y="496" width="48.5" height="18" rx="9" fill="#24292f"/><text x="286.25" y="509" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">Links</text>
+<text x="94" y="534" text-anchor="end" font-size="12" font-weight="400" fill="#55544f">13 s</text>
+<text x="122" y="533" font-size="11.5" font-weight="400" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb deps-check</text>
+<rect x="262" y="520" width="165.5" height="18" rx="9" fill="#24292f"/><text x="344.75" y="533" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">Dependencies up to date</text>
+<text x="94" y="563" text-anchor="end" font-size="15" font-weight="700" fill="#111">10 s</text>
+<text x="108" y="562" font-size="12.5" font-weight="600" fill="#111">fast-forward</text>
+<text x="262" y="562" font-size="12" fill="#55544f">la moves to A, already tested</text>
+<text x="528" y="562" text-anchor="end" font-size="11.5" font-weight="700" fill="#0a7f0a">④ same id</text>
+<rect x="24" y="587" width="512" height="30" rx="5" fill="#c2410c"/>
+<text x="36" y="607" font-size="14" font-weight="700" fill="#fff">Try it on la, then approve<tspan dx="12" font-size="12.5" font-weight="700"></tspan></text>
+<rect x="24" y="635" width="512" height="30" rx="5" fill="#1f5fa8"/>
+<text x="36" y="655" font-size="14" font-weight="700" fill="#fff">Trigger release<tspan dx="12" font-size="12.5" font-weight="400" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb claude-promote</tspan></text>
+<text x="526" y="656" text-anchor="end" font-size="16" font-weight="700" fill="#fff">1 min 48</text>
+<text x="94" y="689" text-anchor="end" font-size="15" font-weight="700" fill="#111">16 s</text>
+<text x="108" y="688" font-size="12.5" font-weight="600" fill="#111">fast-forward</text>
+<text x="262" y="688" font-size="12" fill="#55544f">A is healthy on la: main moves</text>
+<text x="528" y="688" text-anchor="end" font-size="11.5" font-weight="700" fill="#0a7f0a">④ same id</text>
+<text x="94" y="719" text-anchor="end" font-size="15" font-weight="700" fill="#111">1 min 32</text>
+<text x="108" y="718" font-size="12.5" font-weight="600" fill="#111">deployment</text>
+<rect x="262" y="705" width="55" height="18" rx="9" fill="#24292f"/><text x="289.5" y="718" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">Deploy</text>
+<path d="M589 373H609" stroke="#333" stroke-width="1.6" marker-end="url(#f)"/>
+<path d="M638 558H658" stroke="#333" stroke-width="1.6" marker-end="url(#f)"/>
+<path d="M687 684H704" stroke="#333" stroke-width="1.6" marker-end="url(#f)"/>
+<circle cx="562.0" cy="175" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="562.0" y="178.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">a</text>
+<circle cx="576.0" cy="175" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="576.0" y="178.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">b</text>
+<circle cx="590.0" cy="175" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="590.0" y="178.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">c</text>
+<circle cx="555.0" cy="205" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="555.0" y="208.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">a</text>
+<circle cx="569.0" cy="205" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="569.0" y="208.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">b</text>
+<circle cx="583.0" cy="205" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="583.0" y="208.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">c</text>
+<circle cx="597.0" cy="205" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="597.0" y="208.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">d</text>
+<circle cx="555.0" cy="283" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="555.0" y="286.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">a’</text>
+<circle cx="569.0" cy="283" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="569.0" y="286.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">b’</text>
+<circle cx="583.0" cy="283" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="583.0" y="286.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">c’</text>
+<circle cx="597.0" cy="283" r="7" fill="#fff" stroke="#8a8a80" stroke-width="1.2"/><text x="597.0" y="286.5" text-anchor="middle" font-size="9" font-weight="400" fill="#111">d’</text>
+<rect x="565" y="333" width="22" height="20" rx="10" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="576" y="347" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="565" y="363" width="22" height="20" rx="10" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="576" y="377" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="614" y="363" width="22" height="20" rx="10" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="625" y="377" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="614" y="393" width="22" height="20" rx="10" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="625" y="407" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="614" y="548" width="22" height="20" rx="10" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="625" y="562" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="663" y="548" width="22" height="20" rx="10" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="674" y="562" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="663" y="592" width="22" height="20" rx="10" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="674" y="606" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="663" y="674" width="22" height="20" rx="10" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="674" y="688" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="709" y="674" width="22" height="20" rx="10" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="720" y="688" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="709" y="704" width="22" height="20" rx="10" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="720" y="718" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
 </svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 516" role="img" aria-label="Rebase and squash give a new id, fast-forward keeps the same one" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif"><defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs><rect width="760" height="516" fill="#fff"/><text x="395" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="#55544f">Before</text><text x="640" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="#55544f">After</text>
+<path d="M24 136H736" stroke="#ddd"/>
+<path d="M24 262H736" stroke="#ddd"/>
+<path d="M24 388H736" stroke="#ddd"/>
+<text x="24" y="38" font-size="12" font-weight="600" fill="#1f5fa8">As soon as it starts</text>
+<text x="24" y="60" font-size="15" font-weight="700" fill="#111">① Rebase</text><text x="24" y="80" font-size="12" fill="#55544f">main moved while you were working:</text><text x="24" y="96" font-size="12" fill="#55544f">your commits are replayed after it.</text><text x="24" y="118" font-size="12.5" font-weight="700" fill="#c2410c">New ids</text>
+<path d="M488 82H518" stroke="#333" stroke-width="1.8" marker-end="url(#f)"/>
+<path d="M330 64L380 64" stroke="#b5b5a8" stroke-width="2"/>
+<path d="M330 64L380 106" stroke="#b5b5a8" stroke-width="2"/>
+<path d="M380 106L430 106" stroke="#b5b5a8" stroke-width="2"/>
+<circle cx="330" cy="64" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="330" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#111">x</text>
+<circle cx="380" cy="64" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="380" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#111">y</text>
+<rect x="396" y="55" width="40" height="18" rx="4" fill="#1f5fa8"/><text x="416" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">main</text>
+<circle cx="380" cy="106" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="380" y="110" text-anchor="middle" font-size="12" font-weight="700" fill="#111">a</text>
+<circle cx="430" cy="106" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="430" y="110" text-anchor="middle" font-size="12" font-weight="700" fill="#111">b</text>
+<path d="M550 86L700 86" stroke="#b5b5a8" stroke-width="2"/>
+<circle cx="550" cy="86" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="550" y="90" text-anchor="middle" font-size="12" font-weight="700" fill="#111">x</text>
+<circle cx="600" cy="86" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="600" y="90" text-anchor="middle" font-size="12" font-weight="700" fill="#111">y</text>
+<circle cx="650" cy="86" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="650" y="90" text-anchor="middle" font-size="12" font-weight="700" fill="#111">a’</text>
+<circle cx="700" cy="86" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="700" y="90" text-anchor="middle" font-size="12" font-weight="700" fill="#111">b’</text>
+<rect x="580" y="48" width="40" height="18" rx="4" fill="#1f5fa8"/><text x="600" y="61" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">main</text>
+<text x="24" y="164" font-size="12" font-weight="600" fill="#1f5fa8">After the fast tests, before the push</text>
+<text x="24" y="186" font-size="15" font-weight="700" fill="#111">② Squash</text><text x="24" y="206" font-size="12" fill="#55544f">Your work commits become</text><text x="24" y="222" font-size="12" fill="#55544f">a single clean commit, called A.</text><text x="24" y="244" font-size="12.5" font-weight="700" fill="#c2410c">New id: A was never tested</text>
+<path d="M488 208H518" stroke="#333" stroke-width="1.8" marker-end="url(#f)"/>
+<path d="M330 212L430 212" stroke="#b5b5a8" stroke-width="2"/>
+<circle cx="330" cy="212" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="330" y="216" text-anchor="middle" font-size="12" font-weight="700" fill="#111">y</text>
+<circle cx="380" cy="212" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="380" y="216" text-anchor="middle" font-size="12" font-weight="700" fill="#111">a’</text>
+<circle cx="430" cy="212" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="430" y="216" text-anchor="middle" font-size="12" font-weight="700" fill="#111">b’</text>
+<rect x="310" y="174" width="40" height="18" rx="4" fill="#1f5fa8"/><text x="330" y="187" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">main</text>
+<path d="M580 212L640 212" stroke="#b5b5a8" stroke-width="2"/>
+<circle cx="580" cy="212" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="580" y="216" text-anchor="middle" font-size="12" font-weight="700" fill="#111">y</text>
+<circle cx="640" cy="212" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="640" y="216" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="560" y="174" width="40" height="18" rx="4" fill="#1f5fa8"/><text x="580" y="187" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">main</text>
+<text x="24" y="290" font-size="12" font-weight="600" fill="#1f5fa8">Once A is pushed on its ship/… branch</text>
+<text x="24" y="312" font-size="15" font-weight="700" fill="#111">③ Test A</text><text x="24" y="332" font-size="12" fill="#55544f">GitHub runs every check on A.</text><text x="24" y="348" font-size="12" fill="#55544f">main does not move yet.</text><text x="24" y="370" font-size="12.5" font-weight="700" fill="#0a7f0a">Same id: A is tested</text>
+<path d="M488 334H518" stroke="#333" stroke-width="1.8" marker-end="url(#f)"/>
+<path d="M350 338L410 338" stroke="#b5b5a8" stroke-width="2"/>
+<circle cx="350" cy="338" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="350" y="342" text-anchor="middle" font-size="12" font-weight="700" fill="#111">y</text>
+<circle cx="410" cy="338" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="410" y="342" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="330" y="300" width="40" height="18" rx="4" fill="#1f5fa8"/><text x="350" y="313" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">main</text>
+<path d="M580 338L640 338" stroke="#b5b5a8" stroke-width="2"/>
+<circle cx="580" cy="338" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="580" y="342" text-anchor="middle" font-size="12" font-weight="700" fill="#111">y</text>
+<circle cx="640" cy="338" r="13" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="640" y="342" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="560" y="300" width="40" height="18" rx="4" fill="#1f5fa8"/><text x="580" y="313" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">main</text>
+<text x="24" y="416" font-size="12" font-weight="600" fill="#1f5fa8">Once the checks are green</text>
+<text x="24" y="438" font-size="15" font-weight="700" fill="#111">④ Fast-forward</text><text x="24" y="458" font-size="12" fill="#55544f">main pointed to y, it now points to A.</text><text x="24" y="474" font-size="12" fill="#55544f">Nothing is copied.</text><text x="24" y="496" font-size="12.5" font-weight="700" fill="#0a7f0a">Same id: nothing to test again</text>
+<path d="M488 460H518" stroke="#333" stroke-width="1.8" marker-end="url(#f)"/>
+<path d="M350 464L410 464" stroke="#b5b5a8" stroke-width="2"/>
+<circle cx="350" cy="464" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="350" y="468" text-anchor="middle" font-size="12" font-weight="700" fill="#111">y</text>
+<circle cx="410" cy="464" r="13" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="410" y="468" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="330" y="426" width="40" height="18" rx="4" fill="#1f5fa8"/><text x="350" y="439" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">main</text>
+<path d="M580 464L640 464" stroke="#b5b5a8" stroke-width="2"/>
+<circle cx="580" cy="464" r="13" fill="#fff" stroke="#8a8a80" stroke-width="2"/><text x="580" y="468" text-anchor="middle" font-size="12" font-weight="700" fill="#111">y</text>
+<circle cx="640" cy="464" r="13" fill="#dff3df" stroke="#0a7f0a" stroke-width="2"/><text x="640" y="468" text-anchor="middle" font-size="12" font-weight="700" fill="#111">A</text>
+<rect x="620" y="426" width="40" height="18" rx="4" fill="#1f5fa8"/><text x="640" y="439" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">main</text>
+</svg>

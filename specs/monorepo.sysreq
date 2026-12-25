@@ -179,11 +179,13 @@ requirements "Propagation" scoped-to Propagation {
      main à défaut, n'avancer cette branche que sur le commit validé, et passer par une pull request si ce n'est pas main."
     priority must
 
-  REQ-PPG-006 "Tests avant le push" : event-driven
+  REQ-PPG-006 "Tests sur le poste sur demande" : event-driven
     source "AC-006-01"
-    :: "Une adaptation est toujours testée ; un simple ré-épinglage l'est sur demande, sa chaîne le testant de toute façon.
+    :: "La chaîne de chaque projet le teste sur sa branche avant que sa branche cible bouge (REQ-PPG-016), une adaptation
+        comprise : la tester aussi sur le poste faisait attendre tous les projets (monorepo#23). Hors de GitHub, aucune
+        chaîne ne le ferait.
         Le projet est testé dans une copie neuve, sans paquets npm : un projet qui en verrouille les reçoit d'abord"
-    "Quand un projet a une branche du nom de la modification, ou que l'option --check est donnée, le monorepo ne doit le
+    "Quand l'option --check est donnée, ou qu'un projet hors de GitHub a une branche du nom de la modification, le monorepo ne doit le
      pousser que si ses paquets npm, quand il a un package-lock.json, s'installent et si bb gha y réussit."
     priority must
 
@@ -271,6 +273,15 @@ requirements "Propagation" scoped-to Propagation {
         attendre GitHub ; ensemble, 4 secondes"
     "Quand une propagation commence, le monorepo doit lire en même temps les branches distantes de tous les projets
      autorisés."
+    priority should
+
+  REQ-PPG-018 "Projet par projet" : event-driven
+    depends-on REQ-PPG-001, REQ-PPG-004
+    source "AC-005-04 ; demande d'Anthony Caumond du 2026-12-25"
+    :: "Un changement de grande ampleur s'adapte et se vérifie projet par projet : tous à la fois, il y a trop à regarder.
+        Les autres gardent leurs épinglages, donc marchent encore"
+    "Quand l'option --only nomme des projets, le monorepo doit ne mettre à jour que ces projets, laisser de côté celui
+     dont une dépendance reste à mettre à jour, puis nommer les projets qui peuvent l'être ensuite."
     priority should
 }
 

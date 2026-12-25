@@ -192,6 +192,7 @@ product "monorepo" {
           AC-005-01 "Chaque consommateur est traité après tous ceux dont il dépend, et reçoit un seul commit"
           AC-005-02 "Les copies de travail et les branches locales ne sont pas touchées"
           AC-005-03 "Seuls les projets autorisés sont poussés, chacun sur sa branche cible"
+          AC-005-04 "Les consommateurs peuvent être mis à jour un par un, dans l'ordre des dépendances"
         }
       }
       US-006 "En tant que mainteneur, je veux qu'un consommateur que la modification casse ne soit pas poussé,
@@ -222,7 +223,7 @@ product "monorepo" {
   }
 
   risk "Propagation d'une modification cassante sans --check" {
-    statement "Sans --check, les projets sans branche d'adaptation sont poussés sans test local : seule leur chaîne d'intégration voit la casse, après le push"
+    statement "Sans --check, les projets sont poussés sur une branche sans test local : seule leur chaîne d'intégration voit la casse, après le push, et leur branche cible ne bouge pas"
     likelihood medium
     impact medium
     mitigation mitigate
