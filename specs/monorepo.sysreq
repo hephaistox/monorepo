@@ -165,7 +165,7 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-005 "Branche cible du projet" : event-driven
     source "AC-005-03"
     :: "Une application reçoit ses commits sur la, par une pull request, une fois ses contrôles réussis ; sa mise en
-        production, bb claude-promote, demande un accord. Les autres, bibliothèques comprises, les reçoivent sur main,
+        production, bb prod, demande un accord. Les autres, bibliothèques comprises, les reçoivent sur main,
         depuis une branche : arriver sur main met un site en ligne. La branche et la pull request, propres à GitHub,
         passent par les fonctions d'auto-build, testées là-bas"
     "Quand un projet est poussé, le monorepo doit le pousser sur la branche que resources/propagate.edn lui donne, ou sur
@@ -306,7 +306,7 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-021 "Site statique livré depuis son dossier" : ubiquitous
     depends-on REQ-PPG-004
     source "AC-005-03 ; auto-build:REQ-SHP-011 ; décision d'Anthony Caumond du 2026-12-25"
-    :: "Arriver sur main met un site en ligne : bb claude-ship le lance d'abord sur le poste. Les sites sont listés par
+    :: "Arriver sur main met un site en ligne : bb la le lance d'abord sur le poste. Les sites sont listés par
         :sites, dans resources/propagate.edn"
     "Le monorepo ne doit pousser aucun site statique, et doit nommer ceux qui sont en retard à la fin d'une propagation."
     priority must
@@ -399,9 +399,19 @@ requirements "Livraison" scoped-to Livraison {
     source "Constraint: Socle"
     :: "Décision d'Anthony Caumond du 2026-12-23 : on refait sur le poste, à l'identique, ce que fait GitHub. Un nouveau
         contrôle s'ajoute dans bb gha, jamais dans le workflow. Un commit est vérifié une fois, sur sa branche.
-        bb claude-ship enchaîne tout, de bb bp à main. Vérifiée hors test : lecture du workflow et de bb.edn"
+        bb la enchaîne tout, de bb bp à main. Vérifiée hors test : lecture du workflow et de bb.edn"
     "La chaîne du monorepo doit lancer tous ses contrôles par la seule tâche bb gha."
     priority must
+
+  REQ-LVR-004 "Version posée sur un commit de main" : event-driven
+    depends-on REQ-LVR-001
+    source "monorepo#27 ; auto-build:REQ-SHP-005"
+    :: "bb prod 1.2.3, du même nom que dans les autres projets. Tout commit de main est une version candidate : rien n'est
+        reconstruit ni testé de nouveau. La fonction d'auto-build, testée là-bas, refuse un commit hors de main ou non
+        validé, et une version qui existe déjà"
+    "Quand bb prod est lancée avec une version, le monorepo doit poser une étiquette de ce nom sur le commit courant, déjà
+     sur main et validé."
+    priority should
 }
 
 requirements "Documentation" scoped-to Documentation {

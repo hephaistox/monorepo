@@ -12,7 +12,7 @@
 
   By default, one wave: every project whose dependencies are up to date, all at once; run again, once they are tried, it
   does the next one. With `--sequence`, the waves follow each other to the last project. A static site is in none: it
-  is delivered from its directory, by `bb claude-ship`, that starts it on the computer before it goes online.
+  is delivered from its directory, by `bb la`, that starts it on the computer before it goes online.
 
   With `--branch <name>`, a project having that branch, the change itself or the adaptation a consumer needs, gets
   it rebased on its target branch before its pins; its chain tests it on its branch, as the others. With `--check`, every
@@ -540,7 +540,7 @@
           1)
       (some sites (cons source only))
       (do (errorln (uri-str (some sites (cons source only)))
-                   "is a static site: deliver it from its directory, by `bb claude-ship`")
+                   "is a static site: deliver it from its directory, by `bb la`")
           1)
       :else
       (let [{:keys [projects]
@@ -629,9 +629,8 @@
                            (str/join ", " (next-repos graph left)))))
           (when (seq sites-left)
             (normalln
-             (str
-              "Static sites, each from its directory, `bb deps` and `bb copy`, then `bb claude-ship`: "
-              (str/join ", " sites-left))))
+             (str "Static sites, each from its directory, `bb deps` and `bb copy`, then `bb la`: "
+                  (str/join ", " sites-left))))
           (when (and (empty? left) (empty? sites-left)) (normalln "Every project is up to date")))
         (if failed?
           (normalln

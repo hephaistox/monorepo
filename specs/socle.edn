@@ -264,7 +264,7 @@
    {:titre "Parcours de livraison commun"
     :statut :tenue
     :preuve
-    "Comparé le 2026-12-24 à la page. « Outillage » : bb try, bb bp (format, lint, test), bb claude-ship (un commit, une branche, main avancé sur ce commit), bb gha seul dans « Commit validation », protection de main, documentation. « Mises à jour automatiques » : « Dependencies » a ouvert la pull request 20, l'a vérifiée, puis a avancé main sur ce même commit (0e87cca)"
+    "Comparé le 2026-12-24 à la page. « Outillage » : bb local, bb bp (format, lint, test), bb la (un commit, une branche, main avancé sur ce commit), bb gha seul dans « Commit validation », protection de main, documentation. « Mises à jour automatiques » : « Dependencies » a ouvert la pull request 20, l'a vérifiée, puis a avancé main sur ce même commit (0e87cca)"
     :le "2026-12-24"
     :lu "2f87c9377b7a"}
    "REQ-MAJ-001"

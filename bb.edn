@@ -3,17 +3,12 @@
              "maven-central" {:url "https://repo1.maven.org/maven2/"}}
  :paths ["src"]
  :tasks
- {bp {:doc "Fast tests before pushing, run by claude-ship"
+ {:init (def path
+          "How a commit is delivered, read by la and prod"
+          {:kind :tool
+           :checks ["Commit validation" "Vulnerabilities" "Dependencies up to date"]})
+  bp {:doc "Fast tests before pushing, run by la"
       :task (do (shell "bb format") (shell "bb lint") (shell "bb test"))}
-  claude-ship
-  {:doc
-   "Deliver the work: one commit, tested, validated on a branch, then main moved to that very commit"
-   :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.ship :as ship]]
-   :task (System/exit
-          (ship/ship level1-header
-                     "."
-                     {:kind :tool
-                      :checks ["Commit validation" "Vulnerabilities" "Dependencies up to date"]}))}
   copy
   {:doc
    "Copy the files shared by the projects, listed in ext_src.edn, from the commit of auto-build bb.edn pins"
@@ -66,10 +61,18 @@
                                     "bb resources"
                                     "bb vulns"
                                     "bb docs"]))}
+  la
+  {:doc
+   "Deliver the work: one commit, tested, validated on a branch, then main moved to that very commit"
+   :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.ship :as ship]]
+   :task (System/exit (ship/ship level1-header "." path))}
   lint {:doc "Lint source code"
         :requires [[auto-build.tasks.lint :as task-lint] [auto-build.echo :refer [level1-header]]]
         :task (System/exit (or (task-lint/lint level1-header ["src" "test/unit"] "." (current-task))
                                0))}
+  local {:doc "Try by hand, before delivering: what propagate would push, without pushing"
+         :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
+         :task (System/exit (tp/run level1-header (concat *command-line-args* ["--dry-run"])))}
   pins-latest
   {:doc
    "References of monorepo target and its dependencies are moved to their latest local commit, or to the latest commit of their remote `main` with --remote."
@@ -80,6 +83,10 @@
    "References of monorepo target and its dependencies are moved to local version when needed (change in progress, commit not pushed, or one of their dependencies local), else pinned on their current commit; --all moves every one"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.local :as tl]]
    :task (tl/run level1-header *command-line-args*)}
+  prod {:doc
+        "Release: `bb prod 1.2.3` tags the current commit, already on main, validated and tried"
+        :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.ship :as ship]]
+        :task (System/exit (ship/promote level1-header "." path))}
   projects {:doc "List existing projects that are git repo"
             :requires [[tasks.projects :as tp] [auto-build.echo :refer [level1-header]]]
             :task (tp/print-repos level1-header)}
@@ -131,9 +138,6 @@
    "Check the work is over: nothing uncommitted, unpushed, no stray branch, issue or PR, the chain green"
    :requires [[auto-build.tasks.tidy :as build-tidy] [auto-build.echo :refer [level1-header]]]
    :task (System/exit (or (build-tidy/tidy level1-header "." "main" []) 0))}
-  try {:doc "Try by hand, before delivering: what propagate would push, without pushing"
-       :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
-       :task (System/exit (tp/run level1-header (concat *command-line-args* ["--dry-run"])))}
   vulns
   {:doc
    "Published vulnerabilities of the tools of the chain, of auto-build and of the third-party steps"

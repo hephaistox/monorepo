@@ -4,6 +4,7 @@
    [auto-build.echo            :refer [level1-header]]
    [auto-build.tasks.resources :as build-resources]
    [babashka.fs                :as fs]
+   [babashka.process           :as p]
    [clojure.edn                :as edn]
    [clojure.string             :as str]
    [clojure.test               :refer [deftest is testing]]
@@ -30,6 +31,23 @@
                 (re-seq #"(?m)^\s+(?:if )?bb ([a-z-]+)")
                 (map second)
                 set)))))
+
+;; The former names are written in two parts, for a search of them in the repository to find nothing
+(deftest delivery-tasks-test
+  (testing
+    "REQ-LVR-003, REQ-LVR-004: the path of a commit has the names of every project, and no former one"
+    (is (every? tasks ['local 'bp 'la 'prod]))
+    (is (not-any? tasks (map symbol ["try" (str "claude-" "ship") (str "claude-" "promote")]))))
+  (testing "REQ-LVR-004: without a version as 1.2.3, nothing is tagged"
+    (doseq [args [["prod"] ["prod" "v1"] ["prod" "1.2.3" "1.2.4"]]]
+      (let [{:keys [exit out err]} (apply p/shell
+                                          {:continue true
+                                           :out :string
+                                           :err :string}
+                                          "bb"
+                                          args)]
+        (is (not (zero? exit)) args)
+        (is (str/includes? (str out err) "A version is asked") args)))))
 
 (deftest pinned-tooling-test
   (testing

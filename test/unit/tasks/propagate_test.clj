@@ -383,7 +383,7 @@
         (is (= (remote-sha remotes "core" "main")
                (pin "opti" "deps.edn" 'com.github.hephaistox/core)))
         (testing "REQ-PPG-021: a late static site is told, and left as it is"
-          (is (str/includes? out "`bb claude-ship`: site"))
+          (is (str/includes? out "`bb la`: site"))
           (is (= site0 (remote-sha remotes "site" "main"))))))
     (testing "REQ-PPG-021: a static site is not pushed even when named"
       (let [out (propagate root ["tool" "--only" "site"])]
