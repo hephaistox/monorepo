@@ -56,7 +56,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Section | Rule | Requirements |
 | --- | --- | --- |
 | The main steps | The path depends on the kind of project changed | `socle:REQ-LIV-010` |
-| How long until production everywhere? | Every consumer gets the change, each one after its dependencies | `REQ-PPG-001`, `REQ-PPG-016` |
+| How long until production everywhere? | Every consumer gets the change, each one after its dependencies; those a same one unlocks are prepared together | `REQ-PPG-001`, `REQ-PPG-016`, `REQ-PPG-020` |
 | Automatic updates | Robots propose every week, and integrate by themselves once every check of the project succeeded | `auto-build:REQ-MNT-005`, `auto-build:REQ-MNT-012`, `socle:REQ-MAJ-001`, `socle:REQ-MAJ-002`, `socle:REQ-MAJ-005`, `socle:REQ-MAJ-006`, `auto-build:REQ-SOC-002` |
 | Automatic updates | A version waits 7 days, except for a security fix | `socle:REQ-MAJ-007`, `auto-build:REQ-MNT-022` |
 | Automatic updates | The validated commit is the one that arrives; if the branch moved, the update is rebased and validated again | `socle:REQ-MAJ-006`, `socle:REQ-MAJ-010`, `REQ-LVR-002` |
@@ -64,12 +64,14 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | A tested commit moves on unchanged; if the branch moved, it is rebased and tested again | `auto-build:REQ-SHP-003` |
 | The commands in detail | A commit is validated on a branch before reaching `main`, unchanged | `socle:REQ-DPT-010`, `socle:REQ-CHD-002`, `socle:REQ-CHD-015`, `auto-build:REQ-SHP-003` |
 | The commands in detail | GitHub refuses on `main` a commit that is not validated | `socle:REQ-DPT-009` |
-| The commands in detail | The documentation is published each time `main` changes | `socle:REQ-LIV-005`, `socle:REQ-LIV-006`, `REQ-DOC-001` |
+| The commands in detail | The documentation of the monorepo is published each time `main` changes | `socle:REQ-LIV-005`, `socle:REQ-LIV-006`, `REQ-DOC-001` |
 | The commands in detail | A change is validated on a branch, then `main` moves to that same commit | `auto-build:REQ-SHP-003`, `auto-build:REQ-MNT-031`, `socle:REQ-DPT-001` |
 | The commands in detail | Consumers pin the commit as soon as it is on its branch; each one moves only after its dependencies | `auto-build:REQ-MNT-032`, `REQ-PPG-016` |
-| The commands in detail | Project by project, only the named consumer moves, after those it depends on | `REQ-PPG-018` |
+| The commands in detail | A wave is every late project that waits for no other one; `--sequence` does all the waves | `REQ-PPG-019`, `REQ-PPG-022` |
+| The commands in detail | With `--only`, only the named consumer moves, after those it depends on | `REQ-PPG-018` |
+| The commands in detail | A static site is in no wave: it is delivered from its folder | `REQ-PPG-021`, `auto-build:REQ-SHP-011` |
 | The commands in detail | A candidate only comes from a validated commit, and nothing in the repository blocks it | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-SHP-005` |
-| The commands in detail | The documentation is published as soon as the release candidate | `socle:REQ-BIB-012`, `auto-build:REQ-DOC-010` |
+| The commands in detail | The documentation of a library is published each time `main` changes, and nothing waits for it | `socle:REQ-BIB-012`, `auto-build:REQ-DOC-010` |
 | The commands in detail | Each consumer is pinned on the commit and tested, an adaptation too, on its branch, before its main branch moves | `socle:REQ-BIB-006`, `REQ-PPG-001`, `REQ-PPG-002`, `REQ-PPG-005`, `REQ-PPG-006`, `REQ-PPG-008`, `REQ-PPG-013` |
 | The commands in detail | The final version waits until every consumer has validated this commit on its `main` | `socle:REQ-BIB-009`, `socle:REQ-BIB-016`, `auto-build:REQ-PUB-012`, `auto-build:REQ-PUB-013` |
 | The commands in detail | The final tag is put on the commit that was tried, and never changes | `socle:REQ-BIB-010`, `socle:REQ-BIB-011`, `auto-build:REQ-PUB-008`, `auto-build:REQ-PUB-012` |

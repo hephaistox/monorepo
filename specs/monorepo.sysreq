@@ -105,13 +105,6 @@ requirements "Bascule entre local et publié" scoped-to Bascule {
      le déclarer."
     priority must
 
-  REQ-BAS-010 "Déclaration des dossiers manquants" : event-driven
-    source "AC-004-01"
-    :: "auto-core est dans auto_core"
-    "Quand on demande de déclarer les dossiers d'un projet, le monorepo doit écrire celui de chaque dépendance qui n'en
-     a pas, quand un seul dossier voisin porte son nom, et signaler les autres."
-    priority should
-
   REQ-BAS-011 "Sous-projets jamais épinglés" : ubiquitous
     source "Constraint: Dépôts indépendants"
     :: "Un sous-projet est au même commit que le projet qui le contient : l'épingler le ferait diverger de lui"
@@ -237,7 +230,7 @@ requirements "Propagation" scoped-to Propagation {
     source "AC-007-03"
     :: "Une réponse que GitHub ne donne pas n'est pas un résultat : elle est redemandée. La documentation suit un commit
         sans rien retenir : ni sa durée ni son échec ne comptent (décision d'Anthony Caumond du 2026-12-26 ; socle:REQ-BIB-012)"
-    "Quand l'option --watch est donnée, le monorepo doit attendre au plus 40 minutes la fin des chaînes d'intégration
+    "Quand une propagation a poussé des commits, le monorepo doit attendre au plus 40 minutes la fin des chaînes d'intégration
      des commits poussés, publication de la documentation exceptée, et rendre un code d'échec si l'une échoue ou n'est pas terminée."
     priority could
 
@@ -284,6 +277,39 @@ requirements "Propagation" scoped-to Propagation {
     "Quand l'option --only nomme des projets, le monorepo doit ne mettre à jour que ces projets, laisser de côté celui
      dont une dépendance reste à mettre à jour, puis nommer les projets qui peuvent l'être ensuite."
     priority should
+
+  REQ-PPG-019 "Une vague à la fois" : event-driven
+    depends-on REQ-PPG-001
+    source "AC-005-04 ; décision d'Anthony Caumond du 2026-12-25"
+    :: "Une vague réunit tous les projets dont les dépendances sont à jour : rien ne justifie de les faire attendre. Elle se
+        vérifie avant la suivante, qui part par la même commande"
+    "Quand une propagation est lancée sans l'option --sequence ni l'option --only, le monorepo doit mettre à jour d'un coup
+     tous les projets en retard dont aucune dépendance ne l'est, puis nommer ceux de la vague suivante."
+    priority must
+
+  REQ-PPG-022 "Toutes les vagues à la suite" : event-driven
+    depends-on REQ-PPG-016, REQ-PPG-019
+    source "AC-005-01 ; décision d'Anthony Caumond du 2026-12-25"
+    :: "Un petit changement, sans rien à vérifier entre deux vagues"
+    "Quand l'option --sequence est donnée, le monorepo doit enchaîner les vagues jusqu'au dernier projet."
+    priority should
+
+  REQ-PPG-020 "Projets préparés ensemble" : event-driven
+    depends-on REQ-PPG-001
+    source "AC-005-01 ; décision d'Anthony Caumond du 2026-12-25 ; monorepo#22"
+    :: "Préparés l'un après l'autre, tous les projets attendaient le premier. Avec --check, chacun est testé sur le poste :
+        ensemble, leurs tests se gêneraient"
+    "Quand un projet est préparé, le monorepo doit préparer en même temps tous ceux qui n'attendaient que lui, sauf si
+     l'option --check est donnée."
+    priority should
+
+  REQ-PPG-021 "Site statique livré depuis son dossier" : ubiquitous
+    depends-on REQ-PPG-004
+    source "AC-005-03 ; auto-build:REQ-SHP-011 ; décision d'Anthony Caumond du 2026-12-25"
+    :: "Arriver sur main met un site en ligne : bb claude-ship le lance d'abord sur le poste. Les sites sont listés par
+        :sites, dans resources/propagate.edn"
+    "Le monorepo ne doit pousser aucun site statique, et doit nommer ceux qui sont en retard à la fin d'une propagation."
+    priority must
 }
 
 requirements "Outillage" scoped-to Outillage {
@@ -293,7 +319,7 @@ requirements "Outillage" scoped-to Outillage {
     source "Constraint: Outillage au commit épinglé"
     :: "Décision d'Anthony Caumond du 2026-12-24 : la racine suit les mêmes règles que les autres projets. Le dossier voisin
         auto_build est une copie de travail : en retard ou en cours de modification, elle casserait les tâches de la
-        racine. babashka récupère à part le commit épinglé. bb local, bb latest, bb status et bb propagate agissent, eux,
+        racine. babashka récupère à part le commit épinglé. bb pins-local, bb pins-latest, bb status et bb propagate agissent, eux,
         sur les dossiers voisins"
     "Le monorepo doit exécuter ses tâches avec l'auto-build du commit qu'épingle son bb.edn, quel que soit l'état du
      dossier voisin auto_build."

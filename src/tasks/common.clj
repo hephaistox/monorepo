@@ -64,7 +64,7 @@
 
 (def missing-dir-msg
   "Tells how to declare the directory of a dependency."
-  "add its `:hephaistox/dir`, e.g. with `bb dirs <project>`")
+  "add its `:hephaistox/dir` in `deps.edn`, e.g. `\"../auto_core\"`")
 
 (defn local-root
   "The `:local/root` of a dependency of `local-app-dir` whose directory is `dir`, both relative to the monorepo root."

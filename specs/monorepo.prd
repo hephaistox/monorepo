@@ -165,7 +165,6 @@ product "monorepo" {
       US-004 "En tant que mainteneur, je veux que le dossier de chaque dépendance soit déclaré,
               afin que la bascule n'ait rien à deviner." {
         acceptance-criteria {
-          AC-004-01 "Les dossiers manquants sont trouvés et écrits quand un seul convient"
           AC-004-02 "Une dépendance sans dossier déclaré n'est jamais basculée en local"
         }
       }
@@ -182,7 +181,7 @@ product "monorepo" {
     advances "Projets alignés"
     tested-by "Une propagation en une commande garde les projets alignés"
     non-goals {
-      "Attendre la chaîne d'intégration d'un projet avant de passer au suivant — l'option --watch ne l'attend qu'à la fin"
+      "Attendre la chaîne d'intégration d'un projet avant de passer au suivant — la commande les attend toutes à la fin"
       "Résoudre un conflit — le projet est laissé tel quel, et signalé"
     }
     stories {
@@ -192,7 +191,7 @@ product "monorepo" {
           AC-005-01 "Chaque consommateur est traité après tous ceux dont il dépend, et reçoit un seul commit"
           AC-005-02 "Les copies de travail et les branches locales ne sont pas touchées"
           AC-005-03 "Seuls les projets autorisés sont poussés, chacun sur sa branche cible"
-          AC-005-04 "Les consommateurs peuvent être mis à jour un par un, dans l'ordre des dépendances"
+          AC-005-04 "Les consommateurs peuvent être mis à jour vague par vague, ou un par un, dans l'ordre des dépendances"
         }
       }
       US-006 "En tant que mainteneur, je veux qu'un consommateur que la modification casse ne soit pas poussé,
@@ -208,7 +207,7 @@ product "monorepo" {
         acceptance-criteria {
           AC-007-01 "Un essai montre les commits sans rien pousser"
           AC-007-02 "Le bilan dit ce qui est poussé, laissé de côté, et pourquoi"
-          AC-007-03 "Sur demande, la commande attend le résultat des chaînes d'intégration"
+          AC-007-03 "La commande attend, à la fin, le résultat des chaînes d'intégration"
         }
       }
     }

@@ -161,7 +161,7 @@
     (testing
       "REQ-PPG-001 to REQ-PPG-005: a change on the local main of a project is pushed, then each consumer gets its pins in one commit"
       (let [core1 (commit! (fs/path root "lib_core") {"src.clj" "(ns a)"} "change")
-            out (propagate root ["lib_core"])
+            out (propagate root ["lib_core" "--sequence"])
             web1 (remote-sha remotes "lib_web" "main")]
         (is (str/includes? out ":exit 0") out)
         (is (str/includes? out "lib_core → lib_web → landing") "Layers of the topological order")
@@ -191,7 +191,7 @@
                  "adapt")
         (git web-dir "switch" "-q" "main")
         (let [core2 (commit! (fs/path root "lib_core") {"src.clj" "(ns b)"} "change 2")
-              out (propagate root ["lib_core" "--branch" "adapt"])]
+              out (propagate root ["lib_core" "--sequence" "--branch" "adapt"])]
           (is (str/includes? out ":exit 1") out)
           (is (= core2 (remote-sha remotes "lib_core" "main")))
           (is (= web1 (remote-sha remotes "lib_web" "main")) "lib_web keeps its former pins")
@@ -214,7 +214,7 @@
           "tool/package.json" "{\"name\":\"tool\",\"version\":\"1.0.0\"}"}
          "tests fixed, that need an npm package")
         (git web-dir "switch" "-q" "main")
-        (let [out (propagate root ["lib_core" "--branch" "adapt"])]
+        (let [out (propagate root ["lib_core" "--sequence" "--branch" "adapt"])]
           (is (str/includes? out ":exit 0") out)
           (is (= "yes" (git (fs/path remotes "lib_web.git") "show" "main:adapted.txt")))
           (is (= core2 (core-pin "lib_web" "main" "sub/deps.edn")))
@@ -336,7 +336,7 @@
         (is (= 1 (count-commits remotes "core" core0 "main")))
         (is (= opti0 (remote-sha remotes "opti" "main")))
         (is (= site0 (remote-sha remotes "site" "main")))
-        (is (str/includes? out "Can be updated now: opti, site"))))
+        (is (str/includes? out "by the same command: opti, site"))))
     (testing "REQ-PPG-018: then the next ones, until all are up to date"
       (let [out (propagate root ["tool" "--only" "opti" "--only" "site"])]
         (is (str/includes? out ":exit 0") out)
@@ -348,10 +348,94 @@
       (is (str/includes? (propagate root ["tool" "--only" "cor"]) ":exit 1")))
     (fs/delete-tree tmp)))
 
+(deftest wave-test
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        remotes (fs/path tmp "remotes")
+        _ (fs/create-dirs root)
+        _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
+        _ (write-files root
+                       {"resources/propagate.edn" {:projects ["tool" "core" "watcher" "opti" "site"]
+                                                   :sites ["site"]}})
+        tool0 (repo! root remotes "tool" {"deps.edn" {}})
+        tool-pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
+        core0 (repo! root remotes "core" {"bb.edn" tool-pin})
+        _ (repo! root remotes "watcher" {"bb.edn" tool-pin})
+        opti0 (repo! root
+                     remotes
+                     "opti"
+                     {"bb.edn" tool-pin
+                      "deps.edn" {:deps {'com.github.hephaistox/core {:git/sha core0
+                                                                      :hephaistox/dir "../core"}}}})
+        site0 (repo! root remotes "site" {"bb.edn" tool-pin})
+        tool1 (commit! (fs/path root "tool") {"src.clj" "(ns a)"} "change")
+        pin #(get-in (remote-edn remotes %1 "main" %2) [:deps %3 :git/sha])]
+    (testing "REQ-PPG-019: every project that waits for no other one goes at once, then it stops"
+      (let [out (propagate root ["tool"])]
+        (is (str/includes? out ":exit 0") out)
+        (is (= [tool1 tool1]
+               (map #(pin % "bb.edn" 'com.github.hephaistox/tool) ["core" "watcher"])))
+        (is (= opti0 (remote-sha remotes "opti" "main")))
+        (is (str/includes? out "by the same command: opti"))))
+    (testing "REQ-PPG-019: run again, it does the next wave"
+      (let [out (propagate root ["tool"])]
+        (is (str/includes? out ":exit 0") out)
+        (is (= (remote-sha remotes "core" "main")
+               (pin "opti" "deps.edn" 'com.github.hephaistox/core)))
+        (testing "REQ-PPG-021: a late static site is told, and left as it is"
+          (is (str/includes? out "`bb claude-ship`: site"))
+          (is (= site0 (remote-sha remotes "site" "main"))))))
+    (testing "REQ-PPG-021: a static site is not pushed even when named"
+      (let [out (propagate root ["tool" "--only" "site"])]
+        (is (str/includes? out ":exit 1") out)
+        (is (= site0 (remote-sha remotes "site" "main")))))
+    (fs/delete-tree tmp)))
+
+(deftest prepare-all-test
+  (let [graph {"core" #{"build"}
+               "vigie" #{"build"}
+               "opti" #{"core"}
+               "agora" #{"core"}}
+        order ["build" "core" "vigie" "agora" "opti"]]
+    (testing "REQ-PPG-020: the projects a same one unlocks are prepared at the same time, after it"
+      (let [first-wave (java.util.concurrent.CountDownLatch. 2)
+            second-wave (java.util.concurrent.CountDownLatch. 2)
+            meet #(do (.countDown %) (.await % 5 java.util.concurrent.TimeUnit/SECONDS))
+            results (atom nil)
+            out (with-out-str (reset! results (sut/prepare-all
+                                               graph
+                                               order
+                                               true
+                                               (fn [repo ups]
+                                                 (print (str "<" repo))
+                                                 (let [met (case repo
+                                                             ("core" "vigie") (meet first-wave)
+                                                             ("opti" "agora") (meet second-wave)
+                                                             true)]
+                                                   (print (str repo ">"))
+                                                   [met (set (keys ups))])))))]
+        (is (= {"build" [true #{}]
+                "core" [true #{"build"}]
+                "vigie" [true #{"build"}]
+                "opti" [true #{"core"}]
+                "agora" [true #{"core"}]}
+               @results))
+        (is (every? #(str/includes? out (str "<" % % ">")) order)
+            "The output of a project is not mixed with the others")))
+    (testing "REQ-PPG-020: tested on this computer, they are prepared one after the other"
+      (let [busy (atom 0)
+            most (atom 0)]
+        (sut/prepare-all
+         graph
+         order
+         false
+         (fn [_ _] (swap! most max (swap! busy inc)) (Thread/sleep 5) (swap! busy dec)))
+        (is (= 1 @most))))))
+
 (deftest configuration-test
-  (let [{:keys [projects checks target-branches]} (sut/read-config ".")]
+  (let [{:keys [projects checks target-branches sites]} (sut/read-config ".")]
     (testing "REQ-PPG-005: every project has the checks its target branch waits for, a library too"
-      (is (every? (set projects) (concat (keys checks) (keys target-branches))))
+      (is (every? (set projects) (concat (keys checks) (keys target-branches) sites)))
       (is (every? checks projects)))
     (testing "REQ-PPG-005: the branch proposing a commit to main tells the checks where it goes"
       (is (= "ship/propagate-auto_build" (sut/proposal-branch "auto_build" "main")))
@@ -639,7 +723,7 @@
                                      "new.txt" "new"})))
                    (let [state #(mapv (fn [n] (local-state (fs/path root n))) (rest names))
                          before (state)
-                         out (propagate root ["lib_p0"])]
+                         out (propagate root ["lib_p0" "--sequence"])]
                      (and (str/includes? out ":exit 0")
                           (= before (state))
                           (every? (fn [[n sha]]

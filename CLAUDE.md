@@ -18,5 +18,5 @@ Règles :
   chaîne verte (REQ-LVR-001).
 
 Pièges :
-- `bb local` et `bb latest` réécrivent tout le fichier ; `bb format` dans le projet ramène le diff aux épinglages.
+- `bb pins-local` et `bb pins-latest` réécrivent tout le fichier ; `bb format` dans le projet ramène le diff aux épinglages.
 - zprint échoue dans un dossier sans `.zprintrc` au-dessus de lui.

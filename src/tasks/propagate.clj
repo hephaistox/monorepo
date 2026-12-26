@@ -5,18 +5,22 @@
   Each project is checked out in a worktree of its target branch on its remote, in a temporary directory laid out as
   the monorepo: the local checkouts and their branches are never touched. A project gets its hephaistox
   dependencies pinned on the commit just pushed by the projects it depends on, its shared files copied from them
-  (`ext_src.edn`), one commit, then a push on a branch of its own, with a pull request for an application. Nothing is
-  waited for meanwhile: every project is checked at the same time. Then each target branch, `main`, or `la` for an
+  (`ext_src.edn`), one commit, then a push on a branch of its own, with a pull request for an application. It is prepared
+  as soon as those it depends on are, with the others, and every project is checked at the same time. Then each target branch, `main`, or `la` for an
   application, moves to that very commit once its checks succeeded and its dependencies moved. Never changed, a commit
   is pinned before its delivery ends. One that fails stays on its branch, and so do those depending on it.
+
+  By default, one wave: every project whose dependencies are up to date, all at once; run again, once they are tried, it
+  does the next one. With `--sequence`, the waves follow each other to the last project. A static site is in none: it
+  is delivered from its directory, by `bb claude-ship`, that starts it on the computer before it goes online.
 
   With `--branch <name>`, a project having that branch, the change itself or the adaptation a consumer needs, gets
   it rebased on its target branch before its pins; its chain tests it on its branch, as the others. With `--check`, every
   project is tested locally first (`bb gha`, after `npm ci` for a project with npm packages) and pushed only when its
   tests pass; so is an adaptation in a project out of github, that no chain tests. A project not pushed keeps
   its former pins, so it still works; the projects depending on it are skipped. With `--except <project>`, that project
-  is left alone, as one not allowed. With `--only <project>`, only that project follows, once those it depends on did;
-  the next ones that can are told."
+  is left alone, as one not allowed. With `--only <project>`, only that project follows, once those it depends on did. The chains of the
+  commits pushed are awaited at the end."
   (:require
    [auto-build.project.cfg-mgt   :refer [extract-project local-repos]]
    [auto-build.project.deps      :as pd]
@@ -56,7 +60,8 @@
 
 (def config-file
   "The projects `bb propagate` may push to, `:projects`, all the repos of the monorepo when absent, and the branch
-  each one receives its commits on, `:target-branches`, `main` for a project not listed."
+  each one receives its commits on, `:target-branches`, `main` for a project not listed. `:sites` are the projects
+  delivered from their directory only."
   "resources/propagate.edn")
 
 (defn read-config
@@ -383,18 +388,41 @@
   [graph late]
   (sort (filter #(empty? (set/intersection (set (get graph %)) (disj late %))) late)))
 
-(defn- pins-move?
-  "Is a pin of `repo` behind the heads of `projects`? Its worktree is left as it was."
+(defn- late?
+  "Has `repo` a pin behind the heads of `projects`, or an adaptation to deliver? Its worktree is left as it was."
   [printers projects repo]
-  (let [quiet (assoc printers :normalln (constantly nil) :errorln (constantly nil))
+  (let [{:keys [dir base]} (get projects repo)
+        quiet (assoc printers :normalln (constantly nil) :errorln (constantly nil))
         moved (pin-project! quiet projects repo)]
-    (git! (get-in projects [repo :dir]) "reset" "-q" "--hard")
-    (boolean (seq moved))))
+    (git! dir "reset" "-q" "--hard")
+    (boolean (or (seq moved) (not= base (head dir))))))
 
 (defn- blocking
   "The first repo among those `repo` depends on in `graph` whose `results` stop it."
   [graph results repo]
   (some #(when (#{:failed :skipped} (get-in results [% :status])) %) (get graph repo)))
+
+(defn prepare-all
+  "The result of `(prepare! repo results)` for each repo of `order`, `results` being those of the repos of `graph` it
+  depends on, prepared before it. The others are prepared at the same time, when `together?`; the output of each one is
+  then printed at once, when it ends."
+  [graph order together? prepare!]
+  (let [lock (Object.)
+        run (fn [ends repo]
+              (let [ups
+                    (into {} (keep (fn [r] (when-let [e (get ends r)] [r @e]))) (get graph repo))]
+                (if together?
+                  (let [out (java.io.StringWriter.)
+                        result (binding [*out* out] (prepare! repo ups))]
+                    (locking lock (print (str out)) (flush))
+                    result)
+                  (prepare! repo ups))))
+        ends (reduce
+              (fn [ends repo]
+                (assoc ends repo (if together? (future (run ends repo)) (delay (run ends repo)))))
+              {}
+              order)]
+    (into {} (map (fn [repo] [repo @(get ends repo)])) order)))
 
 (defn deliver-proposals
   "Ends the `:proposed` ones of `results` (`{repo result}`), all at the same time, each after the repos of `graph` it
@@ -485,7 +513,7 @@
       (#{"--except" "-e"} a) (recur (rest more) (update res :except (fnil conj #{}) (first more)))
       (#{"--only" "-o"} a) (recur (rest more) (update res :only (fnil conj #{}) (first more)))
       (= "--dry-run" a) (recur more (assoc res :dry-run? true))
-      (#{"--watch" "-w"} a) (recur more (assoc res :watch? true))
+      (#{"--sequence" "-s"} a) (recur more (assoc res :sequence? true))
       :else (recur more (update res :projects (fnil conj []) a)))))
 
 (defn propagate
@@ -494,7 +522,7 @@
     :as printers}
    root
    source
-   {:keys [branch watch? except only]
+   {:keys [branch except only sequence? check?]
     :as opts}]
   (let [config (read-config root)
         opts (assoc opts :checks (:checks config))
@@ -502,54 +530,68 @@
                             (or (nil? (:projects config)) (some #{%} (:projects config))))
                       (local-repos root))
         unknown (first (remove (set repos) (concat [source] except only)))
+        sites (set (:sites config))
         absent (remove (set (concat repos except)) (:projects config))
         repos (remove (set except) repos)]
-    (if (or unknown (contains? except source) (some (set except) only))
+    (cond
+      (or unknown (contains? except source) (some (set except) only))
       (do (errorln "Unknown project" (uri-str (or unknown source))
                    "- choose one among:" (str/join ", " repos))
           1)
+      (some sites (cons source only))
+      (do (errorln (uri-str (some sites (cons source only)))
+                   "is a static site: deliver it from its directory, by `bb claude-ship`")
+          1)
+      :else
       (let [{:keys [projects]
              :as tree}
             (make-tree printers root config repos source branch)
             graph (into {} (for [r (keys projects)] [r (upstreams printers projects r)]))
-            plan (layers graph (downstream graph source))
-            late (when only
-                   (late-repos graph
-                               #(pins-move? printers projects %)
-                               (remove #{source} (apply concat plan))))
-            order (cond->> (apply concat plan)
-                    only (filter (conj only source)))
+            followers (downstream graph source)
+            plan (layers graph (remove sites followers))
+            lates (->> (disj followers source)
+                       (mapv (fn [r] (future (when (late? printers projects r) r))))
+                       (into #{} (keep deref)))
+            late (into #{} (remove sites) (late-repos graph lates followers))
+            chosen (cond
+                     only (conj only source)
+                     sequence? (set (apply concat plan))
+                     :else (conj (set (next-repos graph late)) source))
+            order (filter chosen (apply concat plan))
             _ (title "Propagation of" source)
             ;; told, not failing: a project can be allowed and not cloned on this computer
             _ (when (seq absent)
                 (errorln "Not cloned here, they keep their pins:" (str/join ", " absent)))
             _ (normalln "Layers:" (str/join " → " (map #(str/join ", " %) plan)))
-            results
-            (reduce
-             (fn [results repo]
-               (subtitle (format "%s (%s)" repo (get-in projects [repo :target])))
-               (let [blocked (blocking graph results repo)
-                     awaited (first (sort (set/intersection (set (get graph repo))
-                                                            (set/difference (set late) only))))
-                     result (cond
-                              blocked {:status :skipped
-                                       :reason (format "`%s` is not pushed" blocked)}
-                              awaited {:status :skipped
-                                       :reason (format "`%s` has to be updated first" awaited)}
-                              :else (try (process-project printers projects repo source opts)
-                                         (catch Exception e
-                                           {:status :failed
-                                            :reason (ex-message e)})))]
-                 (case (:status result)
-                   :pushed (normalln "Pushed" (uri-str (subs (:sha result) 0 7)))
-                   :proposed (normalln "Proposed" (uri-str (subs (:sha result) 0 7))
-                                       "on" (uri-str (get-in result [:proposal :branch])))
-                   :up-to-date (normalln "Already up to date")
-                   :dry-run (normalln "Not pushed (--dry-run)")
-                   (errorln (name (:status result)) "-" (:reason result)))
-                 (assoc results repo result)))
-             {}
-             order)
+            _ (normalln "Now:" (str/join ", " order))
+            results (prepare-all
+                     graph
+                     order
+                     ;; their tests would share the computer
+                     (not check?)
+                     (fn [repo results]
+                       (subtitle (format "%s (%s)" repo (get-in projects [repo :target])))
+                       (let [blocked (blocking graph results repo)
+                             awaited (first (sort (set/intersection (set (get graph repo))
+                                                                    (set/difference late chosen))))
+                             result
+                             (cond
+                               blocked {:status :skipped
+                                        :reason (format "`%s` is not pushed" blocked)}
+                               awaited {:status :skipped
+                                        :reason (format "`%s` has to be updated first" awaited)}
+                               :else (try (process-project printers projects repo source opts)
+                                          (catch Exception e
+                                            {:status :failed
+                                             :reason (ex-message e)})))]
+                         (case (:status result)
+                           :pushed (normalln "Pushed" (uri-str (subs (:sha result) 0 7)))
+                           :proposed (normalln "Proposed" (uri-str (subs (:sha result) 0 7))
+                                               "on" (uri-str (get-in result [:proposal :branch])))
+                           :up-to-date (normalln "Already up to date")
+                           :dry-run (normalln "Not pushed (--dry-run)")
+                           (errorln (name (:status result)) "-" (:reason result)))
+                         result)))
             _ (when (some #(= :proposed (:status %)) (vals results))
                 (subtitle "Delivery, each once its checks succeeded and its dependencies moved"))
             results (deliver-proposals graph
@@ -578,24 +620,29 @@
         (doseq [[repo {:keys [status reason]}] results
                 :when (#{:failed :skipped} status)]
           (errorln (format "%-10s %s: %s" repo (name status) reason)))
-        (when only
-          (let [left
-                (into #{} (remove #(#{:pushed :up-to-date} (get-in results [% :status]))) late)]
-            (normalln (if (seq left)
-                        (str "Can be updated now: " (str/join ", " (next-repos graph left)))
-                        "Every project is up to date"))))
+        (let [left (into #{}
+                         (remove #(#{:pushed :up-to-date :dry-run} (get-in results [% :status])))
+                         late)
+              sites-left (sort (filter sites lates))]
+          (when (seq left)
+            (normalln (str "Next, once these are tried, by the same command: "
+                           (str/join ", " (next-repos graph left)))))
+          (when (seq sites-left)
+            (normalln
+             (str
+              "Static sites, each from its directory, `bb deps` and `bb copy`, then `bb claude-ship`: "
+              (str/join ", " sites-left))))
+          (when (and (empty? left) (empty? sites-left)) (normalln "Every project is up to date")))
         (if failed?
           (normalln
            "Worktrees kept in"
            (uri-str (:dir tree))
            "- once looked at, remove them with `git worktree remove --force <dir>` in each repo")
           (remove-tree tree))
-        (if (and (not failed?) (or (not watch?) (empty? pushed) (watch-runs printers pushed)))
-          0
-          1)))))
+        (if (and (not failed?) (or (not-any? :gh pushed) (watch-runs printers pushed))) 0 1)))))
 
 (defn run
-  "`bb propagate <project> [--branch <name>] [--except <project>] [--only <project>] [--check] [--dry-run] [--watch]`."
+  "`bb propagate <project> [--sequence] [--branch <name>] [--except <project>] [--only <project>] [--check] [--dry-run]`."
   [{:keys [errorln]
     :as printers}
    cli-args]
@@ -606,5 +653,5 @@
       (propagate printers "." (first projects) opts)
       (do
         (errorln
-         "Usage: bb propagate <project> [--branch <name>] [--except <project>] [--only <project>] [--check] [--dry-run] [--watch]")
+         "Usage: bb propagate <project> [--sequence] [--branch <name>] [--except <project>] [--only <project>] [--check] [--dry-run]")
         2))))

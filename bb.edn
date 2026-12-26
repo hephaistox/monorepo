@@ -5,11 +5,6 @@
  :tasks
  {bp {:doc "Fast tests before pushing, run by claude-ship"
       :task (do (shell "bb format") (shell "bb lint") (shell "bb test"))}
-  claude-propagate
-  {:doc
-   "Pins a project, by its last commit of main, in every project depending on it, all checked at the same time on a branch; then moves main, or la for an application, to each validated commit, after its dependencies; --except <project> leaves one alone, --only <project> updates that one only; follows their tests"
-   :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
-   :task (System/exit (tp/run level1-header (concat *command-line-args* ["--watch"])))}
   claude-ship
   {:doc
    "Deliver the work: one commit, tested, validated on a branch, then main moved to that very commit"
@@ -45,11 +40,6 @@
    :requires [[auto-build.echo :refer [level1-header]]
               [auto-build.tasks.maintenance :as maintenance]]
    :task (System/exit (or (maintenance/check level1-header ".") 0))}
-  dirs
-  {:doc
-   "Declares the :hephaistox/dir of the deps of monorepo target and its dependencies lacking it, found by a search of their sibling repo"
-   :requires [[auto-build.echo :refer [level1-header]] [tasks.dirs :as td]]
-   :task (td/run level1-header *command-line-args*)}
   docs
   {:doc
    "Write in target/site the documentation the chain publishes: the code by codox, the specs as pages"
@@ -71,16 +61,16 @@
                                     "bb resources"
                                     "bb vulns"
                                     "bb docs"]))}
-  latest
-  {:doc
-   "References of monorepo target and its dependencies are moved to their latest local commit, or to the latest commit of their remote `main` with --remote."
-   :requires [[auto-build.echo :refer [level1-header]] [tasks.latest :as tl]]
-   :task (tl/run level1-header *command-line-args*)}
   lint {:doc "Lint source code"
         :requires [[auto-build.tasks.lint :as task-lint] [auto-build.echo :refer [level1-header]]]
         :task (System/exit (or (task-lint/lint level1-header ["src" "test/unit"] "." (current-task))
                                0))}
-  local
+  pins-latest
+  {:doc
+   "References of monorepo target and its dependencies are moved to their latest local commit, or to the latest commit of their remote `main` with --remote."
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.latest :as tl]]
+   :task (tl/run level1-header *command-line-args*)}
+  pins-local
   {:doc
    "References of monorepo target and its dependencies are moved to local version when needed (change in progress, commit not pushed, or one of their dependencies local), else pinned on their current commit; --all moves every one"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.local :as tl]]
@@ -90,7 +80,7 @@
             :task (tp/print-repos level1-header)}
   propagate
   {:doc
-   "Propagates a change of a project to the projects depending on it, layer after layer: pins, one commit and a push each, without waiting for the CI. --branch <name> brings the branches of that name (rebased, tested by their chain), --except <project> leaves one alone, --only <project> updates that one only and tells the next ones, --check tests every project locally before its push, --dry-run pushes nothing, --watch waits for the CI at the end"
+   "Pins a project, by its last commit of main, in every late project that waits for no other, all checked at the same time on a branch; then moves main, or la for an application, to each validated commit, and waits for its CI. Run again for the next wave, --sequence does them all; --only <project> updates this one, --except <project> leaves one alone, --branch <name> brings the branches of that name, --check tests here first, --dry-run pushes nothing"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
    :task (System/exit (tp/run level1-header *command-line-args*))}
   resources {:doc

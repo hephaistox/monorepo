@@ -10,13 +10,18 @@
   one of the monorepo, as the one `w` pins may not be pushed yet."
   [w]
   (when (fs/exists? (fs/path w "ext_src.edn"))
-    (p/shell {:dir (str w)}
-             "bb"
-             "-cp" (str (fs/path auto-build-dir "src"))
-             "-e" (pr-str
-                   '(do
-                     (require 'auto-build.tasks.copy 'auto-build.echo)
-                     (auto-build.tasks.copy/run auto-build.echo/level1-header "ext_src.edn"))))))
+    ;; printed by this process: several projects are prepared at the same time
+    (print
+     (:out (p/shell {:dir (str w)
+                     :out :string}
+                    "bb"
+                    "-cp" (str (fs/path auto-build-dir "src"))
+                    "-e"
+                    (pr-str
+                     '(do
+                       (require 'auto-build.tasks.copy 'auto-build.echo)
+                       (auto-build.tasks.copy/run auto-build.echo/level1-header "ext_src.edn"))))))
+    (flush)))
 
 (defn copy!
   "Copies in the monorepo at `root` the files its `ext_src.edn` lists, from the commit of auto-build it pins. auto-build

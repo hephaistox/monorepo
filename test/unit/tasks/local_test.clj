@@ -1,5 +1,5 @@
 (ns tasks.local-test
-  "`bb dirs`, `bb local` then `bb latest` on a temporary monorepo of sibling git repos."
+  "`bb pins-local` then `bb pins-latest` on a temporary monorepo of sibling git repos."
   (:require
    [auto-build.os.cmd             :as build-cmd]
    [babashka.fs                   :as fs]
@@ -54,7 +54,13 @@
 
 (defn- edn-of [root & path] (edn/read-string (slurp (str (apply fs/path root path)))))
 
-(deftest dirs-local-latest-test
+(defn- declare-dir!
+  "Adds `declared`, `{dep {:hephaistox/dir ..}}`, to the dependencies of the `deps.edn` of `app` in `root`."
+  [root app declared]
+  (spit (str (fs/path root app "deps.edn"))
+        (pr-str (update (edn-of root app "deps.edn") :deps #(merge-with merge % declared)))))
+
+(deftest local-latest-test
   (let [root (str (fs/create-temp-dir))
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
         core-sha (repo root "lib_core" {"deps.edn" {}})
@@ -78,27 +84,20 @@
                  "bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha "old"}}}})
         app-deps #(get-in (edn-of root "app" "deps.edn") [:deps %])]
     (testing
-      "REQ-BAS-009: without :hephaistox/dir, bb local leaves a dep as is and tells how to declare it"
+      "REQ-BAS-009: without :hephaistox/dir, bb pins-local leaves a dep as is and tells how to declare it"
       (let [out (run-task root "tasks.local" ["app"])]
         (is (= {:git/sha "old"} (app-deps 'com.github.hephaistox/lib-opti)))
-        (is (str/includes? out "`bb dirs <project>`"))))
-    (let [out (run-task root "tasks.dirs" ["app"])]
-      (testing
-        "REQ-BAS-010, REQ-BAS-001: bb dirs writes the directory found by a search, transitively"
-        (is (= "../lib_opti" (:hephaistox/dir (app-deps 'com.github.hephaistox/lib-opti))))
-        (is (= {:hephaistox/dir "../lib_web"
-                :hephaistox/root "lib_web_cljc"}
-               (select-keys (app-deps 'com.github.hephaistox/lib-web-cljc)
-                            [:hephaistox/dir :hephaistox/root]))
-            "A sub project of a repo")
-        (is (= "../lib_core"
-               (get-in (edn-of root "lib_opti" "deps.edn")
-                       [:deps 'com.github.hephaistox/lib-core :hephaistox/dir]))))
-      (testing "REQ-BAS-010: a dep whose directory isn't found is told"
-        (is (nil? (:hephaistox/dir (app-deps 'com.github.hephaistox/missing))))
-        (is (str/includes? out "`com.github.hephaistox/missing`: no single sibling repo found"))))
+        (is (str/includes? out "add its `:hephaistox/dir`"))))
+    (declare-dir! root
+                  "app"
+                  {'com.github.hephaistox/lib-opti {:hephaistox/dir "../lib_opti"}
+                   'com.github.hephaistox/lib-web-cljc {:hephaistox/dir "../lib_web"
+                                                        :hephaistox/root "lib_web_cljc"}
+                   'com.github.hephaistox/lib-web-clj {:hephaistox/dir "../lib_web"
+                                                       :hephaistox/root "lib_web_clj"}})
+    (declare-dir! root "lib_opti" {'com.github.hephaistox/lib-core {:hephaistox/dir "../lib_core"}})
     (run-task root "tasks.local" ["app"])
-    (testing "bb local points the deps at their declared directory"
+    (testing "bb pins-local points the deps at their declared directory"
       (is (= "../lib_opti" (:local/root (app-deps 'com.github.hephaistox/lib-opti))))
       (is (= "../lib_web/lib_web_cljc"
              (:local/root (app-deps 'com.github.hephaistox/lib-web-cljc))))
@@ -109,7 +108,7 @@
                      [:deps 'com.github.hephaistox/lib-core :local/root])))
       (is (= {:git/sha "old"} (app-deps 'com.github.hephaistox/missing))))
     (run-task root "tasks.latest" ["app"])
-    (testing "REQ-BAS-005: bb latest pins them back on the current commit of their directory"
+    (testing "REQ-BAS-005: bb pins-latest pins them back on the current commit of their directory"
       (is (= opti-sha (:git/sha (app-deps 'com.github.hephaistox/lib-opti))))
       (is (= web-sha (:git/sha (app-deps 'com.github.hephaistox/lib-web-cljc))))
       (is (= tool-sha
@@ -125,7 +124,7 @@
 
 (deftest sub-projects-scanned-test
   (testing
-    "REQ-BAS-001: bb latest scans the sub projects a project takes from its own repo, and pins their deps"
+    "REQ-BAS-001: bb pins-latest scans the sub projects a project takes from its own repo, and pins their deps"
     (let [root (str (fs/create-temp-dir))
           _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
           core-sha (repo root "lib_core" {"deps.edn" {}})
@@ -216,7 +215,7 @@
       (is (= core-sha (:git/sha (core))))
       (is (= opti-sha (:git/sha (opti)))))
     (testing
-      "REQ-BAS-002, REQ-BAS-006: a commit not pushed makes the dependency local; bb latest pins it but tells it"
+      "REQ-BAS-002, REQ-BAS-006: a commit not pushed makes the dependency local; bb pins-latest pins it but tells it"
       (let [new-opti (commit! root "lib_opti" "src.clj" "opti")]
         (run-task root "tasks.local" ["app"])
         (is (= "../lib_opti" (:local/root (opti))))
@@ -229,7 +228,7 @@
   (testing "REQ-VUE-003: an unknown project is told, with the ones available"
     (let [root (str (fs/create-temp-dir))]
       (repo root "lib_core" {"deps.edn" {}})
-      (doseq [task ["tasks.local" "tasks.latest" "tasks.dirs" "tasks.status"]]
+      (doseq [task ["tasks.local" "tasks.latest" "tasks.status"]]
         (let [out (run-task root task ["lib_cor"])]
           (is (str/includes? out "not a valid monorepo git repo") task)
           (is (str/includes? out "lib_core") task))))))
