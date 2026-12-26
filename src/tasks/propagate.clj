@@ -431,16 +431,22 @@
 ;; Watch
 ;; ********************************************************************************
 
+(def not-awaited
+  "The workflows, by their name, nothing waits for: they follow a commit and hold nothing back."
+  #{"Documentation"})
+
 (def watch-minutes "How long [[watch-runs]] waits for the CI, at most." 40)
 
 (defn watch-runs
-  "Waits until the workflow runs of the `pushed` commits (`{:repo :dir :sha :gh}`) are completed, at most
-  [[watch-minutes]]. Returns `true` when none failed."
+  "Waits until the workflow runs of the `pushed` commits (`{:repo :dir :sha :gh}`) are completed, but the
+  [[not-awaited]] ones, at most [[watch-minutes]]. Returns `true` when none failed."
   [{:keys [normalln errorln]} pushed]
   (let [watched (filter :gh pushed)
         ;; GitHub not answering is no result: it is asked again at the next turn
         runs-of (fn [{:keys [repo dir sha]}]
-                  (try (mapv #(assoc % :repo repo) (ship/runs-of dir sha nil))
+                  (try (->> (ship/runs-of dir sha nil)
+                            (remove (comp not-awaited :workflowName))
+                            (mapv #(assoc % :repo repo)))
                        (catch clojure.lang.ExceptionInfo _ [])))
         success? #(contains? ship/ok-conclusions (:conclusion %))
         turns (quot (* watch-minutes 60 1000) (max 1 ship/pause-ms))]

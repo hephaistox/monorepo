@@ -473,6 +473,11 @@
                      []
                      [(run "in_progress" "")]
                      [(run "completed" "success") (run "completed" "skipped")]]))))
+    (testing "REQ-PPG-013: the documentation is not awaited, whatever becomes of it"
+      (doseq [[status conclusion] [["in_progress" ""] ["completed" "failure"]]]
+        (is (= [true 0]
+               (watch [[(run "completed" "success")
+                        (assoc (run status conclusion) :workflowName "Documentation")]])))))
     (testing "REQ-PPG-013: a run that fails, or is not over in time, is told and is a failure"
       (is (= [false 1] (watch [[(run "completed" "success") (run "completed" "failure")]])))
       (is (= [false 1] (watch [[(run "in_progress" "")]]))))))

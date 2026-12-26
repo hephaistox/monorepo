@@ -87,7 +87,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Common rules | A commit pushed on the main branch is never changed | `socle:REQ-DPT-009` |
 | Common rules | Tasks have the same name in every project | `socle:REQ-LIV-010` |
 | Common rules | `bb bp` passes before pushing | `auto-build:REQ-QUA-010`, `auto-build:REQ-SHP-001` |
-| Common rules | "Commit validation" only runs `bb gha`: when it fails, the same command runs the same checks on the computer | `socle:REQ-DPT-015`, `auto-build:REQ-QUA-013` |
+| Common rules | "Commit validation" only runs `bb gha`: when it fails, the same command runs the same checks on the computer | `socle:REQ-DPT-001`, `auto-build:REQ-QUA-013` |
 | Common rules | Pins and rules of the socle are checked | `socle:REQ-MAJ-009`, `auto-build:REQ-MNT-002`, `auto-build:REQ-MNT-003`, `auto-build:REQ-MNT-011`, `auto-build:REQ-MNT-016` |
 | Common rules | Vulnerabilities are looked for | `socle:REQ-MAJ-004`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-028` |
 | Common rules | Each rule of the socle has a line in the registry; without it, or without an open issue for a gap, the commit is refused | `socle:REQ-DPT-004`, `socle:REQ-DPT-017`, `auto-build:REQ-MNT-017`, `auto-build:REQ-MNT-018` |

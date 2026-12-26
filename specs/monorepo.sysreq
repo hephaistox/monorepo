@@ -235,9 +235,10 @@ requirements "Propagation" scoped-to Propagation {
 
   REQ-PPG-013 "Attente des chaînes d'intégration" : event-driven
     source "AC-007-03"
-    :: "Une réponse que GitHub ne donne pas n'est pas un résultat : elle est redemandée"
+    :: "Une réponse que GitHub ne donne pas n'est pas un résultat : elle est redemandée. La documentation suit un commit
+        sans rien retenir : ni sa durée ni son échec ne comptent (décision d'Anthony Caumond du 2026-12-26 ; socle:REQ-BIB-012)"
     "Quand l'option --watch est donnée, le monorepo doit attendre au plus 40 minutes la fin des chaînes d'intégration
-     des commits poussés et rendre un code d'échec si l'une échoue ou n'est pas terminée."
+     des commits poussés, publication de la documentation exceptée, et rendre un code d'échec si l'une échoue ou n'est pas terminée."
     priority could
 
   REQ-PPG-014 "Versions propres au projet gardées" : ubiquitous

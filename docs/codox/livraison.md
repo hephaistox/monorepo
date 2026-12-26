@@ -48,7 +48,7 @@ Each X opens the action on GitHub, for one project of its kind: landing, escalie
 
 For a library or a tool, the commit brought to `main` by `bb claude-ship` is a **release candidate**, known by its id, `6ca859c` for example. The release can come later, after several of them.
 
-*Not there yet: `bb claude-promote` for a library or a tool, the documentation of a library as soon as the release candidate, and acceptance testing on laptop for a static site that has not received the latest auto-build: until then, its `bb claude-ship` puts it online.*
+*Not there yet: `bb claude-promote` for a library or a tool, and acceptance testing on laptop for a static site that has not received the latest auto-build: until then, its `bb claude-ship` puts it online.*
 
 <br>
 
