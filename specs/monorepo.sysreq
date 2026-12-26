@@ -4,7 +4,7 @@
 // projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
 // Une exigence est vérifiée par un test de test/unit, ou sa justification dit « Sans test automatisé ».
 // Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL), Livraison (LVR),
-// Documentation (DOC).
+// Documentation (DOC), Décisions (DEC).
 // Une exigence d'un autre projet est citée avec son nom : socle:REQ-CHD-012 (dépôt hephaistox/auto-socle).
 
 requirements "État des projets" scoped-to EtatDesProjets {
@@ -450,5 +450,67 @@ requirements "Documentation" scoped-to Documentation {
         dans docs/codox/livraison-exigences.md"
     "Si une section du document de livraison n'est reliée à aucune exigence, ou si une exigence qui lui est reliée
      n'existe ni dans le monorepo, ni dans auto-build, ni dans le socle, alors la chaîne du monorepo doit échouer."
+    priority must
+}
+
+requirements "Décisions" scoped-to Decisions {
+  prd-source "monorepo.prd"
+
+  REQ-DEC-001 "Chaque décision du socle en entier" : event-driven
+    source "AC-008-01"
+    :: "Une décision se juge avec tout ce qu'elle entraîne : lue projet par projet, ou sans ses raisons, elle ne se juge
+        pas. Les specs publiées sont la seule source, le fichier s'en refait à tout moment. Il décrit des projets privés :
+        il reste dans target, jamais commité ni publié"
+    "Quand on demande les décisions, le monorepo doit écrire dans un fichier chaque exigence du socle, avec son sujet,
+     son énoncé et sa raison, et, pour chaque projet voisin à qui elle s'applique, son statut, sa justification, l'exigence qui l'écarte
+     et l'issue qui la suit, lus sur la branche publiée du projet."
+    priority must
+
+  REQ-DEC-002 "Avis gardé dans le registre" : event-driven
+    depends-on REQ-DEC-001
+    source "AC-008-02"
+    :: "Un avis vit avec la décision qu'il juge, dans specs/socle.edn, pas dans la page où il est donné. Un accord porte
+        sur chaque projet, un refus sur ceux qu'il désigne, ou sur tous. Rien n'est commité : chaque projet se livre par
+        sa chaîne"
+    "Quand on lui donne les avis d'une relecture, le monorepo doit écrire chacun dans l'entrée qu'il juge du registre de
+     chaque projet concerné, avec son commentaire et sa date, sans rien changer d'autre ni commiter."
+    priority must
+
+  REQ-DEC-003 "Avis périmé" : unwanted
+    depends-on REQ-DEC-002
+    source "AC-008-03"
+    :: "Un accord donné sur un autre texte n'en est pas un. L'avis porte l'empreinte de l'exigence et de son classement"
+    "Si l'exigence ou son classement a changé depuis l'avis, alors le monorepo doit laisser l'entrée telle quelle, nommer
+     la décision et le projet, et rendre un code d'échec."
+    priority must
+
+  REQ-DEC-004 "Décisions propres à chaque projet" : event-driven
+    depends-on REQ-DEC-001
+    source "AC-008-04"
+    :: "À part des décisions du socle, pour que celles-ci restent lisibles. Est une décision : une exigence ; un but, une
+        fonctionnalité, une contrainte, une question, une supposition, une hypothèse ou un risque du PRD ; un système
+        extérieur, un conteneur, un composant ou un environnement de l'architecture ; une entité, un agrégat, un
+        invariant ou une réaction du domaine. Le vocabulaire (types, champs, commandes) n'en est pas une"
+    "Quand on demande les décisions, le monorepo doit écrire dans un second fichier, projet par projet, chaque décision
+     des specs publiées du projet, avec son énoncé, ses raisons et sa place dans le fichier."
+    priority must
+
+  REQ-DEC-005 "Avis gardé au-dessus de la décision" : event-driven
+    depends-on REQ-DEC-002, REQ-DEC-004
+    source "AC-008-02"
+    :: "Un commentaire « // avis : accord 2026-12-26 empreinte — commentaire » : le modèle ne change pas, et l'avis se
+        lit avec la décision. Un nouvel avis remplace le précédent"
+    "Quand on lui donne l'avis sur une décision propre à un projet, le monorepo doit l'écrire en commentaire juste
+     au-dessus d'elle, dans son fichier, sans rien changer d'autre."
+    priority must
+
+  REQ-DEC-006 "Choix distingués des descriptions" : event-driven
+    depends-on REQ-DEC-004
+    source "AC-008-05"
+    :: "Une spec décrit surtout ce que fait le projet : tout relire noie les choix. Est un choix ce que la spec dit tel :
+        une contrainte ou une question du PRD, une exigence qui nomme qui l'a décidée, ou quand. Une exigence qui pose
+        une dérogation au socle se juge avec la règle qu'elle écarte"
+    "Quand il écrit les décisions propres à un projet, le monorepo doit marquer celles que la spec présente comme un
+     choix, sauf celles qui écartent une règle du socle."
     priority must
 }

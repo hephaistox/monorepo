@@ -213,6 +213,27 @@ product "monorepo" {
     }
   }
 
+  feature FEAT-004 "Relecture des décisions" {
+    summary "Réunir chaque décision du socle avec son application dans tous les projets, et garder dans les specs l'avis donné sur chacune"
+    persona "Mainteneur des projets Hephaistox"
+    value-proposition "Relire les décisions une à une, sans ouvrir un registre par projet, et ne relire que ce qui a changé"
+    priority should
+    status in-progress
+    addresses "Savoir où en sont les projets"
+    stories {
+      US-008 "En tant que mainteneur, je veux voir chaque décision avec toutes ses justifications et dire si elle me convient,
+              afin de les avoir toutes jugées." {
+        acceptance-criteria {
+          AC-008-01 "Une décision est donnée avec son énoncé, sa raison et, pour chaque projet, son statut et sa justification"
+          AC-008-02 "L'avis donné est gardé dans le registre du projet, avec la décision qu'il juge"
+          AC-008-03 "Une décision modifiée depuis l'avis est à relire"
+          AC-008-04 "Les décisions propres à un projet se relisent à part, projet par projet"
+          AC-008-05 "Les choix se relisent sans ce qui décrit seulement le projet"
+        }
+      }
+    }
+  }
+
   assumption "Les tests d'un projet disent s'il est cassé" {
     statement "Un projet dont bb gha réussit après ré-épinglage fonctionne avec la nouvelle version"
     impact-if-wrong "Une régression arrive sur la branche cible d'un consommateur sans être vue"
@@ -267,7 +288,7 @@ product "monorepo" {
     target-date "2026-12-22"
     theme "Voir, basculer et propager"
     status shipped
-    includes { "FEAT-001" "FEAT-002" "FEAT-003" }
+    includes { "FEAT-001" "FEAT-002" "FEAT-003" "FEAT-004" }
     exit-criteria { "bb test réussit" }
   }
 }

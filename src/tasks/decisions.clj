@@ -1,0 +1,401 @@
+(ns tasks.decisions
+  "Every requirement of the socle with how each project applies it, in one file to review them one by one, and the
+  opinions of that review written back in the registries.
+
+  The specs are the source: the text of a requirement is read in the socle, its status and why in the `specs/socle.edn` of
+  each project, both on their published branch. An opinion lives there too, in the entry it judges:
+  `:avis {:verdict :accord :le \"2026-12-26\" :lu \"…\"}`, `:refus` with its `:commentaire`. Its `:lu` is the
+  [[digest]] of what was read: an opinion on something changed since is no longer one.
+
+  The decisions a project takes in its own specs are apart, by project, with their opinions above each of them
+  (see `tasks.spec-decisions`)."
+  (:require
+   [auto-build.tasks.socle          :as build-socle]
+   [auto-build.tasks.socle-registry :as registry]
+   [babashka.fs                     :as fs]
+   [babashka.process                :as p]
+   [cheshire.core                   :as json]
+   [clojure.edn                     :as edn]
+   [clojure.string                  :as str]
+   [rewrite-clj.zip                 :as z]
+   [tasks.spec-decisions            :as spec-decisions])
+  (:import (java.time LocalDate)))
+
+(def default-file
+  "Where the decisions are written: it tells private projects, so it is never committed nor published."
+  "target/decisions/decisions.json")
+
+;; ********************************************************************************
+;; *** Read
+;; ********************************************************************************
+
+(defn- one-line
+  [s]
+  (some-> s
+          (str/replace #"\s+" " ")
+          str/trim))
+
+(defn rule-parts
+  "What the `text` of a requirement says: its statement, why, where it comes from and its priority."
+  [text]
+  {:enonce (one-line (second (re-find #"(?m)^    \"([^\"]*)\"" text)))
+   :pourquoi (one-line (second (re-find #"(?m)^    :: \"([^\"]*)\"" text)))
+   :source (one-line (second (re-find #"(?m)^    source \"([^\"]*)\"" text)))
+   :priorite (second (re-find #"(?m)^    priority (\S+)" text))})
+
+(defn subjects
+  "The subject of each requirement a sysreq `text` defines, the name of the context it is in, and its rank in the file:
+  `{id {:sujet :rang}}`."
+  [text]
+  (->> (re-seq #"(?m)^requirements \"([^\"]*)\"|^  (REQ-[A-Z]+-\d+) \"" text)
+       (reduce (fn [[by-id subject] [_ context id]]
+                 (if id
+                   [(assoc by-id
+                           id
+                           {:sujet subject
+                            :rang (count by-id)})
+                    subject]
+                   [by-id context]))
+               [{} nil])
+       first))
+
+(defn digest
+  "The fingerprint of what is judged: the requirement, of fingerprint `rule-fingerprint`, and the `entry` classifying it.
+  A requirement held is judged on its reason (`:raison`), shared by the projects, and on its proof only without one: a
+  proof that changes leaves the opinion as it is."
+  [rule-fingerprint {:keys [statut preuve raison issue par]}]
+  (registry/fingerprint (pr-str (if (= :tenue statut)
+                                  [rule-fingerprint statut (or raison preuve) nil issue par]
+                                  [rule-fingerprint statut preuve raison issue par]))))
+
+(defn- git
+  "What git prints for `args` in `dir`, `nil` when it fails."
+  [dir & args]
+  (let [{:keys [exit out]} (apply p/shell
+                                  {:dir (str dir)
+                                   :out :string
+                                   :err :string
+                                   :continue true}
+                                  "git"
+                                  args)]
+    (when (zero? exit) out)))
+
+(defn published-ref
+  "The published branch of the project in `dir`: the trial one, `la`, when it has all of main, else main."
+  [dir]
+  (if (git dir "merge-base" "--is-ancestor" "origin/main" "origin/la") "origin/la" "origin/main"))
+
+(defn- project-name
+  "The name on GitHub of the project in `dir`."
+  [dir]
+  (some->> (git dir "remote" "get-url" "origin")
+           str/trim
+           (re-find #"([^/:]+?)(?:\.git)?$")
+           second))
+
+(defn- issues
+  "The issues of the GitHub repository `project` by number, empty when they can't be read."
+  [project]
+  (let [{:keys [exit out]} (p/shell {:out :string
+                                     :err :string
+                                     :continue true}
+                                    "gh"
+                                    "issue" "list"
+                                    "-R" (str "hephaistox/" project)
+                                    "--state" "all"
+                                    "--limit" "1000"
+                                    "--json" "number,title,state,body")]
+    (if (zero? exit) (into {} (map (juxt :number identity)) (json/parse-string out true)) {})))
+
+(def own-file
+  "Where the decisions of the projects themselves are written, beside the ones of the socle."
+  "propres.json")
+
+(defn- spec-files
+  "The specs of the project in `dir` at `ref`, the files of the socle left out: they are read as such."
+  [dir ref]
+  (->> (str/split-lines (or (git dir "ls-tree" "-r" "--name-only" ref) ""))
+       (filter #(re-matches #"(?:specs/)?[^/]+\.(?:prd|sysreq|arch|domain)" %))
+       (remove #(re-find #"^socle_" %))
+       (sort-by #(.indexOf ["sysreq" "prd" "arch" "domain"] (fs/extension %)))))
+
+(defn read-project
+  "The project in `dir` as published, `nil` when it has no registry there."
+  [dir]
+  (git dir "fetch" "-q" "origin")
+  (let [ref (published-ref dir)]
+    (when-let [text (git dir "show" (str ref ":" registry/registry-path))]
+      (let [reg (edn/read-string text)
+            project (project-name dir)
+            entries (registry/entries reg)]
+        {:project project
+         :dir (str dir)
+         :branch (str/replace ref "origin/" "")
+         :sha (str/trim (git dir "rev-parse" ref))
+         :registry reg
+         :propres (doall (mapcat (fn [f]
+                                   (map
+                                    #(dissoc % :start)
+                                    (spec-decisions/read-file f (git dir "show" (str ref ":" f)))))
+                          (spec-files dir ref)))
+         :own (->> (str/split-lines (or (git dir "ls-tree" "-r" "--name-only" ref "specs") ""))
+                   (filter #(str/ends-with? % ".sysreq"))
+                   (map #(registry/requirements (git dir "show" (str ref ":" %))))
+                   (into {}))
+         :issues (if (some :issue (vals entries)) (issues project) {})}))))
+
+(defn project-dirs
+  "The monorepo in `root` and the git repositories in it."
+  [root]
+  (cons (str root)
+        (->> (fs/list-dir root)
+             (filter #(fs/exists? (fs/path % ".git")))
+             (map str)
+             sort)))
+
+(defn cell
+  "How a project applies the requirement `req`, given its `entry`, its `own` requirements and its `issues`."
+  [req
+   {:keys [statut preuve raison detail issue par le lu avis]
+    :as entry}
+   own
+   issues]
+  (let [{:keys [title state body]} (get issues issue)]
+    (into {}
+          (remove (comp nil? val))
+          {:s (if entry (name statut) "non-classee")
+           :t (or raison preuve)
+           :d (if raison (or preuve detail) detail)
+           :le le
+           :par par
+           :parTexte (some-> (get-in own [par :text])
+                             rule-parts
+                             :enonce)
+           :i issue
+           :it title
+           :ie state
+           :ib (some-> body
+                       str/trim
+                       not-empty)
+           :vieux (when (and entry (not= lu (:fingerprint req))) true)
+           :h (digest (:fingerprint req) entry)
+           :avis (some-> avis
+                         (update :verdict name))})))
+
+(defn decisions
+  "The requirements of the socle in `socle-dir`, each with how every one of `projects` it applies to does."
+  [socle-dir projects]
+  (let [applied (for [{:keys [registry]
+                       :as project}
+                      projects]
+                  (assoc project
+                         :files (set (:files (registry/applicable-files socle-dir
+                                                                        (:adopte registry))))
+                         :entries (registry/entries registry)))
+        by-id (into {} (map #(subjects (slurp (str %)))) (fs/glob socle-dir "*.sysreq"))]
+    (for [[id
+           {:keys [file title text]
+            :as req}]
+          (registry/socle-requirements socle-dir [])]
+      (merge {:id id
+              :f file
+              :titre title
+              :c (into (sorted-map)
+                       (for [{:keys [project files entries own issues]} applied
+                             :when (files file)]
+                         [project (cell req (get entries id) own issues)]))}
+             (get by-id id)
+             (rule-parts text)))))
+
+(defn own-decisions
+  "The decisions of the specs of a project. The requirements setting a rule of the socle aside are no `:choix` there: they
+  are judged with that rule."
+  [{:keys [propres]
+    reg :registry}]
+  (let [judged (into #{} (keep :par) (vals (registry/entries reg)))]
+    (map #(cond-> %
+            (judged (:nom %)) (assoc :choix false))
+         propres)))
+
+(defn- with-socle
+  "Calls `f` with a directory holding the main of the socle; `nil` when it can't be read."
+  [root f]
+  (let [tmp (fs/create-temp-dir)]
+    (try (when-let [{:keys [dir]} (build-socle/clone! build-socle/socle-url tmp root)] (f dir))
+         (finally (fs/delete-tree tmp)))))
+
+(defn write!
+  "Writes in `file` the decisions of the projects in `root`. Returns an exit code."
+  [{:keys [title normalln errorln uri-str]} root file]
+  (title "Decisions of the socle, and how each project applies them")
+  (if-let [data (with-socle root
+                            (fn [dir]
+                              (let [projects (->> (project-dirs root)
+                                                  (pmap read-project)
+                                                  (remove nil?)
+                                                  doall)]
+                                {:propres (into {} (map (juxt :project own-decisions)) projects)
+                                 :etat (str (LocalDate/now))
+                                 :projets (map #(select-keys % [:project :branch :sha]) projects)
+                                 :regles (doall (decisions dir projects))})))]
+    (do (fs/create-dirs (fs/parent (fs/absolutize file)))
+        (spit (str file) (json/generate-string (dissoc data :propres)))
+        (spit (str (fs/path (fs/parent (fs/absolutize file)) own-file))
+              (json/generate-string (:propres data)))
+        (normalln (count (:regles data))
+                  "decisions of" (count (:projets data))
+                  "projects written in" (uri-str (str file)))
+        (normalln (count (mapcat val (:propres data)))
+                  "decisions of their own specs written beside it, in"
+                  (uri-str own-file))
+        0)
+    (do (errorln "Can't read the socle") 1)))
+
+;; ********************************************************************************
+;; *** Write back
+;; ********************************************************************************
+
+(defn entry-opinions
+  "The opinions on the entries of each project in `reviews`, the decisions judged on the page: `[project id avis]` each.
+  An agreement is on every project; a refusal on those it names (`:non`), or on all when it names none."
+  [reviews]
+  (for [{:keys [id data]} (remove (comp :d :data) reviews)
+        :let [{:keys [v c le lu non]} data
+              refused (set (or (seq non) (map name (keys lu))))]
+        :when (#{"accord" "refus"} v)
+        [project h] (sort-by key lu)
+        :let [project (name project)]
+        :when (or (= "accord" v) (refused project))]
+    [project
+     id
+     (cond-> {:verdict (keyword v)
+              :le le
+              :lu h}
+       (not (str/blank? c)) (assoc :commentaire (str/trim c)))]))
+
+(defn write-opinions
+  "The registry `text` with the opinions `by-id` in its entries, and what became of each: `:written`, `:same`, or
+  `:changed` when the entry is no longer the one judged, then left alone. `rules` are the requirements of the socle."
+  [text rules by-id]
+  (reduce (fn [[text outcomes] [id avis]]
+            (let [[file entry] (some (fn [[file entries]] (when-let [e (get entries id)] [file e]))
+                                     (:exigences (edn/read-string text)))
+                  outcome (cond
+                            (or (nil? entry)
+                                (not= (:lu avis) (digest (:fingerprint (get rules id)) entry)))
+                            :changed
+                            (= avis (:avis entry)) :same
+                            :else :written)]
+              [(if (= :written outcome)
+                 (-> (z/of-string text)
+                     (z/get :exigences)
+                     (z/get file)
+                     (z/get id)
+                     (z/assoc :avis avis)
+                     z/root-string)
+                 text)
+               (assoc outcomes id outcome)]))
+          [text {}]
+          by-id))
+
+(defn spec-opinions
+  "The opinions of `reviews` on the decisions of the projects themselves: `{[project file] [[id avis] …]}`."
+  [reviews]
+  (->> (for [{{:keys [v c le lu d]} :data} reviews
+             :when (and d (#{"accord" "refus"} v))
+             :let [{:keys [p f id]} d]]
+         [[p f]
+          [id {:verdict (keyword v)
+               :le le
+               :lu (get lu (keyword p))
+               :commentaire c}]])
+       (reduce (fn [by-file [k opinion]] (update by-file k (fnil conj []) opinion)) (sorted-map))))
+
+(defn- apply-to-specs!
+  "Writes the opinions `by-file` in the specs of the projects, `dirs` giving the directory of each. Returns an exit code."
+  [{:keys [normalln errorln uri-str]} dirs by-file]
+  (reduce (fn [code [[project file] opinions]]
+            (let [f (some-> (get dirs project)
+                            (fs/path file))]
+              (if-not (and f (fs/exists? f))
+                (do (errorln (uri-str project) "has no" (uri-str file) "here") 1)
+                (let [before (slurp (str f))
+                      [after outcomes] (spec-decisions/write-opinions file before opinions)
+                      names (into {} (map (juxt :id :nom)) (spec-decisions/read-file file before))
+                      changed (for [[id outcome] outcomes
+                                    :when (= :changed outcome)]
+                                (get names id "a decision gone"))]
+                  (when (not= before after) (spit (str f) after))
+                  (normalln (uri-str project)
+                            (uri-str file)
+                            (count (filter #{:written} (vals outcomes)))
+                            "written,"
+                            (count (filter #{:same} (vals outcomes)))
+                            "already there")
+                  (if (seq changed)
+                    (do (errorln (uri-str project)
+                                 (uri-str file)
+                                 "not written, the decision here is not the one judged:"
+                                 (str/join ", " (sort changed)))
+                        1)
+                    code)))))
+          0
+          by-file))
+
+(defn apply!
+  "Writes the opinions of `file`, the reviews of the page as JSON, `{:id :data}` each, in the registries and the specs of the projects in
+  `root`, in their working copy: nothing is committed. Returns an exit code, a failure when an opinion could not be
+  written."
+  [{:keys [title normalln errorln uri-str]
+    :as printers}
+   root
+   file]
+  (title "Opinions written in the registries and the specs")
+  (let [reviews (flatten (json/parsed-seq (java.io.StringReader. (slurp (str file))) true))
+        by-project (group-by first (entry-opinions reviews))
+        dirs (into {} (map (juxt project-name identity)) (project-dirs root))
+        code
+        (with-socle
+         root
+         (fn [socle-dir]
+           (let [rules (registry/socle-requirements socle-dir [])]
+             (reduce
+              (fn [code [project opinions]]
+                (let [f (some-> (get dirs project)
+                                (fs/path registry/registry-path))]
+                  (if-not (and f (fs/exists? f))
+                    (do (errorln (uri-str project) "has no registry here") 1)
+                    (let [before (slurp (str f))
+                          [after outcomes]
+                          (write-opinions before rules (map (fn [[_ id avis]] [id avis]) opinions))
+                          by-outcome (group-by val outcomes)
+                          changed (sort (keys (:changed by-outcome)))]
+                      (when (not= before after) (spit (str f) after))
+                      (normalln (uri-str project)
+                                (count (:written by-outcome))
+                                "written,"
+                                (count (:same by-outcome))
+                                "already there")
+                      (if (seq changed)
+                        (do (errorln (uri-str project)
+                                     "not written, the entry here is not the one judged:"
+                                     (str/join ", " changed))
+                            1)
+                        code)))))
+              0
+              (sort-by key by-project)))))]
+    (if code
+      (max code (apply-to-specs! printers dirs (spec-opinions reviews)))
+      (do (errorln "Can't read the socle") 1))))
+
+(defn run
+  "`bb decisions [<file>]` writes the decisions, the ones of the projects themselves in [[own-file]] beside them, `bb decisions --apply <file>` writes back the opinions. Returns an exit
+  code."
+  [{:keys [errorln]
+    :as printers}
+   root
+   [arg file]]
+  (cond
+    (not= "--apply" arg) (write! printers root (or arg default-file))
+    (nil? file) (do (errorln "--apply needs the file of the opinions") 1)
+    :else (apply! printers root file)))

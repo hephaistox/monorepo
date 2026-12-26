@@ -1,0 +1,178 @@
+(ns tasks.decisions-test
+  "The decisions of the socle put together, and the opinions on them written back."
+  (:require
+   [auto-build.tasks.socle-registry :as registry]
+   [babashka.fs                     :as fs]
+   [clojure.edn                     :as edn]
+   [clojure.test                    :refer [deftest is testing]]
+   [tasks.decisions                 :as sut]))
+
+(def ^:private socle
+  "// Inclut : aucun autre fichier
+requirements \"R\" scoped-to R {
+  REQ-A-001 \"Un\" : ubiquitous
+    source \"Constraint: C\"
+    :: \"Parce
+        que\"
+    \"Le projet doit
+     faire.\"
+    priority must
+
+  REQ-A-002 \"Deux\" : ubiquitous
+    \"Le projet doit.\"
+    priority should
+}
+")
+
+(def ^:private rules (registry/requirements socle))
+
+(def ^:private registry-text
+  ";; kept
+{:adopte [\"socle_a.sysreq\"]
+ :exigences {\"socle_a.sysreq\" {\"REQ-A-001\" {:titre \"Un\"
+                                            :statut :derogation
+                                            :raison \"r\"
+                                            :par \"REQ-P-001\"
+                                            :le \"2026-01-01\"
+                                            :lu \"x\"}}}}
+")
+
+(def ^:private entry
+  (get-in (edn/read-string registry-text) [:exigences "socle_a.sysreq" "REQ-A-001"]))
+
+(def ^:private h (sut/digest (get-in rules ["REQ-A-001" :fingerprint]) entry))
+
+(deftest decisions-test
+  (testing "REQ-DEC-001: the text of the requirement, and each project it applies to with why"
+    (let [dir (fs/create-temp-dir)]
+      (try (spit (str (fs/path dir "socle_a.sysreq")) socle)
+           (let [own (registry/requirements
+                      "  REQ-P-001 \"P\" : ubiquitous\n    \"Il écarte.\"\n    priority must\n")
+                 [one two] (sut/decisions dir
+                                          [{:project "p"
+                                            :registry (edn/read-string registry-text)
+                                            :own own
+                                            :issues {}}
+                                           {:project "q"
+                                            :registry {:adopte []}}])]
+             (is (= ["Le projet doit faire." "Parce que" "must"]
+                    ((juxt :enonce :pourquoi :priorite) one)))
+             (is (= [["R" 0] ["R" 1]] (map (juxt :sujet :rang) [one two])))
+             (is (= ["p"] (keys (:c one))) "q does not adopt the file")
+             (is (= {:s "derogation"
+                     :t "r"
+                     :le "2026-01-01"
+                     :par "REQ-P-001"
+                     :parTexte "Il écarte."
+                     :vieux true
+                     :h h}
+                    (get-in one [:c "p"])))
+             (is (= "non-classee" (get-in two [:c "p" :s]))))
+           (finally (fs/delete-tree dir))))))
+
+(deftest digest-test
+  (testing "REQ-DEC-003: an opinion no longer holds once the rule or the classification changed"
+    (is (apply distinct?
+               h
+               (sut/digest "other" entry)
+               (map #(sut/digest (get-in rules ["REQ-A-001" :fingerprint]) (merge entry %))
+                    [{:statut :tenue} {:raison "s"} {:par "REQ-P-002"} {:issue 1}])))
+    (is (= h
+           (sut/digest (get-in rules ["REQ-A-001" :fingerprint]) (assoc entry :le "2027-01-01"))))))
+
+(deftest entry-opinions-test
+  (testing "REQ-DEC-002: an agreement is on every project, a refusal on the ones it names"
+    (let [data {:le "d"
+                :lu {:p "1"
+                     :q "2"}}
+          opinions #(sut/entry-opinions [{:id "REQ-A-001"
+                                          :data (merge data %)}])]
+      (is (= [["p"
+               "REQ-A-001"
+               {:verdict :accord
+                :le "d"
+                :lu "1"}]
+              ["q"
+               "REQ-A-001"
+               {:verdict :accord
+                :le "d"
+                :lu "2"}]]
+             (opinions {:v "accord"
+                        :c " "})))
+      (is (= [["q"
+               "REQ-A-001"
+               {:verdict :refus
+                :le "d"
+                :lu "2"
+                :commentaire "non"}]]
+             (opinions {:v "refus"
+                        :c "non"
+                        :non ["q"]})))
+      (is (= 2 (count (opinions {:v "refus"}))))
+      (is (empty? (opinions {:v ""}))))))
+
+(deftest write-opinions-test
+  (let [avis {:verdict :accord
+              :le "2026-12-26"
+              :lu h}
+        [text outcomes] (sut/write-opinions registry-text rules [["REQ-A-001" avis]])]
+    (testing "REQ-DEC-002: the opinion is in the entry it judges, nothing else changes"
+      (is (= {"REQ-A-001" :written} outcomes))
+      (is (re-find #"^;; kept\n" text))
+      (is (= (assoc-in (edn/read-string registry-text)
+              [:exigences "socle_a.sysreq" "REQ-A-001" :avis]
+              avis)
+             (edn/read-string text)))
+      (is (nil? (registry/malformation #{"REQ-P-001"} (assoc entry :avis avis)))
+          "the check of the registry accepts it")
+      (is (= [text {"REQ-A-001" :same}]
+             (sut/write-opinions text rules [["REQ-A-001" avis]]))))
+    (testing "REQ-DEC-003: an entry that is not the one judged is left alone, and told"
+      (is (= [registry-text {"REQ-A-001" :changed
+                             "REQ-A-002" :changed}]
+             (sut/write-opinions registry-text
+                                 rules
+                                 [["REQ-A-001" (assoc avis :lu "old")] ["REQ-A-002" avis]]))))))
+
+(deftest spec-opinions-test
+  (testing "REQ-DEC-005: the opinions on the specs are by file, apart from the ones on the socle"
+    (let [reviews [{:id "x"
+                    :data {:v "accord"
+                           :c ""
+                           :le "d"
+                           :lu {:p "1"}
+                           :d {:p "p"
+                               :f "specs/p.prd"
+                               :id "x"}}}
+                   {:id "REQ-A-001"
+                    :data {:v "accord"
+                           :le "d"
+                           :lu {:p "2"}}}]]
+      (is (= {["p" "specs/p.prd"] [["x"
+                                    {:verdict :accord
+                                     :le "d"
+                                     :lu "1"
+                                     :commentaire ""}]]}
+             (sut/spec-opinions reviews)))
+      (is (= ["REQ-A-001"] (map second (sut/entry-opinions reviews)))))))
+
+(deftest own-decisions-test
+  (testing "REQ-DEC-006: a requirement setting a rule of the socle aside is judged with that rule"
+    (is (= [false true]
+           (map :choix
+                (sut/own-decisions {:registry (edn/read-string registry-text)
+                                    :propres [{:nom "REQ-P-001"
+                                               :choix true}
+                                              {:nom "REQ-P-002"
+                                               :choix true}]}))))))
+
+(deftest subjects-test
+  (testing "REQ-DEC-001: each requirement is under the context it is written in"
+    (is
+     (=
+      {"REQ-A-001" {:sujet "Un"
+                    :rang 0}
+       "REQ-B-001" {:sujet "Deux"
+                    :rang 1}}
+      (sut/subjects
+       "requirements \"Un\" scoped-to U {\n  REQ-A-001 \"a\" : x\n}\nrequirements \"Deux\" scoped-to D {\n  REQ-B-001 \"b\" : x\n}\n")))))

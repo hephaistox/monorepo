@@ -19,6 +19,11 @@
    "Copy the files shared by the projects, listed in ext_src.edn, from the commit of auto-build bb.edn pins"
    :requires [[tasks.shared :as ts]]
    :task (ts/copy! ".")}
+  decisions
+  {:doc
+   "Write in a file every requirement of the socle with how each project applies it, and beside it the decisions of the specs of each project, to review them one by one; --apply <file> writes the opinions of that review in the specs/socle.edn and the specs of each project, without committing"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.decisions :as td]]
+   :task (System/exit (td/run level1-header "." *command-line-args*))}
   delivery-check {:doc "Every rule of the page on delivery is held by a requirement, that exists"
                   :requires [[auto-build.echo :refer [level1-header]] [tasks.delivery :as td]]
                   :task (System/exit (td/check level1-header "."))}
@@ -103,19 +108,23 @@
         :extra-paths ["test/unit"]
         :requires [[clojure.test :as t]
                    [tasks.chain-test]
+                   [tasks.decisions-test]
                    [tasks.delivery-test]
                    [tasks.docs-test]
                    [tasks.latest-test]
                    [tasks.local-test]
                    [tasks.propagate-test]
-                   [tasks.shared-test]]
+                   [tasks.shared-test]
+                   [tasks.spec-decisions-test]]
         :task (let [{:keys [fail error]} (t/run-tests 'tasks.chain-test
+                                                      'tasks.decisions-test
                                                       'tasks.delivery-test
                                                       'tasks.docs-test
                                                       'tasks.latest-test
                                                       'tasks.local-test
                                                       'tasks.propagate-test
-                                                      'tasks.shared-test)]
+                                                      'tasks.shared-test
+                                                      'tasks.spec-decisions-test)]
                 (System/exit (if (zero? (+ fail error)) 0 1)))}
   tidy
   {:doc
