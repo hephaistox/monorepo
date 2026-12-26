@@ -3,6 +3,7 @@
   (:require
    [auto-build.tasks.socle-registry :as registry]
    [babashka.fs                     :as fs]
+   [babashka.process                :as p]
    [clojure.edn                     :as edn]
    [clojure.test                    :refer [deftest is testing]]
    [tasks.decisions                 :as sut]))
@@ -176,3 +177,61 @@ requirements \"R\" scoped-to R {
                     :rang 1}}
       (sut/subjects
        "requirements \"Un\" scoped-to U {\n  REQ-A-001 \"a\" : x\n}\nrequirements \"Deux\" scoped-to D {\n  REQ-B-001 \"b\" : x\n}\n")))))
+
+(deftest read-ref-test
+  (let [tmp (fs/create-temp-dir)
+        remote (str (fs/path tmp "remote.git"))
+        dir (str (fs/path tmp "project"))
+        git #(apply p/shell
+                    {:dir dir
+                     :out :string
+                     :err :string}
+                    "git" "-c"
+                    "user.name=t" "-c"
+                    "user.email=t@t" %&)
+        commit! #(git "commit" "-q" "--allow-empty" "-m" %)]
+    (try (fs/create-dirs dir)
+         (p/shell "git" "init" "-q" "--bare" remote)
+         (git "init" "-q" "-b" "main")
+         (git "remote" "add" "origin" remote)
+         (commit! "one")
+         (git "push" "-q" "origin" "main")
+         (testing
+           "REQ-DEC-007: without the branch, or without asking for one, what is published is read"
+           (is (= "origin/main" (sut/read-ref dir nil)))
+           (is (= "origin/main" (sut/read-ref dir "work"))))
+         (testing "REQ-DEC-007: a tag of that name is not the branch"
+           (git "tag" "work")
+           (is (= "origin/main" (sut/read-ref dir "work")))
+           (git "tag" "-d" "work"))
+         (testing "REQ-DEC-007: the local branch is read while it holds work not published"
+           (git "switch" "-q" "-c" "work")
+           (is (= "origin/main" (sut/read-ref dir "work")) "nothing on it yet")
+           (commit! "two")
+           (is (= "refs/heads/work" (sut/read-ref dir "work")))
+           (is (= "origin/main" (sut/read-ref dir nil))))
+         (testing "REQ-DEC-007: once delivered, then deleted, what is published is read"
+           (git "push" "-q" "origin" "work:main")
+           (is (= "origin/main" (sut/read-ref dir "work")))
+           (git "switch" "-q" "main")
+           (git "branch" "-q" "-D" "work")
+           (is (= "origin/main" (sut/read-ref dir "work"))))
+         (testing "REQ-DEC-007: an application falls back on la, when it has all of main"
+           (git "push" "-q" "origin" "origin/main:refs/heads/la")
+           (git "fetch" "-q" "origin")
+           (is (= "origin/la" (sut/read-ref dir "work"))))
+         (finally (fs/delete-tree tmp)))))
+
+(deftest parse-args-test
+  (testing "REQ-DEC-007: the branch goes with both uses of the command"
+    (is (= {} (sut/parse-args nil)))
+    (is (= {:branch "b"
+            :file "f"}
+           (sut/parse-args ["--branch" "b" "f"])
+           (sut/parse-args ["f" "--branch" "b"])))
+    (is (= {:apply "f"
+            :branch "b"}
+           (sut/parse-args ["--apply" "f" "--branch" "b"]))))
+  (testing "A wrong use is told, not taken for a file"
+    (doseq [args [["--branch"] ["--apply"] ["--branch" "--apply" "f"] ["--brnch" "b"] ["a" "b"]]]
+      (is (:error (sut/parse-args args)) args))))

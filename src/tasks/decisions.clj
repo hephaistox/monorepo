@@ -3,7 +3,7 @@
   opinions of that review written back in the registries.
 
   The specs are the source: the text of a requirement is read in the socle, its status and why in the `specs/socle.edn` of
-  each project, both on their published branch. An opinion lives there too, in the entry it judges:
+  each project, both on their published branch, or on the local branch asked for (see [[read-ref]]). An opinion lives there too, in the entry it judges:
   `:avis {:verdict :accord :le \"2026-12-26\" :lu \"…\"}`, `:refus` with its `:commentaire`. Its `:lu` is the
   [[digest]] of what was read: an opinion on something changed since is no longer one.
 
@@ -85,6 +85,23 @@
   [dir]
   (if (git dir "merge-base" "--is-ancestor" "origin/main" "origin/la") "origin/la" "origin/main"))
 
+(defn read-ref
+  "Where the project in `dir` is read: its local `branch`, when it is asked for and holds work not published yet, else
+  its [[published-ref]]: a branch once delivered is deleted, or has nothing more."
+  [dir branch]
+  (let [published (published-ref dir)
+        local (str "refs/heads/" branch)]
+    (if (and branch
+             (git dir "rev-parse" "--verify" "-q" local)
+             (not (git dir "merge-base" "--is-ancestor" local published)))
+      local
+      published)))
+
+(defn- short-ref
+  "The name of the branch `ref`."
+  [ref]
+  (str/replace ref #"^(?:origin|refs/heads)/" ""))
+
 (defn- project-name
   "The name on GitHub of the project in `dir`."
   [dir]
@@ -120,17 +137,20 @@
        (sort-by #(.indexOf ["sysreq" "prd" "arch" "domain"] (fs/extension %)))))
 
 (defn read-project
-  "The project in `dir` as published, `nil` when it has no registry there."
-  [dir]
+  "The project in `dir` at its [[read-ref]] for `branch`, `nil` when it has no registry there."
+  [dir branch]
   (git dir "fetch" "-q" "origin")
-  (let [ref (published-ref dir)]
+  (let [ref (read-ref dir branch)]
     (when-let [text (git dir "show" (str ref ":" registry/registry-path))]
       (let [reg (edn/read-string text)
             project (project-name dir)
             entries (registry/entries reg)]
         {:project project
          :dir (str dir)
-         :branch (str/replace ref "origin/" "")
+         :branch (short-ref ref)
+         :local? (str/starts-with? ref "refs/heads/")
+         :behind (parse-long (str/trim
+                              (git dir "rev-list" "--count" (str ref ".." (published-ref dir)))))
          :sha (str/trim (git dir "rev-parse" ref))
          :registry reg
          :propres (doall (mapcat (fn [f]
@@ -217,23 +237,57 @@
             (judged (:nom %)) (assoc :choix false))
          propres)))
 
+(defn- local-socle!
+  "Copies in `tmp` the socle of `root` at its local `branch`, when [[read-ref]] tells to read it there; returns its
+  directory, else `nil`."
+  [root branch tmp]
+  (when-let [dir (and branch
+                      (first (filter #(= "auto-socle" (project-name %)) (project-dirs root))))]
+    (git dir "fetch" "-q" "origin")
+    (when (str/starts-with? (read-ref dir branch) "refs/heads/")
+      (let [to (str (fs/path tmp "socle"))]
+        (when (git dir "clone" "-q" "--branch" branch (str (fs/absolutize dir)) to) to)))))
+
 (defn- with-socle
-  "Calls `f` with a directory holding the main of the socle; `nil` when it can't be read."
-  [root f]
+  "Calls `f` with a directory holding the socle, at its local `branch` or its main; `nil` when it can't be read."
+  [root branch f]
   (let [tmp (fs/create-temp-dir)]
-    (try (when-let [{:keys [dir]} (build-socle/clone! build-socle/socle-url tmp root)] (f dir))
+    (try (when-let [dir (or (local-socle! root branch tmp)
+                            (:dir (build-socle/clone! build-socle/socle-url tmp root)))]
+           (f dir))
          (finally (fs/delete-tree tmp)))))
 
+(defn- tell-branch
+  "Tells which `projects` were read on their local `branch`, and those of them late on what is published."
+  [{:keys [normalln errorln]} branch projects]
+  (let [names #(str/join ", " (map :project %))
+        {on-branch true
+         published false}
+        (group-by :local? projects)]
+    (normalln (str "Read on their local branch " branch ":")
+              (if on-branch (names on-branch) "none"))
+    (when published
+      (normalln "Read as published, without that branch or its work delivered:" (names published)))
+    (when-let [late (seq (filter (comp pos? :behind) on-branch))]
+      (errorln "That branch lacks commits published since, rebase it to read them:" (names late)))))
+
 (defn write!
-  "Writes in `file` the decisions of the projects in `root`. Returns an exit code."
-  [{:keys [title normalln errorln uri-str]} root file]
+  "Writes in `file` the decisions of the projects in `root`, read on their local `branch` when they have it. Returns an
+  exit code."
+  [{:keys [title normalln errorln uri-str]
+    :as printers}
+   root
+   file
+   branch]
   (title "Decisions of the socle, and how each project applies them")
   (if-let [data (with-socle root
+                            branch
                             (fn [dir]
                               (let [projects (->> (project-dirs root)
-                                                  (pmap read-project)
+                                                  (pmap #(read-project % branch))
                                                   (remove nil?)
                                                   doall)]
+                                (when branch (tell-branch printers branch projects))
                                 {:propres (into {} (map (juxt :project own-decisions)) projects)
                                  :etat (str (LocalDate/now))
                                  :projets (map #(select-keys % [:project :branch :sha]) projects)
@@ -344,12 +398,13 @@
 
 (defn apply!
   "Writes the opinions of `file`, the reviews of the page as JSON, `{:id :data}` each, in the registries and the specs of the projects in
-  `root`, in their working copy: nothing is committed. Returns an exit code, a failure when an opinion could not be
+  `root`, in their working copy: nothing is committed. The rules judged are those of the socle at its local `branch`. Returns an exit code, a failure when an opinion could not be
   written."
   [{:keys [title normalln errorln uri-str]
     :as printers}
    root
-   file]
+   file
+   branch]
   (title "Opinions written in the registries and the specs")
   (let [reviews (flatten (json/parsed-seq (java.io.StringReader. (slurp (str file))) true))
         by-project (group-by first (entry-opinions reviews))
@@ -357,6 +412,7 @@
         code
         (with-socle
          root
+         branch
          (fn [socle-dir]
            (let [rules (registry/socle-requirements socle-dir [])]
              (reduce
@@ -388,14 +444,35 @@
       (max code (apply-to-specs! printers dirs (spec-opinions reviews)))
       (do (errorln "Can't read the socle") 1))))
 
+(def usage "bb decisions [--branch <name>] [<file>] | --apply <file> [--branch <name>]")
+
+(defn parse-args
+  "The options of the command line `args`: `{:apply :branch :file}`, or `{:error}`."
+  [args]
+  (loop [[arg value :as args] args
+         opts {}]
+    (cond
+      (empty? args) opts
+      (#{"--apply" "--branch"} arg) (if (or (nil? value) (str/starts-with? value "--"))
+                                      {:error (str arg " needs a value")}
+                                      (recur (drop 2 args)
+                                             (assoc opts (keyword (subs arg 2)) value)))
+      (or (str/starts-with? arg "-") (:file opts)) {:error (str "Unexpected " arg)}
+      :else (recur (rest args) (assoc opts :file arg)))))
+
 (defn run
-  "`bb decisions [<file>]` writes the decisions, the ones of the projects themselves in [[own-file]] beside them, `bb decisions --apply <file>` writes back the opinions. Returns an exit
-  code."
-  [{:keys [errorln]
+  "`bb decisions [<file>]` writes the decisions, the ones of the projects themselves in [[own-file]] beside them,
+  `bb decisions --apply <file>` writes back the opinions. With `--branch <name>`, the projects and the socle having that
+  local branch are read there. Returns an exit code."
+  [{:keys [errorln normalln]
     :as printers}
    root
-   [arg file]]
-  (cond
-    (not= "--apply" arg) (write! printers root (or arg default-file))
-    (nil? file) (do (errorln "--apply needs the file of the opinions") 1)
-    :else (apply! printers root file)))
+   args]
+  (let [{:keys [error file branch]
+         reviews :apply}
+        (parse-args args)
+        error (or error (when (and reviews file) (str "Unexpected " file)))]
+    (cond
+      error (do (errorln error) (normalln "Usage:" usage) 1)
+      reviews (apply! printers root reviews branch)
+      :else (write! printers root (or file default-file) branch))))

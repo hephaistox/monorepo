@@ -1,4 +1,4 @@
-{:deps {com.github.hephaistox/auto-build {:git/sha "baa0b386b44bb58972d7db1ee552d29b1964a7bf"}}
+{:deps {com.github.hephaistox/auto-build {:git/sha "517da28997345100055ea311f9ef7019788dbf76"}}
  :mvn/repos {"central" {:url "https://maven-central.storage-download.googleapis.com/maven2/"}
              "maven-central" {:url "https://repo1.maven.org/maven2/"}}
  :paths ["src"]
@@ -16,7 +16,7 @@
    :task (ts/copy! ".")}
   decisions
   {:doc
-   "Write in a file every requirement of the socle with how each project applies it, and beside it the decisions of the specs of each project, to review them one by one; --apply <file> writes the opinions of that review in the specs/socle.edn and the specs of each project, without committing"
+   "Write in a file every requirement of the socle with how each project applies it, and beside it the decisions of the specs of each project, to review them one by one; --branch <name> reads the projects having that local branch there, the others as published; --apply <file> writes the opinions of that review in the specs/socle.edn and the specs of each project, without committing"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.decisions :as td]]
    :task (System/exit (td/run level1-header "." *command-line-args*))}
   delivery-check {:doc "Every rule of the page on delivery is held by a requirement, that exists"

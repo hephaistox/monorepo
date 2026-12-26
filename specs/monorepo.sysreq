@@ -473,7 +473,7 @@ requirements "Décisions" scoped-to Decisions {
         il reste dans target, jamais commité ni publié"
     "Quand on demande les décisions, le monorepo doit écrire dans un fichier chaque exigence du socle, avec son sujet,
      son énoncé et sa raison, et, pour chaque projet voisin à qui elle s'applique, son statut, sa justification, l'exigence qui l'écarte
-     et l'issue qui la suit, lus sur la branche publiée du projet."
+     et l'issue qui la suit, lus sur la branche publiée du projet, sauf si REQ-DEC-007 en donne une autre."
     priority must
 
   REQ-DEC-002 "Avis gardé dans le registre" : event-driven
@@ -523,4 +523,13 @@ requirements "Décisions" scoped-to Decisions {
     "Quand il écrit les décisions propres à un projet, le monorepo doit marquer celles que la spec présente comme un
      choix, sauf celles qui écartent une règle du socle."
     priority must
+
+  REQ-DEC-007 "Décisions lues sur une branche locale" : event-driven
+    depends-on REQ-DEC-001, REQ-DEC-002
+    source "AC-008-06 ; décision d'Anthony Caumond du 2026-12-26 ; monorepo#25"
+    :: "Une relecture se livre à la fin d'un thème : d'ici là, ses textes ne sont que sur une branche locale. Livrée, la
+        branche disparaît, projet par projet : le repli évite de lire un texte dépassé, ou d'échouer"
+    "Quand on donne une branche avec l'option --branch, le monorepo doit lire sur cette branche locale le socle et chaque
+     projet où elle porte un travail non publié, lire les autres sur leur branche publiée, et nommer les uns et les autres."
+    priority should
 }

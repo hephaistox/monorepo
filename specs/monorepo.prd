@@ -229,6 +229,7 @@ product "monorepo" {
           AC-008-03 "Une décision modifiée depuis l'avis est à relire"
           AC-008-04 "Les décisions propres à un projet se relisent à part, projet par projet"
           AC-008-05 "Les choix se relisent sans ce qui décrit seulement le projet"
+          AC-008-06 "Les textes d'une branche locale se relisent avant d'être livrés"
         }
       }
     }

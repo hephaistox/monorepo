@@ -42,7 +42,10 @@ git clone git@github.com:hephaistox/auto-core.git auto_core # and so on, a direc
 | =bb pins-latest <p>=         | Pins the dependencies on their local commit; =--remote= on the =main= of their remote           |
 | =bb propagate <p>=         | Reads every project at once, pushes =<p>= and every late one that waits for no other, pinned, on a branch, all at once; then moves =main=, or =la= for an application, by a pull request, to each commit once checked. Run again, it does the next wave. Ends with the result of the tests of each one |
 | =bb decisions=             | Writes in =target/decisions/decisions.json= every requirement of the socle with how each project applies it, and beside it, in =propres.json=, the decisions of the specs of each project; they tell private projects, never publish them |
+| =bb decisions --branch <name>= | The same, read on that local branch in the projects where it holds work not published, as published in the others |
 | =bb decisions --apply <file>= | Writes the opinions given on them in the =specs/socle.edn= and the specs of each project, without committing |
+
+How to review them, and when an opinion is out of date: [[https://hephaistox.github.io/monorepo/decisions.html][Reviewing the decisions]].
 
 ** A change across projects
 1. =bb pins-local landing=, then change =auto_core= and see the effect in =landing=.
