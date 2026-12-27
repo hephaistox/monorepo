@@ -84,8 +84,8 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | The promotion refuses a commit that is not validated or not healthy on `la`, and checks the production settings | `socle:REQ-CHD-002`, `socle:REQ-CHD-013`, `socle:REQ-TST-007`, `auto-build:REQ-SHP-006` |
 | The commands in detail | A test checks that production has the right version | `socle:REQ-CHD-017` |
 | If something goes wrong | Each command can be run alone, to resume after a failure | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
-| If something goes wrong | `bb claude-promote` can be run alone after a failure | `auto-build:REQ-SHP-008` |
-| Common rules | Work commits never leave the computer; `bb claude-ship` squashes them into one per feature | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-002` |
+| If something goes wrong | `bb prod` can be run alone after a failure | `auto-build:REQ-SHP-008` |
+| Common rules | Work commits never leave the computer; `bb la` squashes them into one per feature | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-002` |
 | Common rules | A commit pushed on the main branch is never changed | `socle:REQ-DPT-009` |
 | Common rules | Tasks have the same name in every project | `socle:REQ-LIV-010` |
 | Common rules | `bb bp` passes before pushing | `auto-build:REQ-QUA-010`, `auto-build:REQ-SHP-001` |
@@ -94,7 +94,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Common rules | Vulnerabilities are looked for | `socle:REQ-MAJ-004`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-028` |
 | Common rules | Each rule of the socle has a line in the registry; without it, or without an open issue for a gap, the commit is refused | `socle:REQ-DPT-004`, `socle:REQ-DPT-017`, `auto-build:REQ-MNT-017`, `auto-build:REQ-MNT-018` |
 | Common rules | The rules to classify are listed every Monday, and told before pushing | `auto-build:REQ-MNT-019`, `auto-build:REQ-MNT-020`, `auto-build:REQ-SHP-004` |
-| Common rules | Running `bb claude-ship` is an approval for what follows, until the first failure; `bb claude-promote` asks for a second one | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-006`, `auto-build:REQ-SHP-007` |
+| Common rules | Running `bb la` is an approval for what follows, until the first failure; `bb prod` asks for a second one | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-006`, `auto-build:REQ-SHP-007` |
 | Common rules | The results of GitHub are the reference, from a clean copy | `socle:REQ-DPT-001`, `socle:REQ-CHD-001` |
 | Common rules | A branch moves by fast-forward to the validated commit; if it moved, the commit is rebased and validated again, or the propagation is to be run again | `auto-build:REQ-SHP-003`, `socle:REQ-MAJ-006`, `REQ-PPG-010`, `REQ-PPG-016` |
 | Common rules | A new push stops the validation of the previous one, never a deployment | `auto-build:REQ-SOC-002` |

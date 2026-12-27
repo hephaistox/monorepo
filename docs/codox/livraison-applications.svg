@@ -24,10 +24,10 @@
 <text x="36" y="146" font-size="14" font-weight="700" fill="#fff">Code<tspan dx="12" font-size="12.5" font-weight="700"></tspan></text>
 <text x="108" y="179" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">git commit</text>
 <text x="262" y="179" font-size="12" fill="#55544f">as you go</text>
-<text x="108" y="209" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb try</text>
+<text x="108" y="209" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb local</text>
 <text x="262" y="209" font-size="12" fill="#55544f">starts it locally, to try it</text>
 <rect x="24" y="234" width="512" height="30" rx="5" fill="#1f5fa8"/>
-<text x="36" y="254" font-size="14" font-weight="700" fill="#fff">Integrate<tspan dx="12" font-size="12.5" font-weight="400" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb claude-ship -m &quot;…&quot;</tspan></text>
+<text x="36" y="254" font-size="14" font-weight="700" fill="#fff">Integrate<tspan dx="12" font-size="12.5" font-weight="400" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb la -m &quot;…&quot;</tspan></text>
 <text x="526" y="255" text-anchor="end" font-size="16" font-weight="700" fill="#fff">1 min 49</text>
 <text x="108" y="287" font-size="12.5" font-weight="600" fill="#111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">git rebase</text>
 <text x="262" y="287" font-size="12" fill="#55544f">on the latest la, if it moved</text>
@@ -66,7 +66,7 @@
 <rect x="24" y="587" width="512" height="30" rx="5" fill="#c2410c"/>
 <text x="36" y="607" font-size="14" font-weight="700" fill="#fff">Try it on la, then approve<tspan dx="12" font-size="12.5" font-weight="700"></tspan></text>
 <rect x="24" y="635" width="512" height="30" rx="5" fill="#1f5fa8"/>
-<text x="36" y="655" font-size="14" font-weight="700" fill="#fff">Trigger release<tspan dx="12" font-size="12.5" font-weight="400" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb claude-promote</tspan></text>
+<text x="36" y="655" font-size="14" font-weight="700" fill="#fff">Trigger release<tspan dx="12" font-size="12.5" font-weight="400" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bb prod</tspan></text>
 <text x="526" y="656" text-anchor="end" font-size="16" font-weight="700" fill="#fff">1 min 48</text>
 <text x="94" y="689" text-anchor="end" font-size="15" font-weight="700" fill="#111">16 s</text>
 <text x="108" y="688" font-size="12.5" font-weight="600" fill="#111">fast-forward</text>

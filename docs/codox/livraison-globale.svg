@@ -21,8 +21,8 @@
 <path d="M568 96V456" stroke="#e8e8e3"/><text x="568" y="471" text-anchor="middle" font-size="11.5" fill="#55544f">6</text>
 <path d="M624 96V456" stroke="#e8e8e3"/><text x="624" y="471" text-anchor="middle" font-size="11.5" fill="#55544f">7</text>
 <path d="M680 96V456" stroke="#e8e8e3"/><text x="680" y="471" text-anchor="middle" font-size="11.5" fill="#55544f">8 min</text>
-<text x="591.333" y="181" text-anchor="middle" font-size="11.5" font-weight="700" fill="#111" font-family="ui-monospace, Menlo, monospace">bb claude-promote</text>
-<text x="24.0" y="127" font-size="12.5" font-weight="700" fill="#111" text-anchor="start" font-family="ui-monospace, Menlo, monospace">bb claude-ship</text>
+<text x="591.333" y="181" text-anchor="middle" font-size="11.5" font-weight="700" fill="#111" font-family="ui-monospace, Menlo, monospace">bb prod</text>
+<text x="24.0" y="127" font-size="12.5" font-weight="700" fill="#111" text-anchor="start" font-family="ui-monospace, Menlo, monospace">bb la</text>
 <text x="36.0" y="149" font-size="12.5" font-weight="400" fill="#111" text-anchor="start">auto-build</text>
 <rect x="232.0" y="138" width="64.8" height="14" rx="3" fill="#1f5fa8"/>
 <text x="303.3" y="149" font-size="11.5" font-weight="600" fill="#111" text-anchor="start">1 min 11</text>
