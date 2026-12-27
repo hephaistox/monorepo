@@ -566,8 +566,8 @@
     "bb deps-check, dans bb gha et deps_check.yml : check-pins et check-local-deps d'auto-build ; tests maintenance-test/lateness-test et maintenance-test/check-pins-test d'auto-build"
     :le "2026-12-27"
     :avis {:verdict :accord
-           :le "2026-12-26"
-           :lu "1be733842952"}
+           :le "2026-12-27"
+           :lu "2848d0f0c096"}
     :raison
     "Vers main, bb deps-check échoue pour une dépendance interne prise en local, ou à laquelle manque un commit arrivé depuis plus de 7 jours, et avertit d'un retard plus court ; vers une autre branche, il signale sans échouer"
     :lu "67a31933354d"}
@@ -588,9 +588,12 @@
     :statut :tenue
     :preuve
     "bb deps-check, dans bb gha et deps_check.yml : check-pins d'auto-build ; tests maintenance-test/lateness-test et git-test/late-pin-test d'auto-build"
+    :le "2026-12-27"
+    :avis {:verdict :accord
+           :le "2026-12-27"
+           :lu "11be97ea7c26"}
     :raison
     "bb la --impose l'écrit dans le message du commit ; bb deps-check échoue aussitôt vers main s'il manque, et affiche ce commit et son titre"
-    :le "2026-12-27"
     :lu "76cbb6a84a03"}
    "REQ-SEC-012"
    {:titre "Aucun secret exposé"
