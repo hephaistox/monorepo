@@ -563,14 +563,14 @@
    {:titre "Dépendances internes à jour exigées sur la branche d'intégration"
     :statut :tenue
     :preuve
-    "bb deps-check, dans bb gha et deps_check.yml : échoue vers main si auto-build est en retard ou pris en local, le signale ailleurs"
-    :le "2026-12-26"
+    "bb deps-check, dans bb gha et deps_check.yml : check-pins et check-local-deps d'auto-build ; tests maintenance-test/lateness-test et maintenance-test/check-pins-test d'auto-build"
+    :le "2026-12-27"
     :avis {:verdict :accord
            :le "2026-12-26"
            :lu "1be733842952"}
     :raison
-    "bb deps-check échoue vers la branche d'intégration pour une dépendance interne en retard ou prise en local, et le signale seulement ailleurs"
-    :lu "61054d0cd02c"}
+    "Vers main, bb deps-check échoue pour une dépendance interne prise en local, ou à laquelle manque un commit arrivé depuis plus de 7 jours, et avertit d'un retard plus court ; vers une autre branche, il signale sans échouer"
+    :lu "67a31933354d"}
    "REQ-MAJ-010"
    {:titre "Mise à jour en retard reprise"
     :statut :tenue
@@ -583,6 +583,15 @@
     :raison
     "Une mise à jour en retard est placée sur la dernière version de la branche d'intégration, vérifiée de nouveau, puis intégrée sans intervention"
     :lu "f0e1bebbb795"}
+   "REQ-MAJ-011"
+   {:titre "Commit d'une dépendance interne imposé sans délai"
+    :statut :tenue
+    :preuve
+    "bb deps-check, dans bb gha et deps_check.yml : check-pins d'auto-build ; tests maintenance-test/lateness-test et git-test/late-pin-test d'auto-build"
+    :raison
+    "bb la --impose l'écrit dans le message du commit ; bb deps-check échoue aussitôt vers main s'il manque, et affiche ce commit et son titre"
+    :le "2026-12-27"
+    :lu "76cbb6a84a03"}
    "REQ-SEC-012"
    {:titre "Aucun secret exposé"
     :statut :tenue

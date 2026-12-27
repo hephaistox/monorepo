@@ -1,4 +1,4 @@
-{:deps {com.github.hephaistox/auto-build {:git/sha "e06b937449609a7037146cb691c52470accbe4d1"}}
+{:deps {com.github.hephaistox/auto-build {:git/sha "c2a24844598118862faaa73ab656dbd3b7eff3f0"}}
  :mvn/repos {"central" {:url "https://maven-central.storage-download.googleapis.com/maven2/"}
              "maven-central" {:url "https://repo1.maven.org/maven2/"}}
  :paths ["src"]
@@ -36,7 +36,7 @@
                                                                     *command-line-args*))})))}
   deps-check
   {:doc
-   "auto-build pinned on the last commit of its main, the references of the specs to the socle, and each of its requirements treated in specs/socle.edn"
+   "auto-build up to date, required towards main after 7 days or for an imposed commit, the references of the specs to the socle, and each of its requirements treated in specs/socle.edn"
    :requires [[auto-build.echo :refer [level1-header]]
               [auto-build.tasks.maintenance :as maintenance]]
    :task (System/exit (or (maintenance/check level1-header ".") 0))}
