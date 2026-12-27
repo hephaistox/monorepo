@@ -551,6 +551,7 @@
                                                 :gh "o/lib"}
                                                {:repo "not on github"}]))
                      (count @printed)])))]
+    (testing "REQ-PPG-013: at most 15 minutes" (is (= 15 sut/watch-minutes)))
     (testing "REQ-PPG-013: waits for the end of the runs, GitHub not answering being no result"
       (is (= [true 0]
              (watch [:no-answer

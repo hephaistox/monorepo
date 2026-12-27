@@ -463,7 +463,7 @@
   "The workflows, by their name, nothing waits for: they follow a commit and hold nothing back."
   #{"Documentation"})
 
-(def watch-minutes "How long [[watch-runs]] waits for the CI, at most." 40)
+(def watch-minutes "How long [[watch-runs]] waits for the CI, at most." 15)
 
 (defn watch-runs
   "Waits until the workflow runs of the `pushed` commits (`{:repo :dir :sha :gh}`) are completed, but the

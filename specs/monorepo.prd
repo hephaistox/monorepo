@@ -252,24 +252,28 @@ product "monorepo" {
     threatens "Projets alignés"
   }
 
+  // avis : accord 2026-12-27 e0f6c79b85b3
   constraint "Dépôts indépendants" {
     statement "Chaque projet est un dépôt à part : une modification qui en touche plusieurs demande un commit et un push dans chacun"
     source organizational
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }
 
+  // avis : accord 2026-12-27 829994921b93
   constraint "Outillage au commit épinglé" {
     statement "Les tâches de la racine tournent, comme celles de chaque projet, sur un commit épinglé de la branche main d'auto-build, et non sur le dossier voisin"
     source technical
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }
 
+  // avis : accord 2026-12-27 121669d08d53
   constraint "Linux et macOS" {
     statement "Les tâches appellent git et des outils Unix ; Windows n'est pas pris en charge"
     source technical
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }
 
+  // avis : accord 2026-12-27 d8fe7c66bcf2
   constraint "Socle" {
     statement "La racine adopte socle_depot.sysreq du socle (dépôt public hephaistox/auto-socle) ; specs/socle.edn classe
                chacune de ses exigences. Elle n'est ni une application ni une bibliothèque : elle s'utilise depuis son
@@ -278,6 +282,7 @@ product "monorepo" {
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }
 
+  // avis : accord 2026-12-27 7f80614e22a1
   constraint "Documentation publiée" {
     statement "La documentation de la racine, le code de ses tâches, ses spécifications et le parcours de livraison
                des projets, se lit en ligne et suit la branche main"
