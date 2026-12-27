@@ -41,7 +41,7 @@ requirements \"R\" scoped-to R {
 (def ^:private entry
   (get-in (edn/read-string registry-text) [:exigences "socle_a.sysreq" "REQ-A-001"]))
 
-(def ^:private h (sut/digest (get-in rules ["REQ-A-001" :fingerprint]) entry))
+(def ^:private h (registry/digest (get-in rules ["REQ-A-001" :fingerprint]) entry))
 
 (deftest decisions-test
   (testing "REQ-DEC-001: the text of the requirement, and each project it applies to with why"
@@ -75,11 +75,12 @@ requirements \"R\" scoped-to R {
   (testing "REQ-DEC-003: an opinion no longer holds once the rule or the classification changed"
     (is (apply distinct?
                h
-               (sut/digest "other" entry)
-               (map #(sut/digest (get-in rules ["REQ-A-001" :fingerprint]) (merge entry %))
+               (registry/digest "other" entry)
+               (map #(registry/digest (get-in rules ["REQ-A-001" :fingerprint]) (merge entry %))
                     [{:statut :tenue} {:raison "s"} {:par "REQ-P-002"} {:issue 1}])))
     (is (= h
-           (sut/digest (get-in rules ["REQ-A-001" :fingerprint]) (assoc entry :le "2027-01-01"))))))
+           (registry/digest (get-in rules ["REQ-A-001" :fingerprint])
+                            (assoc entry :le "2027-01-01"))))))
 
 (deftest entry-opinions-test
   (testing "REQ-DEC-002: an agreement is on every project, a refusal on the ones it names"

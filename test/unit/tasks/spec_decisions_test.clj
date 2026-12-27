@@ -1,10 +1,11 @@
 (ns tasks.spec-decisions-test
   "The decisions of the specs of a project, and the opinions written above them."
   (:require
-   [babashka.fs          :as fs]
-   [clojure.string       :as str]
-   [clojure.test         :refer [deftest is testing]]
-   [tasks.spec-decisions :as sut]))
+   [auto-build.tasks.spec-choices :as spec-choices]
+   [babashka.fs                   :as fs]
+   [clojure.string                :as str]
+   [clojure.test                  :refer [deftest is testing]]
+   [tasks.spec-decisions          :as sut]))
 
 (def ^:private prd
   "prd \"P\" {
@@ -87,12 +88,12 @@
 
 (deftest choice-test
   (testing "REQ-DEC-006: a constraint, a question, a requirement telling who decided it"
-    (is (sut/choice? "constraint" ""))
-    (is (sut/choice? "open-question" ""))
-    (is (sut/choice? "requirement" "source \"Décision de l'éditeur, 2026-12-02\""))
-    (is (sut/choice? "requirement" "décisions\n  d'Anthony Caumond du 2026-12-23"))
-    (is (sut/choice? "requirement" ":: \"Décidé le 2026-12-25\""))
-    (is (not (sut/choice?
+    (is (spec-choices/choice? "constraint" ""))
+    (is (spec-choices/choice? "open-question" ""))
+    (is (spec-choices/choice? "requirement" "source \"Décision de l'éditeur, 2026-12-02\""))
+    (is (spec-choices/choice? "requirement" "décisions\n  d'Anthony Caumond du 2026-12-23"))
+    (is (spec-choices/choice? "requirement" ":: \"Décidé le 2026-12-25\""))
+    (is (not (spec-choices/choice?
               "requirement"
               "la décision de l'utilisateur ; une décision d'allocation ; les tranches")))
-    (is (not (sut/choice? "component" "Décision de l'éditeur")))))
+    (is (not (spec-choices/choice? "component" "Décision de l'éditeur")))))

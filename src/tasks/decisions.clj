@@ -5,7 +5,7 @@
   The specs are the source: the text of a requirement is read in the socle, its status and why in the `specs/socle.edn` of
   each project, both on their published branch, or on the local branch asked for (see [[read-ref]]). An opinion lives there too, in the entry it judges:
   `:avis {:verdict :accord :le \"2026-12-26\" :lu \"…\"}`, `:refus` with its `:commentaire`. Its `:lu` is the
-  [[digest]] of what was read: an opinion on something changed since is no longer one.
+  `auto-build.tasks.socle-registry/digest` of what was read: an opinion on something changed since is no longer one.
 
   The decisions a project takes in its own specs are apart, by project, with their opinions above each of them
   (see `tasks.spec-decisions`)."
@@ -58,15 +58,6 @@
                    [by-id context]))
                [{} nil])
        first))
-
-(defn digest
-  "The fingerprint of what is judged: the requirement, of fingerprint `rule-fingerprint`, and the `entry` classifying it.
-  A requirement held is judged on its reason (`:raison`), shared by the projects, and on its proof only without one: a
-  proof that changes leaves the opinion as it is."
-  [rule-fingerprint {:keys [statut preuve raison issue par]}]
-  (registry/fingerprint (pr-str (if (= :tenue statut)
-                                  [rule-fingerprint statut (or raison preuve) nil issue par]
-                                  [rule-fingerprint statut preuve raison issue par]))))
 
 (defn- git
   "What git prints for `args` in `dir`, `nil` when it fails."
@@ -198,7 +189,7 @@
                        str/trim
                        not-empty)
            :vieux (when (and entry (not= lu (:fingerprint req))) true)
-           :h (digest (:fingerprint req) entry)
+           :h (registry/digest (:fingerprint req) entry)
            :avis (some-> avis
                          (update :verdict name))})))
 
@@ -336,7 +327,8 @@
                                      (:exigences (edn/read-string text)))
                   outcome (cond
                             (or (nil? entry)
-                                (not= (:lu avis) (digest (:fingerprint (get rules id)) entry)))
+                                (not= (:lu avis)
+                                      (registry/digest (:fingerprint (get rules id)) entry)))
                             :changed
                             (= avis (:avis entry)) :same
                             :else :written)]
