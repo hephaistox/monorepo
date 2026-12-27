@@ -589,8 +589,8 @@
     :preuve "Réglages du dépôt : secret_scanning et secret_scanning_push_protection actifs"
     :le "2026-12-23"
     :avis {:verdict :accord
-           :le "2026-12-26"
-           :lu "83e5b493de56"}
+           :le "2026-12-27"
+           :lu "de150fba7159"}
     :raison
     "Aucun secret dans le dépôt ni dans ce qui est livré, et un secret reconnu est refusé avant d'arriver sur GitHub : par bb la, et par GitHub quand le dépôt est public"
     :lu "8fb0e5bc3d27"}
