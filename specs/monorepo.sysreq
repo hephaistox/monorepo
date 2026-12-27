@@ -226,6 +226,7 @@ requirements "Propagation" scoped-to Propagation {
      sa raison, et garder les copies de travail si un projet est en échec."
     priority must
 
+  // avis : accord 2026-12-27 ce1c72ea4043 — Passe la limite à 15 minutes
   REQ-PPG-013 "Attente des chaînes d'intégration" : event-driven
     source "AC-007-03"
     :: "Une réponse que GitHub ne donne pas n'est pas un résultat : elle est redemandée. La documentation suit un commit
