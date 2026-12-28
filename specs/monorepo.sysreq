@@ -410,6 +410,17 @@ requirements "Outillage" scoped-to Outillage {
     "Si une image, une police ou un son du dépôt n'est pas dans la liste du README, qui en donne la provenance et la
      licence, alors la chaîne du monorepo doit échouer."
     priority should
+
+  REQ-OTL-007 "Orchestration des projets seulement" : ubiquitous
+    source "Constraint: Orchestration seulement ; décision d'Anthony Caumond du 2026-12-28"
+    :: "Un projet se teste, se met à jour et se livre de la même façon, seul ou depuis la racine : on peut refaire chaque
+        étape à la main chez lui. Un comportement qui manque s'ajoute à auto-build ou au projet, pas à la racine, qui
+        garde le choix des projets, leur ordre, l'arrêt de ceux qui dépendent d'un échec et le bilan. Pas encore tenue
+        par bb propagate, qui épingle, commite et pousse lui-même, ni par bb pins-local et bb pins-latest, qui écrivent
+        les épinglages, ni par bb decisions --apply, qui écrit les avis dans les specs. Lire un projet reste libre.
+        Sans test automatisé : relecture du code de src/tasks"
+    "Le monorepo doit agir dans un projet uniquement en lançant les commandes bb de ce projet."
+    priority must
 }
 
 requirements "Livraison" scoped-to Livraison {

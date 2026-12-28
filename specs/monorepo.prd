@@ -282,6 +282,13 @@ product "monorepo" {
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }
 
+  constraint "Orchestration seulement" {
+    statement "Le monorepo décide quels projets traiter et dans quel ordre, lance leurs propres commandes et réunit les
+               résultats ; ce qui se passe à l'intérieur d'un projet est défini par ce projet et par auto-build"
+    source organizational
+    constrains "FEAT-002", "FEAT-003", "FEAT-005"
+  }
+
   // avis : accord 2026-12-27 829994921b93
   constraint "Outillage au commit épinglé" {
     statement "Les tâches de la racine tournent, comme celles de chaque projet, sur un commit épinglé de la branche main d'auto-build, et non sur le dossier voisin"
