@@ -193,6 +193,42 @@ Run it once your acceptance testing is done. It is your approval, and nothing is
 
 For a library, promote the applications that use it first, then the library.
 
+*Not yet, see [auto-socle#47](https://github.com/hephaistox/auto-socle/issues/47): once production is healthy on the new commit, `la` is switched off, unless it received another commit meanwhile; the next `bb la` switches it on again. Until then, `la` keeps running.*
+
+<br>
+
+---
+
+## Several projects at once: the chantier
+
+When a change touches several projects, develop them together on your computer, and deliver once at the end. While `chantier.edn` is at the root of the monorepo, each project it lists takes the others from their folder; [the README](https://github.com/hephaistox/monorepo#readme) tells how to write it.
+
+| Step | Command, at the root of the monorepo | What it does |
+| --- | --- | --- |
+| **Try** | `bb chantier test` | runs the tests of every project on what is in the folders: the branch checked out, changes not committed included. `--only landing` for one project |
+| **Look** | `bb chantier la` | shows the commits each project would deliver, and delivers nothing |
+| **Deliver** | `bb chantier la --go` | runs all the tests, then `bb la` in each project, after those it depends on. Your commits are kept, not squashed, and each project takes the latest commits of the others |
+| **Release** | `bb prod`, in each project | as usual: a chantier never puts anything in production |
+
+- **Commit on the branch the project delivers to**: `la` for an application, `main` for the others. What is delivered is the branch checked out, whatever it is.
+- **Everything is committed first**: a single change not committed in a project to deliver, or a test that fails, and nothing leaves.
+- **During the delivery, change nothing in the folders** of the projects not delivered yet, from another session either.
+- **Static sites come last**: each opens on your computer. Try them, then press Enter once for each. They are not online until their `bb prod`.
+- **A failure** only holds back the projects that depend on it. Fix it and run the same command again: it goes on with what is left.
+- **Once all is delivered**, `chantier.edn` becomes `chantier.closed.edn`, and everything comes from GitHub again. Rename it back to go on.
+
+*Not yet, see [monorepo#34](https://github.com/hephaistox/monorepo/issues/34): a branch of the chantier, the same in every project, and a check of the projects left on another one; the monorepo delivered with the others. Until then, deliver it after them, by its own `bb la`.*
+
+<br>
+
+---
+
+## Where each project is
+
+`bb progress`, at the root of the monorepo, shows a line for each project: what is only on your computer, what `la` or `main` has and whether its checks succeeded, what production has and what waits for `bb prod`.
+
+It is read on GitHub and updated in the terminal every 2 minutes, until Ctrl-C; `--once` shows it once. It is never written in a file: this repository is public, some projects are not.
+
 <br>
 
 ---
