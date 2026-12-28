@@ -261,7 +261,14 @@ When a change touches several projects, develop them together on your computer, 
 | Your acceptance testing of both | 17:14:17 | 1 min 53 |
 | monorepo | 17:16:10 | 2 min 56 |
 
-Pushing each project as soon as the ones it depends on are pushed, the same delivery should take about 10 min, plus your acceptance testing: an estimate from these steps, not timed yet.
+Each project is now pushed as soon as the ones it depends on are pushed. The same evening, eleven projects, auto-socle and monorepo being delivered apart, took **6 min 30**, plus your acceptance testing:
+
+| Since the start | What happened |
+| --- | --- |
+| 1 min 33 | every project is on GitHub |
+| 2 min 27 | auto-core and auto-opti are on `main`, the two static sites open for your acceptance testing |
+| 4 min 55 | the other libraries are on `main`, box63 and agora run on `la` |
+| 6 min 22 | landing, the last one, runs on `la` |
 
 <br>
 
