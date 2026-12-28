@@ -110,42 +110,31 @@
 
 (deftest cells-test
   (testing "REQ-VUE-004 an application, a step each, and what waits for production"
-    (is
-     (= [(str "0123456 " h1 ", 2 to deliver, not committed, on x")
-         h1
-         (str "ok " h2)
-         "la"
-         "running CodeQL"
-         h1
-         "running"
-         "-"
-         "3 waiting for bb prod"]
-        (sut/cells (assoc base
-                          :local 2
-                          :dirty? true
-                          :branch "x"
-                          :others {:state :running
-                                   :names ["CodeQL"]}
-                          :la {:state :running
-                               :at at-1}))))
-    (is (= [h1 (str "ok " h2)]
-           (take-last 2
-                      (sut/cells (assoc base
-                                        :prod
-                                        {:state :ok
-                                         :at at-1
-                                         :over at-2}))))))
+    (is (= ["0123456" "+2" h1 (str "✓ " h2) "la" "…" (str "… " h1) "3 waiting"]
+           (sut/cells (assoc base
+                             :local 2
+                             :others {:state :running
+                                      :names ["CodeQL"]}
+                             :la {:state :running
+                                  :at at-1}))))
+    (is (= (str "✓ " h2)
+           (last (sut/cells (assoc base
+                                   :prod
+                                   {:state :ok
+                                    :at at-1
+                                    :over at-2}))))))
   (testing "REQ-VUE-004 a check that fails, the branch not reached"
-    (is (= ["FAILED Audit" "-"]
+    (is (= ["✗" "-"]
            (take 2
-                 (drop 2
+                 (drop 3
                        (sut/cells (assoc base
                                          :arrived? false
                                          :checks {:state :failed
                                                   :names ["Audit"]})))))))
   (testing "REQ-VUE-004 a site has no trial environment, a library a version"
-    (is (= ["" "" "-" "3 waiting for bb prod"] (take-last 4 (sut/cells (assoc base :kind :site)))))
-    (is (= ["1.0.0, 4 since" "1.0.0" "no version yet"]
+    (is (= ["" "3 waiting"] (take-last 2 (sut/cells (assoc base :kind :site)))))
+    (is (= "-" (last (sut/cells (assoc base :ahead 0)))) "nothing waits")
+    (is (= ["1.0.0 +4" "1.0.0" ""]
            (map #(last (sut/cells (merge base {:kind :library} %)))
                 [{:version "1.0.0"
                   :ahead 4}
@@ -154,14 +143,34 @@
                  {:version nil
                   :ahead 0}])))))
 
-(deftest refresh-test
-  (testing "REQ-VUE-004 read again soon while something runs, or has to start"
-    (let [soon (sut/refresh-ms [(assoc base :la {:state :running})])]
-      (is (< soon
-             (sut/refresh-ms [base {:error "no"}])))
-      (is (= soon (sut/refresh-ms [(assoc base :arrived? false :checks {:state :missing})]))))))
+(deftest notes-test
+  (testing "REQ-VUE-004 what failed, what runs and the state of the clone are named under the table"
+    (is (= ["failed: Audit" "running: CodeQL" "changes not committed" "on the branch x"]
+           (sut/notes (assoc base
+                             :checks {:state :failed
+                                      :names ["Audit"]}
+                             :others {:state :running
+                                      :names ["CodeQL"]}
+                             :dirty? true
+                             :branch "x"))))
+    (is (= ["no"] (sut/notes {:error "no\nmore"})))
+    (is (empty? (sut/notes base)))))
+
+(deftest width-test
+  (testing "REQ-VUE-004 a line holds in a terminal of 100 characters"
+    (is (> 100
+           (apply max
+                  (count sut/legend)
+                  (map count
+                       (sut/table [(into ["auto-network-design"]
+                                         (sut/cells (assoc base
+                                                           :local 12
+                                                           :others (:checks base)
+                                                           :la (:checks base)
+                                                           :ahead 100)))
+                                   sut/columns])))))))
 
 (deftest table-test
   (testing "REQ-VUE-004 one line by project, a project that can't be read included"
-    (is (= ["a    -                  x" "bcd  can't be read: no"]
+    (is (= ["a    -              x" "bcd  can't be read"]
            (sut/table [["a" "-" "x" ""] (into ["bcd"] (sut/cells {:error "no\nmore"}))])))))

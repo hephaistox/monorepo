@@ -269,19 +269,21 @@ Pushing each project as soon as the ones it depends on are pushed, the same deli
 
 ## Where each project is
 
-`bb progress`, at the root of the monorepo, shows a line for each project and a column for each step, with its time:
+`bb progress`, at the root of the monorepo, shows a short line for each project and a column for each step: ✓ done, … running, ✗ failed, with its time.
 
 | Column | What it tells |
 | --- | --- |
-| **commit** | the last commit pushed, and how many are still only on your computer |
-| **GitHub** | when it was pushed |
-| **critical checks** | those its branch waits for: when the last one succeeded, or the ones running or failed |
-| **la or main** | the branch that has it |
-| **other actions** | those nothing waits for: Documentation, CodeQL… |
-| **la started, la over** | the deployment of `la` on Clever Cloud, for an application |
-| **prod started, prod over** | the deployment of production, or how many commits wait for `bb prod`; for a library, its last version |
+| **commit**, **here** | the last commit pushed, and how many are still only on your computer |
+| **pushed** | when it reached GitHub |
+| **checks** | the critical ones, those its branch waits for |
+| **branch** | `la` or `main`, once it has the commit |
+| **others** | the actions nothing waits for: Documentation, CodeQL… |
+| **la** | for an application, its deployment on Clever Cloud: … since it started, ✓ once over |
+| **prod** | the same for production, or how many commits wait for `bb prod`; for a library, its last version and the commits since |
 
-It is read on GitHub and on Clever Cloud, and updated in the terminal until Ctrl-C: every 20 seconds while something runs, else every 2 minutes; `--once` shows it once. Clever Cloud does not tell when a deployment ended: the time is shown when the table saw it end. It is never written in a file: this repository is public, some projects are not.
+Under the table, what failed or runs is named, and the changes not committed.
+
+It is read on GitHub and on Clever Cloud, and updated in the terminal every 20 seconds until Ctrl-C; `--once` shows it once. Clever Cloud does not tell when a deployment ended: when the table did not see it end, ✓ comes with the time it started. It is never written in a file: this repository is public, some projects are not.
 
 <br>
 

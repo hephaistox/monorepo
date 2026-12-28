@@ -39,7 +39,7 @@
             (java.time.Instant/ofEpochMilli instant)
             (java.time.Instant/parse instant))
         (.atZone (java.time.ZoneId/systemDefault))
-        (.format (java.time.format.DateTimeFormatter/ofPattern "HH:mm:ss")))))
+        (.format (java.time.format.DateTimeFormatter/ofPattern "HH:mm")))))
 
 (defn step
   "What the `runs` of a commit say of its workflows `names`: `{:state :names :at}`, `:state` being `:ok`, at the time the
@@ -56,11 +56,11 @@
                         first))
         ends (keep first-ok names)]
     (cond
-      (seq failed) {:state :failed
-                    :names (map :workflowName failed)}
-      ;; on the branch it reached, the same commit is only confirmed
+      ;; checked again later, or on the branch it reached, the same commit is only confirmed
       (= (count ends) (count names)) {:state :ok
                                       :at (last (sort ends))}
+      (seq failed) {:state :failed
+                    :names (map :workflowName failed)}
       (seq pending) {:state :running
                      :names pending}
       :else {:state :missing
@@ -96,85 +96,71 @@
 
 (defn- short-sha [sha] (subs sha 0 (min 7 (count sha))))
 
-(defn- step-text
-  [{:keys [state names at]}]
-  (case state
-    nil "-"
-    :ok (str/trim (str "ok " (hour at)))
-    :running (str/join " " (cons "running" names))
-    :failed (str/join " " (cons "FAILED" names))
-    :missing "not started"))
-
-(defn- deployment-cells
-  "When a deployment started, and when it was over: only told when it is known."
+(defn- mark
+  "The cell of a step: done, and when it ended, or started when that is not known; running, and since when; failed."
   [{:keys [state at over]}]
-  (if state
-    [(or (hour at) "yes")
-     (case state
-       :ok (str/trim (str "ok " (hour over)))
-       :failed "FAILED"
-       "running")]
-    ["-" "-"]))
+  (str/trim (str (case state
+                   nil "-"
+                   :ok "✓"
+                   :failed "✗"
+                   "…")
+                 " "
+                 (hour (or over at)))))
 
-(def columns
-  [""
-   "commit"
-   "GitHub"
-   "critical checks"
-   "la or main"
-   "other actions"
-   "la started"
-   "la over"
-   "prod started"
-   "prod over"])
+(def columns ["" "commit" "here" "pushed" "checks" "branch" "others" "la" "prod"])
+
+(def legend
+  "✓ done   … running   ✗ failed   here: commits not pushed yet   others: actions nothing waits for")
 
 (defn cells
-  "The cells of the line of a project, a step each, see [[columns]]. The commit followed, `:sha` of `:at`, is the last
-  one pushed, `:local` ones being only here; `:arrived?` on its `:target`, `:pushed` first at that time. `:la` and `:prod` are its deployments, `:ahead` what
-  production waits for; a library has a `:version` instead."
-  [{:keys [error
-           kind
-           sha
-           at
-           local
-           dirty?
-           branch
-           target
-           pushed
-           checks
-           arrived?
-           others
-           la
-           prod
-           version
-           ahead]}]
+  "The cells of the line of a project, a step each, see [[columns]]: short, for the line to hold in a terminal, [[notes]]
+  tells the rest. The commit followed, `:sha`, is the last one pushed, `:local` ones being only here; `:arrived?` on its
+  `:target`, `:pushed` first at that time. `:la` and `:prod` are its deployments, `:ahead` what production waits for; a
+  library has a `:version` instead."
+  [{:keys [error kind sha local target pushed checks arrived? others la prod version ahead]}]
   (if error
-    [(str "can't be read: " (first (str/split-lines error)))]
-    (concat [(str (short-sha sha)
-                  " "
-                  (hour at)
-                  (when (pos? local) (str ", " local " to deliver"))
-                  (when dirty? ", not committed")
-                  (when (not= branch target) (str ", on " branch)))
-             (or (hour pushed) "not pushed")
-             (if pushed (step-text checks) "-")
-             (if arrived? target "-")
-             (step-text others)]
-            (if (= :application kind) (deployment-cells la) ["" ""])
-            (cond
-              (= :library kind) [""
-                                 (cond
-                                   (nil? version) "no version yet"
-                                   (zero? ahead) version
-                                   :else (str version ", " ahead " since"))]
-              prod (deployment-cells prod)
-              :else ["-" (str ahead " waiting for bb prod")]))))
+    ["can't be read"]
+    [(short-sha sha)
+     (if (pos? local) (str "+" local) "")
+     (or (hour pushed) "-")
+     (if pushed (mark checks) "-")
+     (if arrived? target "-")
+     (mark others)
+     (if (= :application kind) (mark la) "")
+     (cond
+       (= :library kind) (cond
+                           (nil? version) ""
+                           (zero? ahead) version
+                           :else (str version " +" ahead))
+       prod (mark prod)
+       (zero? ahead) "-"
+       :else (str ahead " waiting"))]))
 
-(defn moving?
-  "Is something running for this project: worth reading it again soon?"
-  [{:keys [checks others la prod pushed arrived?]}]
-  (boolean (or (some #(= :running (:state %)) [checks others la prod])
-               (and pushed (not arrived?) (= :missing (:state checks))))))
+(defn notes
+  "What the line of a project does not say: the checks and actions that failed or run, and how its clone is."
+  [{:keys [error checks others la prod dirty? branch target pushed]}]
+  (let [named (fn [state text]
+                (when-let [names (seq (mapcat :names
+                                       (filter #(= state (:state %)) [checks others])))]
+                  (str text " " (str/join ", " names))))]
+    (if error
+      [(first (str/split-lines error))]
+      (remove nil?
+              [(named :failed "failed:")
+               (when (= :failed (:state la)) "la is not deployed")
+               (when (= :failed (:state prod)) "production is not deployed")
+               (when pushed (named :running "running:"))
+               (when dirty? "changes not committed")
+               (when (not= branch target) (str "on the branch " branch))]))))
+
+(defn colored
+  "`line` with its marks in color, for a terminal."
+  [line]
+  (reduce (fn [l [m code]] (str/replace l m (str "\u001b[" code "m" m "\u001b[0m")))
+          line
+          {"✓" 32
+           "…" 33
+           "✗" 31}))
 
 (defn table
   "The lines of `rows`, their cells aligned."
@@ -343,11 +329,9 @@
                                   :else :failed)})})))
     (catch Exception e {:error (ex-message e)})))
 
-(defn refresh-ms
-  "Between two readings of `states`: soon when something runs. Each asks GitHub some 15 times, that answers 5000 times an
-  hour."
-  [states]
-  (if (some moving? states) 20000 120000))
+(def refresh-ms
+  "Between two readings: each asks GitHub some 15 times, that answers 5000 times an hour."
+  20000)
 
 (defn- terminal?
   "Is the output shown in a terminal, not read by a program?"
@@ -378,16 +362,20 @@
     (when live? (normalln "Reading GitHub…"))
     (loop []
       (let [states (read-all root)
-            wait-ms (refresh-ms (map second states))
             rows (cons columns (map (fn [[repo state]] (into [repo] (cells state))) states))]
         ;; the screen is cleared once all is read: the former table stays meanwhile
         (when live? (print "\u001b[2J\u001b[H"))
         (title "Where the projects are, at"
                (.format (java.time.LocalTime/now)
                         (java.time.format.DateTimeFormatter/ofPattern "HH:mm:ss")))
-        (run! println (table rows))
-        (when live? (println (str "\nUpdated every " (quot wait-ms 1000) " s, Ctrl-C to stop")))
+        (run! println (map (if live? colored identity) (table rows)))
+        (println (str "\n" (if live? (colored legend) legend)))
+        (doseq [[repo state] states
+                :let [told (notes state)]
+                :when (seq told)]
+          (println (str repo " - " (str/join "; " told))))
+        (when live? (println (str "\nUpdated every " (quot refresh-ms 1000) " s, Ctrl-C to stop")))
         (flush)
         (if live?
-          (do (Thread/sleep wait-ms) (recur))
+          (do (Thread/sleep refresh-ms) (recur))
           (if (some (comp :error second) states) 1 0))))))
