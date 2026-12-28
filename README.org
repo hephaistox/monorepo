@@ -56,10 +56,12 @@ Nothing is committed nor propagated until everything works together.
 {:projects {com.github.hephaistox/auto-build "auto_build"
             com.github.hephaistox/auto-core "auto_core"
             com.github.hephaistox/landing "landing"}
- :socle "auto-socle"}
+ :socle "auto-socle"
+ :branch "menu"} ; optional, see below
 #+end_src
-2. Work: in each of them, =bb test= or =bb repl= takes the others from their directory, and says so. =bb chantier test= runs the tests of all, in the order of the dependencies, =bb chantier --only landing test= those of one. Only =bb chantier= takes =auto_build= locally too.
-3. Once all is green and committed, =bb chantier la= shows what each project would deliver, and =bb chantier la --go= delivers it: the tests of all, on the local clones, then =bb la --keep --pins= in each project, after those it depends on, the socle first. Those that do not depend on each other go together, their output in =target/chantier/=; the static sites come last, together, each opened in the browser to be tried: when done, press Enter once for each; nothing should change in the clones meanwhile. After a failure, run it again: it goes on with what is left. =--only landing= delivers that one only.
+   With =:branch=, commit on a branch of that name in every clone changed, this one included, and leave the others on =main=, or =la= for an application, without a commit to deliver; without it, commit on =main= or =la=. =bb chantier= names each clone that is elsewhere, and delivers none until it is back. Every project must first pin an auto-build that knows =:branch=.
+2. Work: in each of them, =bb test= or =bb repl= takes the others from their directory, and says so. =bb chantier test= runs the tests of all, in the order of the dependencies, then those of this monorepo, =bb chantier --only landing test= those of one. Only =bb chantier= takes =auto_build= locally too.
+3. Once all is green and committed, =bb chantier la= shows what each project would deliver, and =bb chantier la --go= delivers it: the tests of all, on the local clones, then =bb la --keep --pins= in each project, after those it depends on, the socle first. Those that do not depend on each other go together, their output in =target/chantier/=; the static sites come after them, together, each opened in the browser to be tried: when done, press Enter once for each; this monorepo is the last, =--only monorepo= for it alone; nothing should change in the clones meanwhile. After a failure, run it again: it goes on with what is left. =--only landing= delivers that one only.
 4. Try the applications on =la=; the static sites were tried on the computer during the delivery. Then =bb chantier prod= shows what production would get, and =bb chantier prod --go= puts them all there, each by its own =bb prod=, also once the chantier is closed. =--only landing= for one only. A library or a tool is released in its directory, =bb prod <version>=.
 5. Once all is delivered, =chantier.edn= is renamed =chantier.closed.edn=: everything comes from GitHub again. Rename it back to open the same chantier.
 

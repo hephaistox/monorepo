@@ -5,7 +5,9 @@
 
   `bb chantier la` ends the chantier: it runs `bb la --keep --pins` in each project, after those it depends on. All that
   happens in a project is done by that command: only the order, what stops and the report are here. `bb chantier prod`
-  then puts the applications and the static sites in production, by their own `bb prod`."
+  then puts the applications and the static sites in production, by their own `bb prod`.
+
+  The monorepo itself, [[root-name]], is part of the chantier: tested with the projects, delivered after them all."
   (:require
    [auto-build.project.chantier :as build-chantier]
    [babashka.fs                 :as fs]
@@ -37,6 +39,10 @@
        :task (first args)
        :args (vec (rest args))})))
 
+(def root-name
+  "What the monorepo is called among the projects, for `--only` too: its directory has any name."
+  "monorepo")
+
 (defn- project-name [dir] (str (fs/file-name dir)))
 
 (defn- graph-of
@@ -64,17 +70,52 @@
                                             (str (fs/path dir "src")))))}
     {}))
 
+(defn- git-answer
+  "What `git` answers to `args` in `dir`, trimmed; `nil` when it fails."
+  [dir & args]
+  (let [{:keys [exit out]} (apply p/shell
+                                  {:dir dir
+                                   :out :string
+                                   :err :string
+                                   :continue true}
+                                  "git"
+                                  args)]
+    (when (zero? exit) (str/trim out))))
+
+(defn misplaced
+  "Why the clone in `dir`, that receives its commits on `target`, is not where the chantier wants it, `nil` when it is: on
+  its `branch`, or on `target`, without a commit to deliver when the chantier has a `branch`. A directory out of git is
+  not judged. The remote is taken as it was last read."
+  [dir target branch]
+  (when-let [current (git-answer dir "branch" "--show-current")]
+    (cond
+      (= "" current) "on no branch"
+      (= branch current) nil
+      (not= target current) (str "on `" current "`, not on `" (or branch target) "`")
+      (and branch
+           (not (#{nil "0"} (git-answer dir "rev-list" "--count" (str "origin/" target "..HEAD")))))
+      (str "commits to deliver on `" target "`, to move to `" branch "`"))))
+
+(defn- tell-misplaced!
+  "Tells why each clone of `dirs`, `{name dir}`, is not where the chantier wants it, see [[misplaced]]. Returns their
+  names."
+  [{:keys [errorln]} config {:keys [branch]} dirs]
+  (doall (for [[n dir] (sort dirs)
+               :let [why (misplaced dir (propagate/target-branch config n) branch)]
+               :when why]
+           (do (errorln n "-" why) n))))
+
 (defn- has-task?
   [dir task]
   (let [f (fs/path dir "bb.edn")]
     (and (fs/exists? f) (contains? (:tasks (edn/read-string (slurp (str f)))) (symbol task)))))
 
 (defn- run-in
-  "Runs `task` in `dir`: `:ok`, `:failed`, or `:without` when the project has no such task."
-  [{:keys [title]} dir env task args]
+  "Runs `task` in `dir`, the project `n`: `:ok`, `:failed`, or `:without` when it has no such task."
+  [{:keys [title]} n dir env task args]
   (if-not (has-task? dir task)
     :without
-    (do (title (str (fs/file-name dir) ": bb " task))
+    (do (title (str n ": bb " task))
         (if (zero? (:exit (apply p/shell
                                  {:continue true
                                   :dir dir
@@ -94,6 +135,17 @@
   its own pins, so it waits for none."
   [graph socle]
   (if (contains? graph socle) (assoc (update-vals graph #(conj (set %) socle)) socle #{}) graph))
+
+(defn- with-root
+  "The `graph` of the projects and the monorepo: it pins auto-build, its checks read the `socle`, and none depends on
+  it."
+  [graph {:keys [projects]} socle]
+  (assoc graph
+         root-name
+         (set (filter (set (keys graph))
+                      [(some-> (get projects build-chantier/auto-build-lib)
+                               project-name)
+                       socle]))))
 
 (defn- git-lines
   [dir & args]
@@ -179,10 +231,10 @@
    only
    go?]
   (let [config (propagate/read-config root)
-        dirs (dirs-of chantier)
+        dirs (assoc (dirs-of chantier) root-name (str (fs/canonicalize root)))
         socle (some-> socle
                       project-name)
-        graph (delivery-graph (graph-of printers chantier) socle)
+        graph (with-root (delivery-graph (graph-of printers chantier) socle) chantier socle)
         chosen (if (seq only) only (set (keys graph)))
         states (->> chosen
                     (mapv
@@ -194,9 +246,11 @@
                                 #(str "waits for " %)))
         ready (set/difference chosen (set (keys out)))
         site? (set (:sites config))
-        ;; `bb la` starts a site on the computer until it is stopped: together, after all the others
-        order (->> (concat (map #(remove site? %) (propagate/layers graph (keys graph)))
-                           [(sort (filter site? (keys graph)))])
+        ;; `bb la` starts a site on the computer until it is stopped: together, after all the others. Then the monorepo:
+        ;; its code is what delivers them, `bb la` may rebase it
+        order (->> (concat (map #(remove (conj site? root-name) %)
+                                (propagate/layers graph (keys graph)))
+                           [(sort (filter site? (keys graph))) [root-name]])
                    (map #(filter ready %))
                    (remove empty?))
         dirty (sort (filter #(get-in states [% :dirty?]) ready))
@@ -211,11 +265,14 @@
     (doseq [[r why] (sort out)] (normalln "Not delivered:" r "-" why))
     (cond
       (empty? ready) (do (errorln "Nothing can be delivered") 1)
+      (seq (tell-misplaced! printers config chantier (select-keys dirs ready)))
+      (do (errorln "Clones not on the branch of the chantier, nothing is delivered") 1)
       (seq dirty) (do (errorln "Changes not committed, nothing is delivered:" (str/join ", " dirty))
                       1)
       (not go?)
       (do (normalln "Nothing is delivered yet. Once agreed:" (uri-str "bb chantier la --go")) 0)
-      (some #{:failed} (doall (map #(run-in printers (dirs %) env "test" []) (apply concat order))))
+      (some #{:failed}
+            (doall (map #(run-in printers % (dirs %) env "test" []) (apply concat order))))
       (do (errorln "The tests fail on the local clones, nothing is delivered") 1)
       :else
       (let
@@ -334,7 +391,9 @@
         file
         (if (and (= "prod" task) (not (fs/exists? open-file))) (fs/path root closed-file) open-file)
         chantier (when (fs/exists? file) (build-chantier/read-file (str (fs/canonicalize file))))
-        names (set (map (comp str fs/file-name) (vals (:projects chantier))))]
+        ;; the monorepo is neither an application nor a site, and its tests are the only task all share
+        names (cond-> (set (map (comp str fs/file-name) (vals (:projects chantier))))
+                (#{"la" "test"} task) (conj root-name))]
     (cond
       (nil? chantier) (do (errorln "No"
                                    (uri-str build-chantier/filename)
@@ -355,13 +414,20 @@
       (= "prod" task) (promote-chantier printers root chantier only (= ["--go"] args))
       :else (let [env (local-env chantier)
                   _ (when (seq env) (normalln "auto-build in local too"))
-                  results (doall (for [dir (ordered printers chantier)
-                                       :let [n (str (fs/file-name dir))]
-                                       :when (or (empty? only) (only n))]
-                                   [n (run-in printers dir env task args)]))
+                  chosen (for [[n dir] (concat (map (juxt project-name identity)
+                                                    (ordered printers chantier))
+                                               [[root-name (str (fs/canonicalize root))]])
+                               :when (and (names n) (or (empty? only) (only n)))]
+                           [n dir])
+                  ;; before, not to be lost in what the tasks print, and after, to be seen
+                  tell!
+                  #(tell-misplaced! printers (propagate/read-config root) chantier (into {} chosen))
+                  _ (tell!)
+                  results (doall (for [[n dir] chosen] [n (run-in printers n dir env task args)]))
                   by-result (update-vals (group-by second results) #(str/join ", " (map first %)))]
               (title "Chantier: bb" task)
               (when-let [ok (:ok by-result)] (normalln "Successful:" ok))
               (when-let [without (:without by-result)] (normalln "Without this task:" without))
               (when-let [failed (:failed by-result)] (errorln "Failed:" failed))
+              (tell!)
               (if (or (:failed by-result) (not (:ok by-result))) 1 0)))))

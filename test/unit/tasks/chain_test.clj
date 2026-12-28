@@ -55,7 +55,9 @@
     (is (= [:git/sha]
            (keys (get-in (edn/read-string (slurp "bb.edn"))
                          [:deps 'com.github.hephaistox/auto-build]))))
-    (is (not (fs/starts-with? auto-build-dir (fs/canonicalize ".")))))
+    ;; `bb chantier test` preloads the one beside, on purpose (REQ-CHA-002); neither `bb la` nor GitHub does
+    (is (or (str/includes? (str (System/getenv "BABASHKA_PRELOADS")) "add-classpath")
+            (not (fs/starts-with? auto-build-dir (fs/canonicalize "."))))))
   (testing
     "REQ-OTL-002: the versions of the tools and their checksums are fixed here, and every workflow reads them"
     (let [versions (->> (slurp ".github/tool-versions.env")

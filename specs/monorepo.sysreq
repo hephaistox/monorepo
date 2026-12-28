@@ -216,6 +216,29 @@ requirements "Chantier" scoped-to Chantier {
      site statique y mettrait, puis, si l'accord est donné, lancer bb prod en même temps dans ceux qui en ont ou que
      l'option --only nomme, et nommer ceux qui ont réussi ou échoué."
     priority must
+
+  REQ-CHA-008 "Clones sur la branche du chantier" : state-driven
+    depends-on REQ-CHA-001, REQ-CHA-004
+    source "AC-009-09 ; monorepo#34 ; code : src/tasks/chantier.clj:misplaced"
+    :: "Un clone resté sur une autre branche serait essayé, puis livré, sans qu'on le voie. chantier.edn peut nommer une
+        branche, :branch (auto-build:REQ-DEV-017), la même dans chaque clone modifié : la branche d'arrivée reste libre
+        pour une correction urgente. Sans elle, seule la branche d'arrivée, la ou main, est attendue. Une tâche tourne
+        quand même : essayer ne risque rien. La branche distante est prise comme elle a été lue la dernière fois"
+    "Tant qu'un clone du chantier n'est ni sur la branche du chantier, ni sur sa branche d'arrivée sans commit à livrer
+     quand le chantier a sa branche, le monorepo doit le nommer avec la raison à chaque tâche qu'il y lance, et ne rien
+     livrer quand ce clone est à livrer."
+    priority must
+
+  REQ-CHA-009 "Racine comprise dans le chantier" : ubiquitous
+    depends-on REQ-CHA-001, REQ-CHA-004, REQ-CHA-005, REQ-CHA-006
+    source "AC-009-10 ; monorepo#34 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:root-name"
+    :: "Ses commits resteraient sur le poste, et le chantier se fermerait sans le dire. Nommée monorepo, --only compris :
+        son dossier porte n'importe quel nom. En dernier, car aucun projet n'en dépend, elle épingle auto-build, et c'est
+        son code qui conduit la livraison : bb la peut le remplacer. Ses autres tâches portent déjà sur les projets"
+    "Le monorepo doit se compter parmi les projets du chantier pour les tests et la livraison : essayé avec l'auto-build
+     du chantier, ses commits affichés, retenu par une modification non commitée, livré en dernier par son propre bb la,
+     et le chantier n'est fermé qu'une fois la racine livrée."
+    priority must
 }
 
 requirements "Propagation" scoped-to Propagation {
