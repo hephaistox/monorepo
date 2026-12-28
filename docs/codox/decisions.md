@@ -26,6 +26,8 @@ The projects are the monorepo itself and every git repository in its directory t
 
 **By default, only published work is read**: for each project, `main` on GitHub, or `la` when it has everything `main` has. A commit not pushed, or on another branch, is not seen.
 
+**During a chantier**, when `chantier.edn` is at the root, its projects and its socle are read on the branch checked out in their directory, where it holds commits not published yet: what is in progress is reviewed before it is delivered. The other projects are read as published. The command names both, and `decisions.json` marks the first ones with `local?`. A change not committed is not seen.
+
 **To review texts before delivering them**, `bb decisions --branch <name>` reads that local branch, in the socle and in each project where it holds work not published yet. The others are read as published: the branch was never there, or it was delivered. The command names both, and tells when the branch lacks commits published since.
 
 | File written | Content |
@@ -44,7 +46,7 @@ An opinion is an agreement or a refusal, with its date and a comment if any.
 | A rule of the socle | `:avis`, in the entry of the rule in `specs/socle.edn`. An agreement goes in every project judged; a refusal in those it names, or in all of them when it names none |
 | A decision of a project | a comment just above it, in its own file: `// avis : accord 2026-12-26 0123456789ab — comment` |
 
-Opinions are written in the files as they are on your computer, on the branch checked out: after a review made with `--branch`, check that branch out first, and give the same `--branch` to `--apply`. A new opinion replaces the former one.
+Opinions are written in the files as they are on your computer, on the branch checked out: after a review made with `--branch`, check that branch out first, and give the same `--branch` to `--apply`. During a chantier, without `--branch`, there is nothing to do: the branch read is the one checked out. Commit the opinions for the next `bb decisions` to see them. A new opinion replaces the former one.
 
 The file given to `--apply` holds one object per opinion:
 

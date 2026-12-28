@@ -559,7 +559,7 @@ requirements "Décisions" scoped-to Decisions {
         il reste dans target, jamais commité ni publié"
     "Quand on demande les décisions, le monorepo doit écrire dans un fichier chaque exigence du socle, avec son sujet,
      son énoncé et sa raison, et, pour chaque projet voisin à qui elle s'applique, son statut, sa justification, l'exigence qui l'écarte
-     et l'issue qui la suit, lus sur la branche publiée du projet, sauf si REQ-DEC-007 en donne une autre."
+     et l'issue qui la suit, lus sur la branche publiée du projet, sauf si REQ-DEC-007 ou REQ-DEC-008 en donne une autre."
     priority must
 
   REQ-DEC-002 "Avis gardé dans le registre" : event-driven
@@ -618,5 +618,16 @@ requirements "Décisions" scoped-to Decisions {
         branche disparaît, projet par projet : le repli évite de lire un texte dépassé, ou d'échouer"
     "Quand on donne une branche avec l'option --branch, le monorepo doit lire sur cette branche locale le socle et chaque
      projet où elle porte un travail non publié, lire les autres sur leur branche publiée, et nommer les uns et les autres."
+    priority should
+
+  REQ-DEC-008 "Décisions du chantier lues en cours" : state-driven
+    depends-on REQ-DEC-001, REQ-DEC-002, REQ-DEC-007
+    source "AC-008-07 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/decisions.clj:branch-of"
+    :: "La relecture sert à juger ce qui est en cours : lues une fois publiées, les décisions se jugent trop tard. Le
+        chantier dit déjà quels clones sont en cours, et chacun a sa branche : rien à nommer. L'option --branch
+        l'emporte. Ce qui n'est pas commité n'est pas lu"
+    "Tant qu'un chantier est ouvert et qu'aucune branche n'est donnée, le monorepo doit lire le socle et chaque projet du
+     chantier sur la branche ouverte dans leur clone, là où elle porte un travail non publié, lire les autres sur leur
+     branche publiée, nommer les uns et les autres, et dire dans le fichier lesquels ne sont pas publiés."
     priority should
 }

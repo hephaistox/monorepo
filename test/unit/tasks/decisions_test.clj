@@ -223,6 +223,38 @@ requirements \"R\" scoped-to R {
            (is (= "origin/la" (sut/read-ref dir "work"))))
          (finally (fs/delete-tree tmp)))))
 
+(deftest branch-of-test
+  (let [root (fs/create-temp-dir)
+        dir #(str (fs/path root %))
+        repo! (fn [d branch]
+                (fs/create-dirs (dir d))
+                (p/shell {:dir (dir d)} "git" "init" "-q" "-b" branch))
+        branches #(map (sut/branch-of (str root) %) (map dir ["a" "b" "socle" "other"]))]
+    (try (repo! "a" "work")
+         (repo! "b" "main")
+         (repo! "socle" "rules")
+         (repo! "other" "work")
+         (testing "REQ-DEC-001: out of a chantier, no local branch is read"
+           (is (= [nil nil nil nil] (branches nil))))
+         (spit (dir "chantier.edn")
+               (pr-str {:projects {'x/a "a"
+                                   'x/b "b"}
+                        :socle "socle"}))
+         (testing
+           "REQ-DEC-008: each project of the chantier, and its socle, on its own branch, no other"
+           (is (= ["work" "main" "rules" nil] (branches nil))))
+         (testing "REQ-DEC-008: the branch given wins" (is (= ["b" "b" "b" "b"] (branches "b"))))
+         (testing "REQ-DEC-008: without a branch checked out, what is published is read"
+           (p/shell {:dir (dir "a")}
+                    "git" "-c"
+                    "user.name=t" "-c"
+                    "user.email=t@t" "commit"
+                    "-q" "--allow-empty"
+                    "-m" "one")
+           (p/shell {:dir (dir "a")} "git" "checkout" "-q" "--detach")
+           (is (nil? (first (branches nil)))))
+         (finally (fs/delete-tree root)))))
+
 (deftest parse-args-test
   (testing "REQ-DEC-007: the branch goes with both uses of the command"
     (is (= {} (sut/parse-args nil)))
