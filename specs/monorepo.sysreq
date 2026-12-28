@@ -170,6 +170,7 @@ requirements "Chantier" scoped-to Chantier {
      n'est pas dans le chantier, alors le monorepo doit le dire et ne rien lancer."
     priority must
 
+  // avis : accord 2026-12-28 b23484ed22f3
   REQ-CHA-004 "Livraison du chantier annoncée" : event-driven
     depends-on REQ-CHA-001
     source "AC-009-05 ; monorepo#30 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:deliver-chantier"
@@ -180,6 +181,7 @@ requirements "Chantier" scoped-to Chantier {
      a des modifications non commitées ou un test qui échoue sur les clones locaux."
     priority must
 
+  // avis : accord 2026-12-28 a5da594ee05d
   REQ-CHA-005 "Projets livrés dans l'ordre" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
     source "AC-009-05, AC-009-06 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-all!"
@@ -203,6 +205,7 @@ requirements "Chantier" scoped-to Chantier {
      ne l'ont pas été, puis, si tous l'ont été, renommer chantier.edn en chantier.closed.edn."
     priority must
 
+  // avis : accord 2026-12-28 ab4eef579b67
   REQ-CHA-007 "Chantier mis en production" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
     source "AC-009-08 ; monorepo#30 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:promote-chantier"
@@ -467,6 +470,7 @@ requirements "Outillage" scoped-to Outillage {
      licence, alors la chaîne du monorepo doit échouer."
     priority should
 
+  // avis : accord 2026-12-28 6b52d5cfc7ec
   REQ-OTL-007 "Orchestration des projets seulement" : ubiquitous
     source "Constraint: Orchestration seulement ; décision d'Anthony Caumond du 2026-12-28"
     :: "Un projet se teste, se met à jour et se livre de la même façon, seul ou depuis la racine : on peut refaire chaque
@@ -643,6 +647,7 @@ requirements "Décisions" scoped-to Decisions {
      projet où elle porte un travail non publié, lire les autres sur leur branche publiée, et nommer les uns et les autres."
     priority should
 
+  // avis : accord 2026-12-28 194ec01ac1c2
   REQ-DEC-008 "Décisions du chantier lues en cours" : state-driven
     depends-on REQ-DEC-001, REQ-DEC-002, REQ-DEC-007
     source "AC-008-07 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/decisions.clj:branch-of"

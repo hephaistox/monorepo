@@ -8,7 +8,7 @@
     "Règle « Main » de GitHub, sans exception : main n'accepte que des commits validés ; documentation.yml publie depuis main seulement"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "f15f57ec9581"}
     :raison
     "Bibliothèque ou outil : livrer, c'est amener sur main un commit vérifié, dont les autres projets dépendent dès lors, que ce soit écrit dans leur deps.edn ou non. GitHub y refuse un commit que « Commit validation » n'a pas vérifié"
@@ -77,7 +77,7 @@
     "Réglage du dépôt : jeton en lecture par défaut ; chaque tâche des workflows déclare ses droits"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-27"
            :lu "881e2053ec66"}
     :raison
     "Le réglage du dépôt donne au jeton de la chaîne la lecture seule par défaut ; les workflows déclarent les droits de leurs tâches"
@@ -121,7 +121,7 @@
     :statut :sans-objet
     :le "2026-12-24"
     :avis {:verdict :accord
-           :le "2026-12-27"
+           :le "2026-12-28"
            :lu "514f8fdf8721"}
     :detail
     "Le monorepo ne dépend d'aucun projet de l'organisation : il n'a pas de deps.edn ; auto-build, dans bb.edn, est l'outillage de ses tâches et de sa chaîne"
@@ -236,7 +236,7 @@
     "Règle « Main » de GitHub, sans exception : ni suppression ni réécriture, contrôle « validate » exigé"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "f0795abeb1a1"}
     :raison
     "Livré dès l'arrivée sur main : GitHub y refuse la suppression, la réécriture de l'historique et un commit que la chaîne n'a pas vérifié, administrateurs compris"
@@ -284,8 +284,8 @@
     "bb tidy échoue tant qu'une issue, une pull request, une exigence à classer ou un écart reste ; à lancer en fin de travail"
     :le "2026-12-24"
     :avis {:verdict :accord
-           :le "2026-12-26"
-           :lu "830e474eaa96"}
+           :le "2026-12-28"
+           :lu "bdd8438e06cb"}
     :raison
     "bb tidy, lancé en fin de travail, échoue tant qu'il reste une issue, une pull request, une règle à classer ou un écart"
     :lu "eeebf414c9b4"}
@@ -344,7 +344,7 @@
     "README.org, « LICENCE » : provenance et licence de chacun des cinq SVG de docs/codox, faits pour ce dépôt, seules ressources"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "4b1fb524d8b8"}
     :raison
     "La liste des ressources du projet, tenue dans le dépôt, donne la provenance et la licence de chacune, et cette licence permet l'usage qui en est fait"
@@ -355,7 +355,7 @@
     :preuve "bb resources, dans bb gha (REQ-OTL-005) ; test tasks.chain-test/resources-test"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "d7a5a61295a7"}
     :raison
     "Pour chaque image, police ou son livré, on sait d'où il vient et de quel droit on l'utilise : bb resources, dans bb gha, échoue quand un fichier n'est pas dans la liste qui le dit"
@@ -406,7 +406,7 @@
     "documentation.yml, à chaque changement de main ; tests tasks.docs-test/hand-pages-test et incomplete-test"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-27"
            :lu "1b8f6e7613c2"}
     :raison
     "À chaque livraison, la chaîne publie les spécifications sur GitHub Pages, en pages lisibles sans outil, avec la documentation du projet"
@@ -418,7 +418,7 @@
     "documentation.yml : bb docs lit src/ avec codox, source-uri vers le commit ; test tasks.docs-test/codox-alias-test"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-27"
            :lu "1b1ba1f91725"}
     :raison
     "À chaque livraison, la chaîne publie la documentation tirée du code par codox, à côté des spécifications, avec un lien vers chaque source"
@@ -566,7 +566,7 @@
     "bb deps-check, dans bb gha et deps_check.yml : check-pins et check-local-deps d'auto-build ; tests maintenance-test/lateness-test et maintenance-test/check-pins-test d'auto-build"
     :le "2026-12-27"
     :avis {:verdict :accord
-           :le "2026-12-27"
+           :le "2026-12-28"
            :lu "2848d0f0c096"}
     :raison
     "Vers main, bb deps-check échoue pour une dépendance interne prise en local, ou à laquelle manque un commit arrivé depuis plus de 7 jours, et avertit d'un retard plus court ; vers une autre branche, il signale sans échouer"
@@ -590,7 +590,7 @@
     "bb deps-check, dans bb gha et deps_check.yml : check-pins d'auto-build ; tests maintenance-test/lateness-test et git-test/late-pin-test d'auto-build"
     :le "2026-12-27"
     :avis {:verdict :accord
-           :le "2026-12-27"
+           :le "2026-12-28"
            :lu "11be97ea7c26"}
     :raison
     "bb la --impose l'écrit dans le message du commit ; bb deps-check échoue aussitôt vers main s'il manque, et affiche ce commit et son titre"

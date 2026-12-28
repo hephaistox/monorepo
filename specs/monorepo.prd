@@ -293,6 +293,7 @@ product "monorepo" {
     constrains "FEAT-001", "FEAT-002", "FEAT-003"
   }
 
+  // avis : accord 2026-12-28 ae87d25a8721
   constraint "Orchestration seulement" {
     statement "Le monorepo décide quels projets traiter et dans quel ordre, lance leurs propres commandes et réunit les
                résultats ; ce qui se passe à l'intérieur d'un projet est défini par ce projet et par auto-build"
