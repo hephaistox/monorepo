@@ -338,14 +338,29 @@
   []
   (zero? (:exit (p/shell {:continue true} "test" "-t" "1"))))
 
+(defn ordered
+  "`repos` in the order a delivery goes through them: the [[socle]], then each after those of `graph` it depends on."
+  [graph repos]
+  (let [others (remove #{socle} repos)]
+    (concat (filter #{socle} repos) (apply concat (propagate/layers graph others)))))
+
+(defn- dependencies
+  "What each of `repos` depends on, from what its clone in `root` pins."
+  [printers root repos]
+  (let [trees (into {}
+                    (map (fn [r] [r {:dir (str (fs/path root r))}]))
+                    repos)]
+    (into {} (map (fn [r] [r (propagate/upstreams printers trees r)])) repos)))
+
 (defn- read-all
-  [root]
+  [root order]
   (let [config (propagate/read-config root)]
     (->> (conj (vec (:projects config)) socle)
          (filter #(fs/exists? (fs/path root % ".git")))
-         sort
-         (map (fn [repo] [repo (str (fs/path root repo))]))
-         (cons ["monorepo" root])
+         order
+         (mapv (fn [repo] [repo (str (fs/path root repo))]))
+         ;; the last one a delivery goes through
+         (#(conj % ["monorepo" root]))
          (pmap (fn [[repo dir]] [repo
                                  (read-project
                                   dir
@@ -355,13 +370,17 @@
          doall)))
 
 (defn run
-  "Tells where each project of the monorepo in `root` is, itself included: in a terminal, the same table is updated until
+  "Tells where each project of the monorepo in `root` is, itself included, in the order they are delivered: in a terminal, the same table is updated until
   Ctrl-C; else, or with `--once`, it is printed once. Returns an exit code, a failure when a project can't be read."
-  [{:keys [title normalln]} root & args]
+  [{:keys [title normalln]
+    :as printers}
+   root
+   &
+   args]
   (let [live? (and (not (some #{"--once"} args)) (terminal?))]
     (when live? (normalln "Reading GitHub…"))
     (loop []
-      (let [states (read-all root)
+      (let [states (read-all root #(ordered (dependencies printers root %) %))
             rows (cons columns (map (fn [[repo state]] (into [repo] (cells state))) states))]
         ;; the screen is cleared once all is read: the former table stays meanwhile
         (when live? (print "\u001b[2J\u001b[H"))

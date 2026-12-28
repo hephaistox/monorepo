@@ -170,6 +170,13 @@
                                                            :ahead 100)))
                                    sut/columns])))))))
 
+(deftest ordered-test
+  (testing "REQ-VUE-004 the projects are in the order of a delivery, to be read downwards"
+    (is (= ["auto-socle" "z-build" "core" "app"]
+           (sut/ordered {"app" #{"core" "z-build"}
+                         "core" #{"z-build"}}
+                        ["app" "auto-socle" "core" "z-build"])))))
+
 (deftest table-test
   (testing "REQ-VUE-004 one line by project, a project that can't be read included"
     (is (= ["a    -              x" "bcd  can't be read"]

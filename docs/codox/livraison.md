@@ -269,7 +269,7 @@ Pushing each project as soon as the ones it depends on are pushed, the same deli
 
 ## Where each project is
 
-`bb progress`, at the root of the monorepo, shows a short line for each project and a column for each step: ✓ done, … running, ✗ failed, with its time.
+`bb progress`, at the root of the monorepo, shows a short line for each project, in the order a delivery goes through them, and a column for each step: ✓ done, … running, ✗ failed, with its time.
 
 | Column | What it tells |
 | --- | --- |

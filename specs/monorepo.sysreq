@@ -36,12 +36,13 @@ requirements "État des projets" scoped-to EtatDesProjets {
     source "AC-001-04 ; demandes d'Anthony Caumond du 2026-12-28 ; code : src/tasks/progress.clj:run"
     :: "Un tableau tenu à la main serait périmé à la livraison suivante, et des projets sont privés quand ce dépôt est
         public : l'état se lit au moment où on le demande, et ne s'écrit nulle part. Une colonne par étape,
-        faite, en cours ou échouée, avec son heure, dit où une livraison en est et ce qu'elle attend. La ligne reste courte
+        faite, en cours ou échouée, avec son heure, dit où une livraison en est et ce qu'elle attend. Les projets sont dans
+        l'ordre de livraison : l'avancement se lit de haut en bas. La ligne reste courte
         pour tenir dans un terminal : ce qui échoue ou tourne est nommé sous le tableau. Les contrôles attendus sont ceux du
         projet, les autres actions ne retiennent rien. Clever Cloud ne dit pas quand un déploiement finit : à défaut de
         l'avoir vu finir, l'heure est celle de son début. Un travail pas encore poussé est compté à côté du dernier livré.
         Dans un terminal, le tableau se met à jour sur place ; --once l'affiche une fois"
-    "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet et pour lui-même, son commit, puis où il
+    "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet dans l'ordre de livraison et pour lui-même, son commit, puis où il
      en est de chaque étape : poussé sur GitHub, contrôles attendus, branche d'arrivée, autres actions, déploiement de la
      commencé puis fini, déploiement de production commencé puis fini, ou la version d'une bibliothèque, et ce que la
      production attend, sans rien modifier ni écrire dans un fichier."
