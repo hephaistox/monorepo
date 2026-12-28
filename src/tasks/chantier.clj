@@ -189,40 +189,80 @@
                        task
                        args))))
 
+(defn- start-la!
+  "Starts `bb la` with `args` in `dir`, its output in the file `log`."
+  [dir env args log]
+  (fs/create-dirs (fs/parent log))
+  (apply p/process
+         {:dir dir
+          :extra-env env
+          :in :inherit
+          :out (fs/file log)
+          :err :out}
+         "bb"
+         "la"
+         args))
+
 (defn fetch-lib!
-  "Downloads the commit just delivered of `lib`, whose clone is `dir`: several projects pinning it at the same time would
-  hinder each other in the cache of clojure. One that fails only leaves it to them."
-  [lib dir]
-  (when-let [sha (first (git-lines dir "rev-parse" "origin/main"))]
-    (p/shell {:continue true
-              :dir (str (fs/create-temp-dir))
-              :out :string
-              :err :string}
-             "clojure"
-             "-Sdeps"
-             (pr-str {:deps {lib {:git/url (str "https://github.com/hephaistox/" (name lib) ".git")
-                                  :git/sha sha}}})
-             "-P")))
+  "Downloads the commit `sha` just pushed of `lib`: several projects pinning it at the same time would hinder each other in
+  the cache of clojure. One that fails only leaves it to them."
+  [lib sha]
+  (p/shell {:continue true
+            :dir (str (fs/create-temp-dir))
+            :out :string
+            :err :string}
+           "clojure"
+           "-Sdeps"
+           (pr-str {:deps {lib {:git/url (str "https://github.com/hephaistox/" (name lib) ".git")
+                                :git/sha sha}}})
+           "-P"))
+
+(def poll-ms "How long between two looks at a delivery that runs." 500)
+
+(defn- follow!
+  "Waits for the process `la`, that writes its commit in the file `told` once pushed: `(pushed! sha)` is then called. It is stopped once `(stopped?)`. Returns `:delivered`, `:failed`, or `:skipped` if stopped."
+  [la told pushed! stopped?]
+  (loop [told? false]
+    (let [alive? (p/alive? la)
+          sha (when (and (not told?) (fs/exists? told)) (not-empty (slurp (str told))))]
+      (when sha (pushed! sha))
+      (cond
+        (not alive?) (if (zero? (:exit @la)) :delivered :failed)
+        (stopped?) (do (p/destroy-tree la) @la :skipped)
+        :else (do (Thread/sleep poll-ms) (recur (boolean (or told? sha))))))))
 
 (defn deliver-all!
-  "The result of each project of `order`, a list of layers: `:delivered`, `:failed`, or `:skipped` after one it depends
-  on in `graph`. Those of a layer are delivered at the same time by `(deliver! repo)`, then `(delivered! repos)` is
-  called."
-  [graph order deliver! delivered!]
-  (reduce (fn [results layer]
-            (let [stopped? #(some (comp #{:failed :skipped} results) (get graph %))
-                  runs (mapv (fn [r] [r (if (stopped? r) (delay :skipped) (future (deliver! r)))])
-                             layer)
-                  results (into results (map (fn [[r result]] [r @result])) runs)]
-              (delivered! (filter (comp #{:delivered} results) layer))
-              results))
-          {}
-          order))
+  "The result of each project of `order`: `:delivered`, `:failed`, or `:skipped` after one it depends on in `graph`. All
+  are delivered at the same time, each as soon as those it depends on are pushed, or delivered for those of `published`;
+  the ones of `lasts` once every other one is over. `(deliver! repo shas pushed! stopped?)` delivers one: `shas` are the
+  commits of those it depends on, `{repo sha}`, it calls `(pushed! sha)` once its own is, and gives up when `(stopped?)`,
+  one it depends on having failed."
+  [graph order {:keys [published lasts]} deliver!]
+  (let [pushed (into {} (map (juxt identity (fn [_] (promise)))) order)
+        ends (into {} (map (juxt identity (fn [_] (promise)))) order)
+        lost? #{:failed :skipped}
+        one
+        (fn [r]
+          (let [ups (filter pushed (get graph r))
+                stopped? (fn [] (some #(lost? (deref (ends %) 0 nil)) ups))]
+            (when (contains? lasts r) (run! #(deref (ends %)) (remove (set lasts) order)))
+            (let [shas
+                  (into {} (map (fn [u] [u (if (published u) (do @(ends u) nil) @(pushed u))])) ups)
+                  result
+                  (try (if (stopped?)
+                         :skipped
+                         (deliver! r (into {} (filter val) shas) #(deliver (pushed r) %) stopped?))
+                       (catch Exception _ :failed))]
+              ;; the end first: those waiting for the push then see a failure
+              (deliver (ends r) result)
+              (deliver (pushed r) nil))))]
+    (run! deref (mapv #(future (one %)) order))
+    (update-vals ends deref)))
 
 (defn deliver-chantier
-  "`bb chantier la`: tells what each project of the `chantier` of `root` would deliver, and with `go?`, once the tests of
-  all succeed on the local clones, delivers them, each after those it depends on. The chantier is closed when nothing is
-  left. `only`, when not empty, restricts it to these projects. Returns an exit code."
+  "`bb chantier la`: tells what each project of the `chantier` of `root` would deliver, and with `go?`, once
+  asked, delivers them all at the same time, each as soon as those it depends on are pushed, see [[deliver-all!]]: its own
+  `bb la` runs its fast tests, GitHub the others. The chantier is closed when nothing is left. `only`, when not empty, restricts it to these projects. Returns an exit code."
   [{:keys [title subtitle normalln errorln uri-str]
     :as printers}
    root
@@ -246,8 +286,7 @@
                                 #(str "waits for " %)))
         ready (set/difference chosen (set (keys out)))
         site? (set (:sites config))
-        ;; `bb la` starts a site on the computer until it is stopped: together, after all the others. Then the monorepo:
-        ;; its code is what delivers them, `bb la` may rebase it
+        ;; what is shown in order: the sites, that wait for a trial, then the monorepo, whose code delivers them all
         order (->> (concat (map #(remove (conj site? root-name) %)
                                 (propagate/layers graph (keys graph)))
                            [(sort (filter site? (keys graph))) [root-name]])
@@ -271,38 +310,52 @@
                       1)
       (not go?)
       (do (normalln "Nothing is delivered yet. Once agreed:" (uri-str "bb chantier la --go")) 0)
-      (some #{:failed}
-            (doall (map #(run-in printers % (dirs %) env "test" []) (apply concat order))))
-      (do (errorln "The tests fail on the local clones, nothing is delivered") 1)
       :else
       (let
         [log #(str (fs/path root "target" "chantier" (str % ".log")))
          libs (into {} (map (fn [[lib dir]] [(project-name dir) lib])) projects)
+         ;; several are delivered at the same time: a line of one is not cut by another
+         say! (fn [print! & texts] (locking root (apply print! texts)))
          _ (title "Delivery")
          results
          (deliver-all!
           graph
-          order
-          (fn [r]
+          (apply concat order)
+          ;; the checks of the others read the socle published; `bb la` may rebase the monorepo, whose code runs here
+          {:published (set [socle])
+           :lasts #{root-name}}
+          (fn [r shas pushed! stopped?]
             ;; the socle keeps its pins: without a commit, it has nothing to deliver
             (if (and (= r socle) (empty? (get-in states [r :work])))
               :delivered
-              (do
-                (normalln r "- being delivered, followed in" (uri-str (log r)))
-                (when (site? r)
-                  (normalln
-                   r
-                   "- opens in the browser once validated: when all sites are tried, press Enter once for each"))
-                (let [ok? (if (= r socle)
-                            (bb! (dirs r) {} "la" ["--keep"] (log r))
-                            (bb! (dirs r) env "la" ["--keep" "--pins"] (log r)))]
-                  (if ok? (normalln r "- delivered") (errorln r "- failed, see" (uri-str (log r))))
-                  (if ok? :delivered :failed)))))
-          (fn [repos]
-            (doseq [r repos
-                    :when (and (= "main" (propagate/target-branch config r))
-                               (< 1 (count (propagate/downstream graph r))))]
-              (fetch-lib! (libs r) (dirs r)))))
+              (let
+                [told (fs/path root "target" "chantier" (str r ".pushed"))
+                 _ (fs/delete-if-exists told)
+                 pins (mapcat (fn [[u sha]] ["--pin" (str (libs u) "=" sha)]) (sort shas))
+                 ;; the socle runs the auto-build it pins, and nothing waits for its push
+                 args (if (= r socle)
+                        ["--keep"]
+                        (concat ["--keep" "--pins"] pins ["--pushed" (str told)]))
+                 _ (say! normalln r "- being delivered, followed in" (uri-str (log r)))
+                 _
+                 (when (site? r)
+                   (say!
+                    normalln
+                    r
+                    "- opens in the browser once validated: when all sites are tried, press Enter once for each"))
+                 result (follow! (start-la! (dirs r) (if (= r socle) {} env) args (log r))
+                                 told
+                                 (fn [sha]
+                                   (say! normalln r "- pushed," (subs sha 0 (min 7 (count sha))))
+                                   (when (and (libs r) (< 1 (count (propagate/downstream graph r))))
+                                     (fetch-lib! (libs r) sha))
+                                   (pushed! sha))
+                                 stopped?)]
+                (case result
+                  :delivered (say! normalln r "- delivered")
+                  :failed (say! errorln r "- failed, see" (uri-str (log r)))
+                  (say! errorln r "- stopped, one it depends on failed"))
+                result))))
          by-result (update-vals (group-by val results) #(str/join ", " (sort (map key %))))
          applications (filter #(= :delivered (results %)) (keys (:target-branches config)))
          sites (filter #(= :delivered (results %)) (:sites config))

@@ -260,7 +260,7 @@ product "monorepo" {
       US-010 "En tant que mainteneur, je veux livrer tous les projets du chantier en une commande,
               afin de ne pas le faire dépôt par dépôt." {
         acceptance-criteria {
-          AC-009-05 "Ce qui part est affiché, et rien ne part sans accord ; chaque projet se livre ensuite par son bb la, après ceux dont il dépend"
+          AC-009-05 "Ce qui part est affiché, et rien ne part sans accord ; chaque projet se livre ensuite par son bb la, dès que ceux dont il dépend ont poussé leur commit"
           AC-009-06 "Un échec ne retient que ceux qui en dépendent"
           AC-009-07 "Le bilan nomme chaque projet, et le chantier est fermé quand tout est livré"
           AC-009-09 "Un clone resté sur une autre branche que celle du chantier est signalé, et ne peut pas être livré"

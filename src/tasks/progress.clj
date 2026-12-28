@@ -1,7 +1,8 @@
 (ns tasks.progress
-  "Tells where each project is on its way to production: what is only on this computer, what its integration branch has,
-  `la` for an application, and what production has. All is read on GitHub when asked, and only printed: some projects
-  are private, this repo is not. Nothing is changed, not even the remote branches known by the clones."
+  "Follows each project on its way to production, step by step: the commit here, its push to GitHub, the checks its branch
+  waits for, its branch, the other workflows, then the deployments of its trial environment and of production. All is read
+  when asked, on GitHub and Clever Cloud, and only printed: some projects are private, this repo is not. Nothing is
+  changed, not even the remote branches known by the clones."
   (:require
    [auto-build.tasks.ship :as ship]
    [babashka.fs           :as fs]
@@ -30,53 +31,157 @@
        last
        second))
 
-(defn checks-text
-  "What the `runs` of a commit say of its `checks`."
-  [checks runs]
-  (let [{:keys [failed pending missing]} (ship/checks-state checks runs)]
-    (cond
-      (seq failed) (str "FAILED: " (str/join ", " (map :workflowName failed)))
-      (seq pending) (str "running: " (str/join ", " pending))
-      (seq missing) (str "not checked: " (str/join ", " missing))
-      :else "checked")))
+(defn hour
+  "The local time of `instant`, an ISO date or milliseconds, `nil` without one."
+  [instant]
+  (when instant
+    (-> (if (number? instant)
+            (java.time.Instant/ofEpochMilli instant)
+            (java.time.Instant/parse instant))
+        (.atZone (java.time.ZoneId/systemDefault))
+        (.format (java.time.format.DateTimeFormatter/ofPattern "HH:mm:ss")))))
 
-(defn deploy-text
-  "What the last `run` of the deployment says of production."
-  [{:keys [status conclusion]}]
-  (cond
-    (nil? status) "never deployed"
-    (not= "completed" status) "being deployed"
-    (= "success" conclusion) "online"
-    :else (str "last deployment FAILED (" conclusion ")")))
+(defn step
+  "What the `runs` of a commit say of its workflows `names`: `{:state :names :at}`, `:state` being `:ok`, at the time the
+  last one ended, `:failed`, `:running` or `:missing`, with their names. A commit is checked on its delivery branch, then
+  again on the one it reaches: the first success counts."
+  [names runs]
+  (let [{:keys [failed pending missing]} (ship/checks-state names runs)
+        first-ok (fn [n]
+                   (->> runs
+                        (filter #(and (= n (:workflowName %))
+                                      (ship/ok-conclusions (:conclusion %))))
+                        (map :updatedAt)
+                        sort
+                        first))
+        ends (keep first-ok names)]
+    (cond
+      (seq failed) {:state :failed
+                    :names (map :workflowName failed)}
+      ;; on the branch it reached, the same commit is only confirmed
+      (= (count ends) (count names)) {:state :ok
+                                      :at (last (sort ends))}
+      (seq pending) {:state :running
+                     :names pending}
+      :else {:state :missing
+             :names missing})))
+
+(defn others
+  "The [[step]] of the workflows of `runs` that are not among `checks`, nor the deployment; `nil` when none ran."
+  [checks runs]
+  (when-let [names (->> runs
+                        (remove #(= "skipped" (:conclusion %)))
+                        (map :workflowName)
+                        distinct
+                        (remove (conj (set checks) "Deploy"))
+                        seq)]
+    (step names (remove #(= "skipped" (:conclusion %)) runs))))
+
+(defn deployment
+  "What the `activity` of a Clever application says of the commit `sha`: `{:state :at}`, `:at` when it started; `nil`
+  when it never got there."
+  [activity sha]
+  (when-let [{:keys [state date]} (last (filter #(and (= "DEPLOY" (:action %)) (= sha (:commit %)))
+                                                activity))]
+    {:state (case state
+              "OK" :ok
+              ("FAIL" "CANCELLED") :failed
+              :running)
+     :at date}))
+
+(defn production-name
+  "The Clever application of production, by the name of the one of its trial environment: the same with `-la`."
+  [la-name]
+  (second (re-matches #"(.+)-la" (str la-name))))
 
 (defn- short-sha [sha] (subs sha 0 (min 7 (count sha))))
 
-(defn- waiting [n] (if (zero? n) "up to date" (str n " waiting for bb prod")))
+(defn- step-text
+  [{:keys [state names at]}]
+  (case state
+    nil "-"
+    :ok (str/trim (str "ok " (hour at)))
+    :running (str/join " " (cons "running" names))
+    :failed (str/join " " (cons "FAILED" names))
+    :missing "not started"))
+
+(defn- deployment-cells
+  "When a deployment started, and when it was over: only told when it is known."
+  [{:keys [state at over]}]
+  (if state
+    [(or (hour at) "yes")
+     (case state
+       :ok (str/trim (str "ok " (hour over)))
+       :failed "FAILED"
+       "running")]
+    ["-" "-"]))
+
+(def columns
+  [""
+   "commit"
+   "GitHub"
+   "critical checks"
+   "la or main"
+   "other actions"
+   "la started"
+   "la over"
+   "prod started"
+   "prod over"])
 
 (defn cells
-  "The cells of the line of a project: what is only here, what its integration branch has, and what production has.
-  `:local` is the number of commits only here, `:branch` the one checked out, `:target` the integration one, its commit
-  `:sha` and `:checks` text; then, `:main` the commit of production and `:deploy` its last deployment, or for a library
-  `:version`, and `:ahead`, what production waits for."
-  [{:keys [error kind local dirty? branch target sha checks main deploy version ahead]}]
+  "The cells of the line of a project, a step each, see [[columns]]. The commit followed, `:sha` of `:at`, is the last
+  one pushed, `:local` ones being only here; `:arrived?` on its `:target`, `:pushed` first at that time. `:la` and `:prod` are its deployments, `:ahead` what
+  production waits for; a library has a `:version` instead."
+  [{:keys [error
+           kind
+           sha
+           at
+           local
+           dirty?
+           branch
+           target
+           pushed
+           checks
+           arrived?
+           others
+           la
+           prod
+           version
+           ahead]}]
   (if error
-    [(str "can't be read: " (first (str/split-lines error))) "" ""]
-    [(str (if (zero? local) "-" (str local " to deliver"))
-          (when dirty? ", not committed")
-          (when (not= branch target) (str ", on " branch)))
-     (str target " " (short-sha sha) " " checks)
-     (case kind
-       :application (str (short-sha main) " " (deploy-text deploy) ", " (waiting ahead))
-       :site (deploy-text deploy)
-       (cond
-         (nil? version) "no version yet"
-         (zero? ahead) (str version ", up to date")
-         :else (str version ", " ahead " since")))]))
+    [(str "can't be read: " (first (str/split-lines error)))]
+    (concat [(str (short-sha sha)
+                  " "
+                  (hour at)
+                  (when (pos? local) (str ", " local " to deliver"))
+                  (when dirty? ", not committed")
+                  (when (not= branch target) (str ", on " branch)))
+             (or (hour pushed) "not pushed")
+             (if pushed (step-text checks) "-")
+             (if arrived? target "-")
+             (step-text others)]
+            (if (= :application kind) (deployment-cells la) ["" ""])
+            (cond
+              (= :library kind) [""
+                                 (cond
+                                   (nil? version) "no version yet"
+                                   (zero? ahead) version
+                                   :else (str version ", " ahead " since"))]
+              prod (deployment-cells prod)
+              :else ["-" (str ahead " waiting for bb prod")]))))
+
+(defn moving?
+  "Is something running for this project: worth reading it again soon?"
+  [{:keys [checks others la prod pushed arrived?]}]
+  (boolean (or (some #(= :running (:state %)) [checks others la prod])
+               (and pushed (not arrived?) (= :missing (:state checks))))))
 
 (defn table
   "The lines of `rows`, their cells aligned."
   [rows]
-  (let [widths (apply map (fn [& column] (apply max (map count column))) rows)]
+  (let [size (apply max (map count rows))
+        rows (map #(take size (concat % (repeat ""))) rows)
+        widths (apply map (fn [& column] (apply max (map count column))) rows)]
     (for [row rows]
       (str/trimr
        (str/join "  " (map (fn [cell w] (format (str "%-" (max 1 w) "s") cell)) row widths))))))
@@ -92,47 +197,157 @@
     (when-not (zero? exit) (throw (ex-info (str/trim (str err)) {:args args})))
     (str/trim out)))
 
-(defn- api
-  [dir path]
-  (json/parse-string (sh dir "gh" "api" (str "repos/{owner}/{repo}/" path)) true))
+(def ^:private known
+  "What never changes once read: how far a commit is from another, and which Clever applications a project has."
+  (atom {}))
+
+(defn- once
+  "`(read!)`, called once for the key `k`."
+  [k read!]
+  (if (contains? @known k)
+    (get @known k)
+    (let [v (read!)]
+      (swap! known assoc k v)
+      v)))
 
 (defn- ahead-of
   "How many commits `to` has that `from` has not, on GitHub."
   [dir from to]
-  (:ahead_by (api dir (str "compare/" from "..." to))))
+  (if (= from to)
+    0
+    (once [from to]
+          #(:ahead_by (json/parse-string
+                       (sh dir "gh" "api" (str "repos/{owner}/{repo}/compare/" from "..." to))
+                       true)))))
 
-(defn- head [dir branch] (:sha (api dir (str "commits/" branch))))
+(defn parse-refs
+  "`{ref sha}` from what `git ls-remote` prints, an annotated tag on the commit it names."
+  [text]
+  (into (sorted-map)
+        (for [l (str/split-lines text)
+              :let [[sha ref] (str/split l #"\s+")]
+              :when ref]
+          [(str/replace ref #"\^\{\}$" "") sha])))
+
+(defn- runs-of
+  [dir sha]
+  (json/parse-string (sh dir
+                         "gh"
+                         "run" "list"
+                         "--commit" sha
+                         "--limit" "100"
+                         "--json"
+                         "workflowName,status,conclusion,url,createdAt,updatedAt,event,headBranch")
+                     true))
+
+(defn- clever
+  "What `clever` answers to `args`, `nil` when it can't: not installed, or not connected. It is then not told."
+  [dir & args]
+  (try (json/parse-string (apply sh dir "clever" (concat args ["--format" "json"])) true)
+       (catch Exception _ nil)))
+
+(defn- clever-apps
+  "The ids of the Clever applications of the project in `dir`, `{:la :prod}`: the trial one by its address, in its
+  `bb.edn` or on GitHub, production by its name. No id is written in a repository."
+  [dir]
+  (once [:apps dir]
+        #(let [address (or (re-find #"https://app-[0-9a-f-]+\.cleverapps\.io"
+                                    (slurp (str (fs/path dir "bb.edn"))))
+                           (try (sh dir "gh" "variable" "get" "LA_URL") (catch Exception _ nil)))
+               la (some-> address
+                          (str/replace #"/+$" "")
+                          ship/clever-app)
+               apps (once :clever-apps
+                          (fn [] (mapcat :applications (clever dir "applications" "list"))))
+               by-id (into {} (map (juxt :app_id :name)) apps)
+               by-name (into {} (map (juxt :name :app_id)) apps)]
+           {:la la
+            :prod (by-name (production-name (by-id la)))})))
+
+(def ^:private seen-running
+  "The deployments seen running, then the time they were seen over."
+  (atom {}))
+
+(defn- with-end
+  "The `deployment` of `sha` to `app`, with the time it was seen `:over`: Clever does not tell it."
+  [app
+   sha
+   {:keys [state]
+    :as deployment}]
+  (let [k [app sha]]
+    (cond
+      (= :running state) (do (swap! seen-running assoc k nil) deployment)
+      (and state (contains? @seen-running k))
+      (assoc deployment
+             :over
+             (get (swap! seen-running update k #(or % (System/currentTimeMillis))) k))
+      :else deployment)))
 
 (defn read-project
   "The state of the project in `dir`, as [[cells]] takes it, or its `:error`."
   [dir {:keys [kind target checks]}]
-  (try (let [sha (head dir target)]
-         (merge {:kind kind
-                 :target target
-                 :sha sha
-                 :local (parse-long
-                         (sh dir "git" "rev-list" "--count" (str "origin/" target "..HEAD")))
-                 :dirty? (not (str/blank? (sh dir "git" "status" "--porcelain")))
-                 :branch (sh dir "git" "branch" "--show-current")
-                 :checks (checks-text checks (ship/runs-of dir sha nil))}
-                (if (= :library kind)
-                  (let [version (last-version (map :name (api dir "tags?per_page=100")))]
-                    {:version version
-                     :ahead (if version (ahead-of dir version target) 0)})
-                  {:main (head dir "main")
-                   :ahead (ahead-of dir "main" target)
-                   :deploy (first (json/parse-string (sh dir
-                                                         "gh"
-                                                         "run" "list"
-                                                         "--workflow" "Deploy"
-                                                         "--limit" "1"
-                                                         "--json" "status,conclusion")
-                                                     true))})))
-       (catch Exception e {:error (ex-message e)})))
+  (try
+    (let [refs (parse-refs (sh dir "git" "ls-remote" "origin" "refs/heads/*" "refs/tags/*"))
+          on-target (get refs (str "refs/heads/" target))
+          main (get refs "refs/heads/main")
+          local (parse-long (sh dir "git" "rev-list" "--count" (str "origin/" target "..HEAD")))
+          head (sh dir "git" "rev-parse" "HEAD")
+          ;; the work being delivered, once pushed; until then, what was delivered last
+          work-runs (when (and (pos? local) (not= head on-target)) (runs-of dir head))
+          sha (if (seq work-runs) head on-target)
+          runs (or (seq work-runs) (runs-of dir sha))
+          here (try (sh dir "git" "log" "-1" "--format=%cI" sha) (catch Exception _ nil))
+          online? (= sha main)
+          deploy (last (sort-by :createdAt
+                                (filter #(and (= "Deploy" (:workflowName %))
+                                              (= "main" (:headBranch %)))
+                                        runs)))
+          apps (when (= :application kind) (clever-apps dir))
+          activity #(when % (clever dir "activity" "--app" %))]
+      (merge
+       {:kind kind
+        :target target
+        :sha sha
+        ;; pushed, they are the work followed
+        :local (if (or (seq work-runs) (= head on-target)) 0 local)
+        :at (some-> here
+                    java.time.OffsetDateTime/parse
+                    .toInstant
+                    str)
+        :dirty? (not (str/blank? (sh dir "git" "status" "--porcelain")))
+        :branch (sh dir "git" "branch" "--show-current")
+        :pushed (first (sort (map :createdAt runs)))
+        :checks (step checks runs)
+        :others (others checks runs)
+        :arrived? (= sha on-target)}
+       (case kind
+         :library
+         (let [version (last-version (keep #(second (re-matches #"refs/tags/(.+)" %)) (keys refs)))]
+           {:version version
+            :ahead (if version (ahead-of dir (get refs (str "refs/tags/" version)) on-target) 0)})
+         :application {:la (with-end (:la apps) sha (deployment (activity (:la apps)) sha))
+                       :ahead (if online? 0 (ahead-of dir main on-target))
+                       :prod (when online?
+                               (let [checked (when (= "success" (:conclusion deploy))
+                                               (:updatedAt deploy))]
+                                 (cond-> (or (deployment (activity (:prod apps)) sha) {:state :ok})
+                                   checked (assoc :over checked))))}
+         :site {:ahead local
+                :prod (when online?
+                        {:at (:createdAt deploy)
+                         :over (:updatedAt deploy)
+                         :state (cond
+                                  (nil? deploy) :ok
+                                  (not= "completed" (:status deploy)) :running
+                                  (= "success" (:conclusion deploy)) :ok
+                                  :else :failed)})})))
+    (catch Exception e {:error (ex-message e)})))
 
-(def refresh-ms
-  "Between two readings: each asks GitHub some 60 times, that answers 5000 times an hour."
-  120000)
+(defn refresh-ms
+  "Between two readings of `states`: soon when something runs. Each asks GitHub some 15 times, that answers 5000 times an
+  hour."
+  [states]
+  (if (some moving? states) 20000 120000))
 
 (defn- terminal?
   "Is the output shown in a terminal, not read by a program?"
@@ -163,16 +378,16 @@
     (when live? (normalln "Reading GitHub…"))
     (loop []
       (let [states (read-all root)
-            rows (cons ["" "here" "la or main" "production"]
-                       (map (fn [[repo state]] (into [repo] (cells state))) states))]
+            wait-ms (refresh-ms (map second states))
+            rows (cons columns (map (fn [[repo state]] (into [repo] (cells state))) states))]
         ;; the screen is cleared once all is read: the former table stays meanwhile
         (when live? (print "\u001b[2J\u001b[H"))
         (title "Where the projects are, at"
                (.format (java.time.LocalTime/now)
                         (java.time.format.DateTimeFormatter/ofPattern "HH:mm:ss")))
         (run! println (table rows))
-        (when live? (println (str "\nUpdated every " (quot refresh-ms 1000) " s, Ctrl-C to stop")))
+        (when live? (println (str "\nUpdated every " (quot wait-ms 1000) " s, Ctrl-C to stop")))
         (flush)
         (if live?
-          (do (Thread/sleep refresh-ms) (recur))
+          (do (Thread/sleep wait-ms) (recur))
           (if (some (comp :error second) states) 1 0))))))

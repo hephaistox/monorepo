@@ -33,14 +33,18 @@ requirements "État des projets" scoped-to EtatDesProjets {
     priority must
 
   REQ-VUE-004 "Avancement jusqu'en production" : event-driven
-    source "AC-001-04 ; demande d'Anthony Caumond du 2026-12-28 ; code : src/tasks/progress.clj:run"
+    source "AC-001-04 ; demandes d'Anthony Caumond du 2026-12-28 ; code : src/tasks/progress.clj:run"
     :: "Un tableau tenu à la main serait périmé à la livraison suivante, et des projets sont privés quand ce dépôt est
-        public : l'état se lit sur GitHub au moment où on le demande, et ne s'écrit nulle part. La production d'une
-        bibliothèque est sa dernière version, celle d'un site ou d'une application son dernier déploiement. Dans un
-        terminal, le tableau se met à jour sur place ; --once l'affiche une fois"
-    "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet et pour lui-même, ce qui n'est que sur
-     le poste, le commit de sa branche d'arrivée avec le résultat de ses contrôles, et ce que la production a et attend,
-     sans rien modifier ni écrire dans un fichier."
+        public : l'état se lit au moment où on le demande, et ne s'écrit nulle part. Une colonne par étape, avec son heure,
+        dit où une livraison en est et ce qu'elle attend. Les contrôles attendus sont ceux du projet, les autres actions ne
+        retiennent rien. Clever Cloud ne dit pas quand un déploiement finit : l'heure n'est donnée que si le tableau l'a vu
+        finir, ou si la mise en production l'a contrôlé. Un travail pas encore poussé est compté à côté du dernier livré.
+        Dans un terminal, le tableau se met à jour sur place, plus souvent quand quelque chose tourne ; --once l'affiche
+        une fois"
+    "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet et pour lui-même, son commit, puis où il
+     en est de chaque étape : poussé sur GitHub, contrôles attendus, branche d'arrivée, autres actions, déploiement de la
+     commencé puis fini, déploiement de production commencé puis fini, ou la version d'une bibliothèque, et ce que la
+     production attend, sans rien modifier ni écrire dans un fichier."
     priority should
 }
 
@@ -175,25 +179,27 @@ requirements "Chantier" scoped-to Chantier {
     depends-on REQ-CHA-001
     source "AC-009-05 ; monorepo#30 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:deliver-chantier"
     :: "Une commande livre dans une dizaine de dépôts : on voit ce qui part avant de donner son accord, --go. Ce qui n'est
-        pas commité ne partirait pas, et tout ce qui part a été essayé ensemble"
+        pas commité ne partirait pas. Rien n'est essayé de nouveau ici : bb la lance les tests rapides de chaque projet,
+        GitHub les autres (décision d'Anthony Caumond du 2026-12-28). Pour essayer tout ensemble avant : bb chantier test"
     "Quand on demande la livraison du chantier, le monorepo doit afficher les commits que chaque projet livrerait, dans
      l'ordre, et ceux qui ne le seraient pas avec la raison ; il ne doit rien livrer sans accord, ni si un projet à livrer
-     a des modifications non commitées ou un test qui échoue sur les clones locaux."
+     a des modifications non commitées."
     priority must
 
   // avis : accord 2026-12-28 a5da594ee05d
   REQ-CHA-005 "Projets livrés dans l'ordre" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
     source "AC-009-05, AC-009-06 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-all!"
-    :: "Chacun se livre lui-même : bb la --keep --pins prend les commits que viennent de livrer les autres
-        (auto-build:REQ-SHP-013) et s'essaie sans le local (auto-build:REQ-SHP-014). Le socle passe d'abord, sans changer
-        ses épinglages : les contrôles des autres lisent celui qui est publié. Ceux qui ne dépendent pas l'un de l'autre
-        partent ensemble, la sortie de chacun dans target/chantier. Décision d'Anthony Caumond du 2026-12-28 : bb la est
-        lancée partout, sites statiques compris. Elle ouvre un site sur le poste, c'est sa recette, sans le mettre en
-        ligne : les sites partent ensemble, en dernier, pour que rien n'attende leur essai"
-    "Quand la livraison du chantier est accordée, le monorepo doit lancer bb la dans le socle, puis dans chaque projet
-     après ceux dont il dépend, les sites statiques en dernier, sans la lancer dans un projet dont une dépendance n'a pas
-     été livrée."
+    :: "Comme la propagation (REQ-PPG-016) : attendre la fin de chaque projet avant de pousser le suivant prenait
+        l'essentiel du temps. Chacun se livre lui-même : bb la --keep --pins prend les commits que viennent de pousser les
+        autres (auto-build:REQ-SHP-013, auto-build:REQ-SHP-017) et s'essaie sans le local (auto-build:REQ-SHP-014). Le
+        socle passe d'abord, sans changer ses épinglages : les contrôles des autres lisent celui qui est publié. La sortie
+        de chacun va dans target/chantier. Décisions d'Anthony Caumond du 2026-12-28 : bb la est lancée partout, sites
+        statiques compris. Elle ouvre un site sur le poste, c'est sa recette, sans le mettre en ligne, et aucun projet
+        n'attend cet essai, sauf la racine (REQ-CHA-009)"
+    "Quand la livraison du chantier est accordée, le monorepo doit lancer bb la dans le socle, puis dans chaque projet dès
+     que ceux dont il dépend ont poussé leur commit, sans attendre leurs contrôles, et l'arrêter ou ne pas la lancer si
+     l'un d'eux échoue."
     priority must
 
   REQ-CHA-006 "Chantier fermé une fois livré" : event-driven
