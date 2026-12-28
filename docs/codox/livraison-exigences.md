@@ -84,16 +84,18 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | The promotion refuses a commit that is not validated or not healthy on `la`, and checks the production settings | `socle:REQ-CHD-002`, `socle:REQ-CHD-013`, `socle:REQ-TST-007`, `auto-build:REQ-SHP-006` |
 | The commands in detail | A test checks that production has the right version | `socle:REQ-CHD-017` |
 | The commands in detail | `la` is switched off once production is healthy on its commit, and tried only once it is healthy | `socle:REQ-CHD-020`, `auto-build:REQ-SHP-015`, `auto-build:REQ-SHP-016` |
+| Reviewing the rules before delivering | Every rule, and how each project applies it, is gathered to be reviewed, what is not delivered yet included | `REQ-DEC-001`, `REQ-DEC-004`, `REQ-DEC-007`, `REQ-DEC-008` |
+| Reviewing the rules before delivering | An opinion is written beside its rule, and refused when the text changed since | `REQ-DEC-002`, `REQ-DEC-003`, `REQ-DEC-005` |
 | Several projects at once: the chantier | The projects of `chantier.edn` take each other, and the socle, from their folder; nothing is changed in their files | `auto-build:REQ-DEV-011`, `auto-build:REQ-DEV-013`, `auto-build:REQ-DEV-015` |
 | Several projects at once: the chantier | A task runs in every project, each one after those it depends on | `REQ-CHA-001`, `REQ-CHA-002` |
 | Several projects at once: the chantier | What production would get is shown first; once approved, each application and static site goes there by its own `bb prod` | `REQ-CHA-007`, `REQ-OTL-007` |
 | Several projects at once: the chantier | A version is never published from the chantier | `REQ-CHA-003` |
-| Several projects at once: the chantier | What would leave is shown first; nothing leaves without approval, with a change not committed or a test that fails | `REQ-CHA-004` |
-| Several projects at once: the chantier | Each project is delivered by its own `bb la`, after those it depends on, the static sites last; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007` |
+| Several projects at once: the chantier | What would leave is shown first; nothing leaves without approval, or with a change not committed | `REQ-CHA-004` |
+| Several projects at once: the chantier | Each project is delivered by its own `bb la` as soon as those it depends on are pushed, and its branch moves after theirs; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007`, `auto-build:REQ-SHP-017` |
 | Several projects at once: the chantier | A project left on another branch than the one of the chantier is named, and nothing is delivered | `REQ-CHA-008`, `auto-build:REQ-DEV-017` |
 | Several projects at once: the chantier | The monorepo is tested and delivered with the projects, after them all | `REQ-CHA-009` |
 | Several projects at once: the chantier | The chantier is closed once all is delivered | `REQ-CHA-006` |
-| Where each project is | The state of every project, up to production, is read when asked for, and never written | `REQ-VUE-004` |
+| Where each project is | Each step of every project, up to production, is read when asked for, and never written | `REQ-VUE-004` |
 | If something goes wrong | Each command can be run alone, to resume after a failure | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
 | If something goes wrong | `bb prod` can be run alone after a failure | `auto-build:REQ-SHP-008` |
 | Common rules | Work commits never leave the computer; `bb la` squashes them into one per feature | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-002` |

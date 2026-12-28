@@ -8,6 +8,8 @@
 
 **First, on your computer**: you code, you commit, and `bb local` starts the project locally so you can see your change.
 
+**If you changed a rule, or how a project applies one**: [have it reviewed](#reviewing-the-rules-before-delivering) before you deliver.
+
 **Then**, depending on what you changed:
 
 <table>
@@ -21,7 +23,7 @@
 <tr><td><nobr>&nbsp;&nbsp;• Audit</nobr></td><td align="center"><a href="https://github.com/hephaistox/landing/actions/workflows/audit.yml"><strong>X</strong></a></td><td align="center"><a href="https://github.com/hephaistox/escaliers-blues/actions/workflows/commit_validation.yml"><strong>X</strong></a>&nbsp;*</td><td align="center"></td><td align="center"></td></tr>
 <tr><td><nobr>&nbsp;&nbsp;• Links</nobr></td><td align="center"><a href="https://github.com/hephaistox/landing/actions/workflows/links.yml"><strong>X</strong></a></td><td align="center"><a href="https://github.com/hephaistox/escaliers-blues/actions/workflows/commit_validation.yml"><strong>X</strong></a>&nbsp;*</td><td align="center"></td><td align="center"></td></tr>
 <tr><td><nobr>&nbsp;&nbsp;• Documentation</nobr></td><td align="center"></td><td align="center"></td><td align="center"><a href="https://github.com/hephaistox/auto-build/actions/workflows/docs.yml"><strong>X</strong></a></td><td align="center"><a href="https://github.com/hephaistox/monorepo/actions/workflows/documentation.yml"><strong>X</strong></a></td></tr>
-<tr><td><nobr>&nbsp;&nbsp;<em>Duration</em></nobr></td><td align="center"><em>1 min 49, plus fast tests</em></td><td align="center"><em>≈ 1 min 40</em></td><td align="center"><em>1 min 11</em></td><td align="center"><em>1 min 50</em></td></tr>
+<tr><td><nobr>&nbsp;&nbsp;<em>Duration</em></nobr></td><td align="center"><em>2 min 51, then 1 min 35 for <code>la</code> to run it</em></td><td align="center"><em>2 min 58</em></td><td align="center"><em>1 min 08</em></td><td align="center"><em>2 min 56</em></td></tr>
 <tr><td><strong>Update consumer apps</strong></td><td></td><td></td><td>• wave by wave: <a href="#bb-propagate-give-a-library-to-the-projects-that-use-it"><code>bb propagate</code></a><br>• without stopping: <a href="#bb-propagate-give-a-library-to-the-projects-that-use-it"><code>bb propagate … --sequence</code></a></td><td></td></tr>
 <tr><td><strong>Acceptance testing</strong></td><td>on <code>la</code></td><td>on laptop</td><td>on consumer apps</td><td>on consumer apps</td></tr>
 <tr><td><strong>Trigger release</strong></td><td colspan="4" align="center"><strong><code>bb prod</code></strong> starts on GitHub:</td></tr>
@@ -47,8 +49,6 @@ Each X opens the action on GitHub, for one project of its kind: landing, escalie
 - **Release**: creates the tag and publishes the version (`bb deploy`), nothing is tested again
 
 For a library or a tool, the commit brought to `main` by `bb la` is a **release candidate**, known by its id, `6ca859c` for example. The release can come later, after several of them.
-
-*Until landing, agora, auto-opti, auto-sim and auto-network-design receive the latest auto-build, their commands are still called `bb try` (here `bb local`), `bb claude-ship` (`bb la`) and `bb claude-promote`, `bb claude-release` for a library (`bb prod`).*
 
 <br>
 
@@ -111,20 +111,21 @@ Run it in the folder of the project you changed. It turns your work into one tes
 
 | Step | What it does | Application | Static site | Library | Tooling |
 | --- | --- | --- | --- | --- | --- |
-| **① Rebase** | puts your work after the latest commits of the others | – | – | 1 s | 2 s |
-| **Fast tests** | `bb bp`: format, lint, test; if they fail, nothing is sent | – | 8 s | 9 s | 31 s |
+| **① Rebase** | puts your work after the latest commits of the others | – | – | – | – |
+| **Fast tests** | `bb bp`: format, lint, test; if they fail, nothing is sent | 50 s, with ① to the push | 13 s, with ① to the push | 14 s, with ① to the push | 1 min 13, with ① to the push |
 | **② Squash** | turns your work commits into one, called A | – | – | – | – |
-| **Push** | sends A to GitHub, on a branch `ship/…` | – | – | 5 s | 3 s |
-| **③ GitHub checks** | all at the same time, so the longest one counts | **1 min 37** | **1 min 27** | **41 s** | **1 min 03** |
-| • Commit validation | `bb gha` | 1 min 15 | 1 min 27 | 33 s | 1 min 03 |
-| • Vulnerabilities | `bb vulns` | 54 s | 1 min 05 | 41 s | 22 s |
-| • Dependencies up to date | `bb deps-check` | 13 s | 24 s | 15 s | 12 s |
-| • Audit | `bb audit` | 1 min 37 | in Commit validation | | |
-| • Links | `bb links` | 29 s | in Commit validation | | |
-| **④ Fast-forward** | `la` or `main` moves to A | 10 s, on `la` | later, by `bb prod` | 13 s | 10 s |
+| **Push** | sends A to GitHub, on a branch `ship/…` | – | – | – | – |
+| **③ GitHub checks** | all at the same time, so the longest one counts | **1 min 46** | **2 min 45** | **37 s** | **1 min 33** |
+| • Commit validation | `bb gha` | 1 min 22 | 2 min 45 | 37 s | 1 min 33 |
+| • Vulnerabilities | `bb vulns` | 1 min 08 | 48 s | 35 s | 24 s |
+| • Dependencies up to date | `bb deps-check` | 20 s | 22 s | 11 s | 17 s |
+| • Audit | `bb audit` | 1 min 46 | in Commit validation | | |
+| • Links | `bb links` | 23 s | in Commit validation | | |
+| **④ Fast-forward** | `la` or `main` moves to A | 15 s, on `la` | later, by `bb prod` | 17 s | 10 s |
+| **Wait for `la`** | until the trial environment runs A in good health | 1 min 35 | | | |
 | **Open the site** | `bb local`, on your computer | | – | | |
-| **Total** | | **1 min 49**, plus fast tests | **≈ 1 min 40** | **1 min 11** | **1 min 50** |
-| *Then, on its own* | Documentation, `bb docs` | | | – | 56 s |
+| **Total** | | **4 min 26** | **2 min 58** | **1 min 08** | **2 min 56** |
+| *Then, on its own* | Documentation, `bb docs` | | | 34 s | 56 s |
 
 What happens to your commits at ① to ④. A new id means a new commit, to be tested; the same id means nothing to test again:
 
@@ -199,6 +200,28 @@ For a library, promote the applications that use it first, then the library.
 
 ---
 
+## Reviewing the rules before delivering
+
+A change of a rule of the [socle](https://github.com/hephaistox/auto-socle), of the way a project applies one, or of a decision in the specs of a project, is read by the maintainer **before** it is delivered: approving the idea is not approving its text.
+
+| Step | Command, at the root of the monorepo | Duration |
+| --- | --- | --- |
+| **Read** | `bb decisions`: gathers every rule, and how each project applies it. During a chantier, the commits not delivered yet are read too | 7 s, for 13 projects |
+| **Judge** | in the review page: agreement or refusal, with a comment | you |
+| **Write back** | `bb decisions --apply <file>`: writes each opinion beside its rule. It refuses one given on a text that changed since | not timed |
+| **Commit** | `git commit`, the opinions only; they are delivered with the rest | – |
+| **Audit** | after `bb la`, on its own: compares each justification that changed with the code, and updates the review page | ≈ 3 min after `la` or `main` moved, seen once |
+
+- **A refusal** is a correction to make before `bb la`, not after.
+- **An agreement on a text that did not change** is not asked again.
+- **The audit of the rules** runs in the cloud each time `la` or `main` receives a change of the specs, and on Mondays at 9:00. The review page then says which justifications the code contradicts, which proofs are to be made again, and which only you can check. Nothing waits for it, and it never changes an opinion.
+
+[Reviewing the decisions](decisions.html) tells the details.
+
+<br>
+
+---
+
 ## Several projects at once: the chantier
 
 When a change touches several projects, develop them together on your computer, and deliver once at the end. While `chantier.edn` is at the root of the monorepo, each project it lists takes the others from their folder; [the README](https://github.com/hephaistox/monorepo#readme) tells how to write it.
@@ -206,18 +229,39 @@ When a change touches several projects, develop them together on your computer, 
 | Step | Command, at the root of the monorepo | What it does |
 | --- | --- | --- |
 | **Try** | `bb chantier test` | runs the tests of every project on what is in the folders: the branch checked out, changes not committed included. `--only landing` for one project |
+| **Review** | `bb decisions`, then `bb decisions --apply <file>` | when a rule changed: [your opinion on it](#reviewing-the-rules-before-delivering), written in the projects and committed |
 | **Look** | `bb chantier la` | shows the commits each project would deliver, and delivers nothing |
-| **Deliver** | `bb chantier la --go` | runs all the tests, then `bb la` in each project, after those it depends on. Your commits are kept, not squashed, and each project takes the latest commits of the others |
+| **Deliver** | `bb chantier la --go` | runs `bb la` in each project as soon as those it depends on are **pushed**, without waiting for their checks. Your commits are kept, not squashed, and each project takes the commits the others just pushed |
+| **Follow** | `bb progress` | shows [where each project is](#where-each-project-is), step by step |
 | **See production** | `bb chantier prod` | shows what production would get of each application and static site, and changes nothing |
 | **Release** | `bb chantier prod --go` | runs `bb prod` in all of them at the same time; `--only landing` for one. A library or a tool: `bb prod 1.2.3` in its folder |
 
 - **Commit on the branch of the chantier**, when `chantier.edn` names one with `:branch`: the same in every folder you change. Without it, on the branch the project delivers to: `la` for an application, `main` for the others. A folder left elsewhere is named by every command, and nothing is delivered until it is back.
 - **The monorepo is part of the chantier**: tested with the projects, and delivered after them all.
-- **Everything is committed first**: a single change not committed in a project to deliver, or a test that fails, and nothing leaves.
+- **Everything is committed first**: a single change not committed in a project to deliver, and nothing leaves.
+- **GitHub checks them all at the same time**, and each branch moves once its checks succeeded and the projects it depends on moved, as with `bb propagate`. The socle goes first: the checks of the others read the one online.
 - **During the delivery, change nothing in the folders** of the projects not delivered yet, from another session either.
-- **Static sites come after the other projects**: each opens on your computer. Try them, then press Enter once for each. They are not online until `bb chantier prod --go`.
-- **A failure** only holds back the projects that depend on it. Fix it and run the same command again: it goes on with what is left.
+- **Each static site opens on your computer** once checked, and only the monorepo waits for you. When all are open, try them, then press Enter once for each. They are not online until `bb chantier prod --go`.
+- **A failure** only holds back the projects that depend on it, stopped if they had started. Fix it and run the same command again: it goes on with what is left.
 - **Once all is delivered**, `chantier.edn` becomes `chantier.closed.edn`, and everything comes from GitHub again. Rename it back to go on.
+
+**How long it takes.** The delivery of 28 December 2026, twelve projects, took **26 min**. The command then tested everything on the computer first, and waited for a whole wave to be over before pushing the next one:
+
+| Step | From | Duration |
+| --- | --- | --- |
+| Tests of all, on the computer (this step no longer exists) | 16:53:06 | 3 min 03 |
+| auto-socle | 16:56:09 | 1 min 21 |
+| auto-build | 16:57:30 | 1 min 08 |
+| auto-core | 16:58:40 | 2 min 32 |
+| auto-opti | 17:01:13 | 2 min 07 |
+| box63, landing, agora, at the same time, `la` running included | 17:01:13 | 3 min 44, 4 min 26, 4 min 43 |
+| auto-sim, that waited 2 min 36 for agora without depending on it | 17:05:57 | 3 min 39 |
+| auto-network-design | 17:09:37 | 1 min 42 |
+| escaliers-blues and himalaya checked, at the same time | 17:11:19 | 2 min 58 |
+| Your acceptance testing of both | 17:14:17 | 1 min 53 |
+| monorepo | 17:16:10 | 2 min 56 |
+
+Pushing each project as soon as the ones it depends on are pushed, the same delivery should take about 10 min, plus your acceptance testing: an estimate from these steps, not timed yet.
 
 <br>
 
@@ -225,9 +269,19 @@ When a change touches several projects, develop them together on your computer, 
 
 ## Where each project is
 
-`bb progress`, at the root of the monorepo, shows a line for each project: what is only on your computer, what `la` or `main` has and whether its checks succeeded, what production has and what waits for `bb prod`.
+`bb progress`, at the root of the monorepo, shows a line for each project and a column for each step, with its time:
 
-It is read on GitHub and updated in the terminal every 2 minutes, until Ctrl-C; `--once` shows it once. It is never written in a file: this repository is public, some projects are not.
+| Column | What it tells |
+| --- | --- |
+| **commit** | the last commit pushed, and how many are still only on your computer |
+| **GitHub** | when it was pushed |
+| **critical checks** | those its branch waits for: when the last one succeeded, or the ones running or failed |
+| **la or main** | the branch that has it |
+| **other actions** | those nothing waits for: Documentation, CodeQL… |
+| **la started, la over** | the deployment of `la` on Clever Cloud, for an application |
+| **prod started, prod over** | the deployment of production, or how many commits wait for `bb prod`; for a library, its last version |
+
+It is read on GitHub and on Clever Cloud, and updated in the terminal until Ctrl-C: every 20 seconds while something runs, else every 2 minutes; `--once` shows it once. Clever Cloud does not tell when a deployment ended: the time is shown when the table saw it end. It is never written in a file: this repository is public, some projects are not.
 
 <br>
 
@@ -252,4 +306,4 @@ It is read on GitHub and updated in the terminal every 2 minutes, until Ctrl-C; 
 - **GitHub has the last word**: it starts from a clean copy. It only runs `bb gha`, which you can run on your computer. A new test is added there.
 - **A new push** stops the checks of the previous one, never a deployment.
 - **Each rule of the [socle](https://github.com/hephaistox/auto-socle)**, the rules shared by all projects, has a line in `specs/socle.edn`. GitHub refuses a commit when a line is missing, or when a gap has no open issue. On Mondays, an issue lists those to classify.
-- **Durations** come from real deliveries of 24 and 25 December 2026: landing, escaliers-blues, auto-build, monorepo; auto-core for `bb propagate`. They give an order of magnitude and do not update by themselves.
+- **Durations** come from real deliveries: 28 December 2026 for `bb la`, the chantier and the review of the rules (landing, escaliers-blues, auto-build, monorepo), 24 and 25 December for the rest and the drawings (auto-core for `bb propagate`). They give an order of magnitude and do not update by themselves.

@@ -9,7 +9,7 @@ The socle sets rules for every project, and each project says how it applies the
 1. **Read**: `bb decisions` writes two files in `target/decisions`.
 2. **Judge**: a review page shows them, and exports the opinions as JSON. That page is not in this repository.
 3. **Write back**: `bb decisions --apply <file>` writes each opinion beside the decision it judges.
-4. **Deliver**: nothing is committed. Look at the changes with git, commit them, then deliver each project with its own command.
+4. **Deliver**: nothing is committed. Look at the changes with git, commit them, then deliver, [as any change](livraison.html#reviewing-the-rules-before-delivering).
 
 > The two files describe private projects. They stay in `target`, ignored by git: never commit nor publish them, nor a page made from them.
 
@@ -73,4 +73,4 @@ A rule that is held is judged on its reason. When only its proof changes, the op
 
 ## What holds these rules
 
-The requirements REQ-DEC-001 to REQ-DEC-007, in the system requirements of the monorepo.
+The requirements REQ-DEC-001 to REQ-DEC-008, in the system requirements of the monorepo.
