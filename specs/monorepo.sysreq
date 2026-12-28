@@ -31,6 +31,17 @@ requirements "État des projets" scoped-to EtatDesProjets {
     "Si le projet demandé à une tâche n'est pas un dépôt voisin, alors le monorepo doit le dire et lister les projets
      disponibles, sans rien modifier."
     priority must
+
+  REQ-VUE-004 "Avancement jusqu'en production" : event-driven
+    source "AC-001-04 ; demande d'Anthony Caumond du 2026-12-28 ; code : src/tasks/progress.clj:run"
+    :: "Un tableau tenu à la main serait périmé à la livraison suivante, et des projets sont privés quand ce dépôt est
+        public : l'état se lit sur GitHub au moment où on le demande, et ne s'écrit nulle part. La production d'une
+        bibliothèque est sa dernière version, celle d'un site ou d'une application son dernier déploiement. Dans un
+        terminal, le tableau se met à jour sur place ; --once l'affiche une fois"
+    "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet et pour lui-même, ce qui n'est que sur
+     le poste, le commit de sa branche d'arrivée avec le résultat de ses contrôles, et ce que la production a et attend,
+     sans rien modifier ni écrire dans un fichier."
+    priority should
 }
 
 requirements "Bascule entre local et publié" scoped-to Bascule {

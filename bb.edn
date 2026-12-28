@@ -92,6 +92,11 @@
         "Release: `bb prod 1.2.3` tags the current commit, already on main, validated and tried"
         :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.ship :as ship]]
         :task (System/exit (ship/promote level1-header "." path))}
+  progress
+  {:doc
+   "Where each project is on its way to production: what is only here, what la or main has, what production has; updated in the terminal until Ctrl-C, `--once` prints it once"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.progress :as tp]]
+   :task (System/exit (apply tp/run level1-header "." *command-line-args*))}
   projects {:doc "List existing projects that are git repo"
             :requires [[tasks.projects :as tp] [auto-build.echo :refer [level1-header]]]
             :task (tp/print-repos level1-header)}
@@ -126,6 +131,7 @@
                    [tasks.docs-test]
                    [tasks.latest-test]
                    [tasks.local-test]
+                   [tasks.progress-test]
                    [tasks.propagate-test]
                    [tasks.shared-test]
                    [tasks.spec-decisions-test]]
@@ -136,6 +142,7 @@
                                                       'tasks.docs-test
                                                       'tasks.latest-test
                                                       'tasks.local-test
+                                                      'tasks.progress-test
                                                       'tasks.propagate-test
                                                       'tasks.shared-test
                                                       'tasks.spec-decisions-test)]

@@ -129,6 +129,7 @@ product "monorepo" {
           AC-001-01 "Les dépôts disponibles sont listés"
           AC-001-02 "Les modifications non commitées, les épinglages en retard et les dépendances locales sont signalés, pour le projet et ses dépendances"
           AC-001-03 "Un projet inconnu est signalé, avec la liste de ceux qui existent"
+          AC-001-04 "Pour tous les projets d'un coup : ce qui reste à livrer, ce qui est sur la, ce qui est en production"
         }
       }
     }
