@@ -235,6 +235,29 @@ product "monorepo" {
     }
   }
 
+  feature FEAT-005 "Chantier" {
+    summary "Développer plusieurs projets ensemble sur leurs clones locaux, et y lancer une tâche d'un coup"
+    persona "Mainteneur des projets Hephaistox"
+    value-proposition "Une seule publication, quand tout marche ensemble, au lieu d'une propagation par retouche"
+    priority must
+    status in-progress
+    addresses "Essayer une modification chez ses consommateurs"
+    non-goals {
+      "Publier — chaque projet se livre par sa chaîne, puis la propagation repointe les autres"
+    }
+    stories {
+      US-009 "En tant que mainteneur, je veux lancer une tâche dans tous les projets d'un chantier,
+              afin de savoir si tout marche ensemble avant de publier." {
+        acceptance-criteria {
+          AC-009-01 "La tâche est lancée dans chaque projet déclaré, dans l'ordre des dépendances, et le bilan les nomme"
+          AC-009-02 "Elle peut n'être lancée que dans certains"
+          AC-009-03 "auto-build aussi est pris en local"
+          AC-009-04 "Une tâche qui publie est refusée"
+        }
+      }
+    }
+  }
+
   assumption "Les tests d'un projet disent s'il est cassé" {
     statement "Un projet dont bb gha réussit après ré-épinglage fonctionne avec la nouvelle version"
     impact-if-wrong "Une régression arrive sur la branche cible d'un consommateur sans être vue"
@@ -294,7 +317,7 @@ product "monorepo" {
     target-date "2026-12-22"
     theme "Voir, basculer et propager"
     status shipped
-    includes { "FEAT-001" "FEAT-002" "FEAT-003" "FEAT-004" }
+    includes { "FEAT-001" "FEAT-002" "FEAT-003" "FEAT-004" "FEAT-005" }
     exit-criteria { "bb test réussit" }
   }
 }

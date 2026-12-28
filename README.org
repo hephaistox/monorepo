@@ -40,12 +40,28 @@ git clone git@github.com:hephaistox/auto-core.git auto_core # and so on, a direc
 | =bb status <p>=            | Uncommitted changes, late pins and local dependencies of =<p>= and its dependencies            |
 | =bb pins-local <p>=          | Takes from their directory the dependencies that need it, pins the others; =--all= for every one |
 | =bb pins-latest <p>=         | Pins the dependencies on their local commit; =--remote= on the =main= of their remote           |
+| =bb chantier <task>=       | Runs a task in every project of the chantier, on their local clones, see below                  |
 | =bb propagate <p>=         | Reads every project at once, pushes =<p>= and every late one that waits for no other, pinned, on a branch, all at once; then moves =main=, or =la= for an application, by a pull request, to each commit once checked. Run again, it does the next wave. Ends with the result of the tests of each one |
 | =bb decisions=             | Writes in =target/decisions/decisions.json= every requirement of the socle with how each project applies it, and beside it, in =propres.json=, the decisions of the specs of each project; they tell private projects, never publish them |
 | =bb decisions --branch <name>= | The same, read on that local branch in the projects where it holds work not published, as published in the others |
 | =bb decisions --apply <file>= | Writes the opinions given on them in the =specs/socle.edn= and the specs of each project, without committing |
 
 How to review them, and when an opinion is out of date: [[https://hephaistox.github.io/monorepo/decisions.html][Reviewing the decisions]].
+
+** Several projects developed together: the chantier
+Nothing is committed nor propagated until everything works together.
+1. Declare the projects, and the socle if it changes, in =chantier.edn=, here at the root; git ignores it:
+#+begin_src clojure
+{:projects {com.github.hephaistox/auto-build "auto_build"
+            com.github.hephaistox/auto-core "auto_core"
+            com.github.hephaistox/landing "landing"}
+ :socle "auto-socle"}
+#+end_src
+2. Work: in each of them, =bb test= or =bb repl= takes the others from their directory, and says so. =bb chantier test= runs the tests of all, in the order of the dependencies, =bb chantier --only landing test= those of one. Only =bb chantier= takes =auto_build= locally too.
+3. Once all is green, deliver with =bb la= in each directory, in that order: the socle, =auto_build=, =auto_core=, the engines; then =bb propagate=, once. The CI validates without the local directories.
+4. Remove =chantier.edn=: everything comes from GitHub again.
+
+A second clone of the monorepo is a second chantier, independent. What the mode covers is told in the [[https://github.com/hephaistox/auto-build#chantier-mode][README of auto-build]].
 
 ** A change across projects
 1. =bb pins-local landing=, then change =auto_core= and see the effect in =landing=.

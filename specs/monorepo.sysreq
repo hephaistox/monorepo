@@ -4,7 +4,7 @@
 // projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
 // Une exigence est vérifiée par un test de test/unit, ou sa justification dit « Sans test automatisé ».
 // Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL), Livraison (LVR),
-// Documentation (DOC), Décisions (DEC).
+// Documentation (DOC), Décisions (DEC), Chantier (CHA).
 // Une exigence d'un autre projet est citée avec son nom : socle:REQ-CHD-012 (dépôt hephaistox/auto-socle).
 
 requirements "État des projets" scoped-to EtatDesProjets {
@@ -125,6 +125,37 @@ requirements "Bascule entre local et publié" scoped-to Bascule {
         ailleurs"
     "Le monorepo doit rendre, pour toute dépendance qui déclare son adresse et son sous-dossier, la même dépendance
      après une bascule en local suivie d'un épinglage sur le même commit."
+    priority must
+}
+
+requirements "Chantier" scoped-to Chantier {
+  prd-source "monorepo.prd"
+
+  REQ-CHA-001 "Une tâche dans tous les projets du chantier" : event-driven
+    source "AC-009-01, AC-009-02 ; monorepo#30 ; code : src/tasks/chantier.clj:run"
+    :: "Tout doit marcher ensemble avant de publier. Un échec n'arrête pas les autres : on veut les voir tous. Les
+        projets sont ceux du chantier.edn de la racine, propre au poste et jamais commité ; chacun prend les autres dans
+        leur clone (auto-build:REQ-DEV-013)"
+    "Quand on lance une tâche dans le chantier, le monorepo doit la lancer, avec ses arguments, dans chaque projet
+     déclaré, ou dans ceux de l'option --only, chacun après ceux dont il dépend, puis nommer les projets où elle a
+     réussi, échoué ou n'existe pas, et rendre un code d'échec si elle a échoué dans l'un d'eux."
+    priority must
+
+  REQ-CHA-002 "auto-build du chantier" : state-driven
+    depends-on REQ-CHA-001
+    source "AC-009-03 ; monorepo#30 ; code : src/tasks/chantier.clj:local-env"
+    :: "Le bb.edn d'un projet charge auto-build avant toute tâche : lancée depuis le projet, une tâche garde celui qu'il
+        épingle. Aucun fichier n'est modifié"
+    "Tant qu'auto-build est dans le chantier, le monorepo doit faire tourner sur son clone local les tâches qu'il lance
+     dans les projets, et celles qu'elles lancent."
+    priority must
+
+  REQ-CHA-003 "Rien de lancé à tort" : unwanted
+    depends-on REQ-CHA-001
+    source "AC-009-04 ; monorepo#30 ; code : src/tasks/chantier.clj:delivering"
+    :: "Publier se fait projet par projet, dans l'ordre des dépendances, sur des commits que la chaîne valide sans le local"
+    "Si la racine n'a pas de chantier.edn, si la tâche manque ou publie, ou si un projet demandé n'est pas dans le
+     chantier, alors le monorepo doit le dire et ne rien lancer."
     priority must
 }
 
