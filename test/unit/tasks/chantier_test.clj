@@ -231,8 +231,9 @@
       (is (not (open? root)))
       (is (fs/exists? (fs/path root "chantier.closed.edn")))))
   (testing "REQ-CHA-005: a project leaves while GitHub checks the one it depends on"
-    (is (= 0 (:code (la (delivering-monorepo {:slow "auto_core"}) "la" "--go")))
-        "auto_core only ends once app has started"))
+    ;; `bb` gives the monorepo as `.`, a relative path
+    (let [root (str (fs/relativize (fs/cwd) (delivering-monorepo {:slow "auto_core"})))]
+      (is (= 0 (:code (la root "la" "--go"))) "auto_core only ends once app has started")))
   (testing "REQ-CHA-005: a socle without a commit is not delivered"
     (let [root (delivering-monorepo {})]
       (git (str (fs/path root "socle")) "push" "-q" "origin" "main")

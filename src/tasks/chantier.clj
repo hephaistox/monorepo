@@ -329,7 +329,8 @@
             (if (and (= r socle) (empty? (get-in states [r :work])))
               :delivered
               (let
-                [told (fs/path root "target" "chantier" (str r ".pushed"))
+                [told ;; read by the project, from its own directory
+                 (fs/path (fs/canonicalize root) "target" "chantier" (str r ".pushed"))
                  _ (fs/delete-if-exists told)
                  pins (mapcat (fn [[u sha]] ["--pin" (str (libs u) "=" sha)]) (sort shas))
                  ;; the socle runs the auto-build it pins, and nothing waits for its push
