@@ -85,7 +85,8 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | A test checks that production has the right version | `socle:REQ-CHD-017` |
 | Several projects at once: the chantier | The projects of `chantier.edn` take each other, and the socle, from their folder; nothing is changed in their files | `auto-build:REQ-DEV-011`, `auto-build:REQ-DEV-013`, `auto-build:REQ-DEV-015` |
 | Several projects at once: the chantier | A task runs in every project, each one after those it depends on | `REQ-CHA-001`, `REQ-CHA-002` |
-| Several projects at once: the chantier | A chantier never puts anything in production | `REQ-CHA-003` |
+| Several projects at once: the chantier | What production would get is shown first; once approved, each application and static site goes there by its own `bb prod` | `REQ-CHA-007`, `REQ-OTL-007` |
+| Several projects at once: the chantier | A version is never published from the chantier | `REQ-CHA-003` |
 | Several projects at once: the chantier | What would leave is shown first; nothing leaves without approval, with a change not committed or a test that fails | `REQ-CHA-004` |
 | Several projects at once: the chantier | Each project is delivered by its own `bb la`, after those it depends on, the static sites last; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007` |
 | Several projects at once: the chantier | The chantier is closed once all is delivered | `REQ-CHA-006` |

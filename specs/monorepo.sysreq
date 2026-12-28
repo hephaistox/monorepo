@@ -164,8 +164,9 @@ requirements "Chantier" scoped-to Chantier {
   REQ-CHA-003 "Rien de lancé à tort" : unwanted
     depends-on REQ-CHA-001
     source "AC-009-04 ; monorepo#30 ; code : src/tasks/chantier.clj:delivering"
-    :: "La production se décide projet par projet, depuis son dossier. Livrer a sa propre commande (REQ-CHA-004)"
-    "Si la racine n'a pas de chantier.edn, si la tâche manque, met en production ou propage, ou si un projet demandé
+    :: "Livrer et mettre en production ont leur propre commande (REQ-CHA-004, REQ-CHA-007). La livraison propage déjà :
+        chaque projet y prend les dernières versions des autres (REQ-CHA-005)"
+    "Si la racine n'a pas de chantier.edn, si la tâche manque, publie une version ou propage, ou si un projet demandé
      n'est pas dans le chantier, alors le monorepo doit le dire et ne rien lancer."
     priority must
 
@@ -200,6 +201,17 @@ requirements "Chantier" scoped-to Chantier {
         rouvrir est un renommage. Relancée après un échec, la commande reprend : un projet déjà livré n'a plus rien à livrer"
     "Quand la livraison du chantier se termine, le monorepo doit nommer les projets livrés, ceux qui ont échoué et ceux qui
      ne l'ont pas été, puis, si tous l'ont été, renommer chantier.edn en chantier.closed.edn."
+    priority must
+
+  REQ-CHA-007 "Chantier mis en production" : event-driven
+    depends-on REQ-CHA-004, REQ-OTL-007
+    source "AC-009-08 ; monorepo#30 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:promote-chantier"
+    :: "Refusée d'abord, pour que la production se décide projet par projet. Les applications essayées ensemble partent
+        ensemble : l'accord, --go, se donne sur ce qui est affiché, --only en laisse de côté. Une bibliothèque ou un
+        outil demande un numéro de version, choisi chez lui. Le chantier livré est fermé : il se lit encore"
+    "Quand on demande la production du chantier, le monorepo doit afficher les commits que chaque application et chaque
+     site statique y mettrait, puis, si l'accord est donné, lancer bb prod en même temps dans ceux qui en ont ou que
+     l'option --only nomme, et nommer ceux qui ont réussi ou échoué."
     priority must
 }
 

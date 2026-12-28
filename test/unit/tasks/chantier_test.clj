@@ -87,7 +87,9 @@
             [[1 "No `chantier.edn`" nil ["hello"]]
              [2 "Which task?" content []]
              [2 "Not in the chantier: agora" content ["--only" "agora" "hello"]]
-             [2 "publishes" content ["prod"]]
+             [2 "publishes a version" content ["deploy"]]
+             [2 "bb chantier la --go" content ["propagate"]]
+             [2 "--go" content ["prod" "1.0.0"]]
              [2 "--go" content ["la" "-m" "M"]]]
             :let [res (apply run (monorepo false content) args)]]
       (is (= code (:code res)))
@@ -201,7 +203,7 @@
       (is (= ["socle" "auto_core"] (take 2 (delivered res))))
       (is (= #{"app" "other"} (set (take 2 (drop 2 (delivered res))))))
       (is (= "la site --keep --pins" (last ran)) "nothing waits for its trial")
-      (is (str/includes? printed "once agreed `bb prod` in the directory of each: site"))
+      (is (str/includes? printed "once agreed `bb chantier prod`: site"))
       (is (some #{"la socle --keep"} ran) "the socle keeps its pins")
       (is (some #{"la app --keep --pins"} ran))
       (is (= ["socle" "auto-core"] fetched) "those others pin, before they do")
@@ -255,3 +257,61 @@
       (is (= 0 (:code res)))
       (is (= ["auto_core"] (delivered res)))
       (is (open? root)))))
+
+(defn- tried-monorepo
+  "A monorepo where the application `app` has a commit on `la`, the static site `site` one on the computer, and the
+  application `same` nothing new; `lib` is a library. The task `prod` writes in `ran` its project, and fails in
+  `failing`."
+  [failing chantier-file]
+  (let [root (str (fs/canonicalize (fs/create-temp-dir)))]
+    (doseq [n ["app" "lib" "same" "site"]
+            :let [dir (str (fs/path root n))
+                  remote (str (fs/path root "remotes" n))]]
+      (run! fs/create-dirs [dir remote])
+      (git remote "init" "-q" "--bare" "-b" "main")
+      (git dir "init" "-q" "-b" "main")
+      (git dir "config" "user.name" "t")
+      (git dir "config" "user.email" "t@t")
+      (git dir "remote" "add" "origin" remote)
+      (spit (str (fs/path dir "bb.edn"))
+            (pr-str {:tasks {'prod (list 'do
+                                         (list 'spit "../ran" (str "prod " n "\n") :append true)
+                                         (when (= n failing) '(System/exit 1)))}}))
+      (git dir "add" "-A")
+      (git dir "commit" "-q" "-m" "init")
+      (git dir "push" "-q" "origin" "main" "main:la")
+      (when (#{"app" "site"} n)
+        (git dir "commit" "-q" "--allow-empty" "-m" (str "Work of " n))
+        (when (= "app" n) (git dir "push" "-q" "origin" "main:la"))))
+    (fs/create-dirs (fs/path root "resources"))
+    (spit (str (fs/path root "resources" "propagate.edn"))
+          (pr-str {:sites ["site"]
+                   :target-branches {"app" "la"
+                                     "same" "la"}}))
+    (spit (str (fs/path root chantier-file))
+          (pr-str {:projects (into {} (map (juxt lib identity)) ["app" "lib" "same" "site"])}))
+    root))
+
+(deftest prod-test
+  (testing "REQ-CHA-007: what production would get is told, nothing runs before the agreement"
+    (let [{:keys [code printed ran]} (run (tried-monorepo nil "chantier.edn") "prod")]
+      (is (= 0 code))
+      (is (empty? ran))
+      (is (str/includes? printed "Work of app"))
+      (is (str/includes? printed "Work of site"))
+      (is (str/includes? printed "in the directory of each: lib"))
+      (is (str/includes? printed "bb chantier prod --go"))))
+  (testing "REQ-CHA-007: once agreed, each by its own `bb prod`, the chantier closed or not"
+    (doseq [file ["chantier.edn" "chantier.closed.edn"]
+            :let [{:keys [code ran]} (run (tried-monorepo nil file) "prod" "--go")]]
+      (is (= 0 code))
+      (is (= #{"prod app" "prod site"} (set ran)) "neither the library, nor what has nothing new")))
+  (testing "REQ-CHA-007: only the projects named, a deployment to resume included"
+    (is (= ["prod same"]
+           (:ran (run (tried-monorepo nil "chantier.edn") "--only" "same" "prod" "--go")))))
+  (testing "REQ-CHA-007: a failure does not stop the others, and is told"
+    (let [{:keys [code printed ran]} (run (tried-monorepo "app" "chantier.edn") "prod" "--go")]
+      (is (= 1 code))
+      (is (= 2 (count ran)))
+      (is (str/includes? printed "In production: site"))
+      (is (str/includes? printed "app - failed")))))

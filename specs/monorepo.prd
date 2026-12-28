@@ -254,7 +254,7 @@ product "monorepo" {
           AC-009-01 "La tâche est lancée dans chaque projet déclaré, dans l'ordre des dépendances, et le bilan les nomme"
           AC-009-02 "Elle peut n'être lancée que dans certains"
           AC-009-03 "auto-build aussi est pris en local"
-          AC-009-04 "Une tâche qui met en production ou propage est refusée"
+          AC-009-04 "Une tâche qui publie une version ou propage est refusée"
         }
       }
       US-010 "En tant que mainteneur, je veux livrer tous les projets du chantier en une commande,
@@ -263,6 +263,7 @@ product "monorepo" {
           AC-009-05 "Ce qui part est affiché, et rien ne part sans accord ; chaque projet se livre ensuite par son bb la, après ceux dont il dépend"
           AC-009-06 "Un échec ne retient que ceux qui en dépendent"
           AC-009-07 "Le bilan nomme chaque projet, et le chantier est fermé quand tout est livré"
+          AC-009-08 "Les applications et les sites essayés vont en production en une commande, après affichage et accord"
         }
       }
     }

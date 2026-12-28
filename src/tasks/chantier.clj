@@ -4,7 +4,8 @@
   before any task, so no task of a project can choose it.
 
   `bb chantier la` ends the chantier: it runs `bb la --keep --pins` in each project, after those it depends on. All that
-  happens in a project is done by that command: only the order, what stops and the report are here."
+  happens in a project is done by that command: only the order, what stops and the report are here. `bb chantier prod`
+  then puts the applications and the static sites in production, by their own `bb prod`."
   (:require
    [auto-build.project.chantier :as build-chantier]
    [babashka.fs                 :as fs]
@@ -15,9 +16,11 @@
    [tasks.propagate             :as propagate]))
 
 (def delivering
-  "The tasks that publish, refused: production is decided project by project, from its directory. `la` is apart, see
-  [[deliver-chantier]]."
-  #{"prod" "deploy" "propagate"})
+  "The tasks that publish, refused, and why. `la` and `prod` are apart, see [[deliver-chantier]] and
+  [[promote-chantier]]."
+  {"deploy" "publishes a version: `bb prod <version>` in the directory of the project"
+   "propagate"
+   "is done by `bb chantier la --go`: each project takes the last versions of the others"})
 
 (def closed-file
   "What `chantier.edn` becomes once all is delivered: rename it to open the same chantier again."
@@ -120,9 +123,9 @@
   [graph stopped]
   (into {} (for [s (sort stopped) r (propagate/downstream graph s) :when (not (stopped r))] [r s])))
 
-(defn la!
-  "Runs `bb la` with `args` in `dir`, its output in the file `log`; does it succeed?"
-  [dir env args log]
+(defn- bb!
+  "Runs `bb` with `task` and `args` in `dir`, its output in the file `log`; does it succeed?"
+  [dir env task args log]
   (fs/create-dirs (fs/parent log))
   (zero? (:exit (apply p/shell
                        {:continue true
@@ -131,7 +134,7 @@
                         :out (fs/file log)
                         :err :out}
                        "bb"
-                       "la"
+                       task
                        args))))
 
 (defn fetch-lib!
@@ -234,8 +237,8 @@
                    r
                    "- opens in the browser once validated: when all sites are tried, press Enter once for each"))
                 (let [ok? (if (= r socle)
-                            (la! (dirs r) {} ["--keep"] (log r))
-                            (la! (dirs r) env ["--keep" "--pins"] (log r)))]
+                            (bb! (dirs r) {} "la" ["--keep"] (log r))
+                            (bb! (dirs r) env "la" ["--keep" "--pins"] (log r)))]
                   (if ok? (normalln r "- delivered") (errorln r "- failed, see" (uri-str (log r))))
                   (if ok? :delivered :failed)))))
           (fn [repos]
@@ -254,10 +257,10 @@
           (errorln "Not delivered, one they depend on failed:" skipped))
         (doseq [[r why] (sort out)] (normalln "Not delivered:" r "-" why))
         (when (seq applications)
-          (normalln "To try on la, then `bb prod` in the directory of each:"
+          (normalln "To try on la, then, once agreed, `bb chantier prod`:"
                     (str/join ", " (sort applications))))
         (when (seq sites)
-          (normalln "Validated, not online yet, once agreed `bb prod` in the directory of each:"
+          (normalln "Validated, not online yet, once agreed `bb chantier prod`:"
                     (str/join ", " (sort sites))))
         (if done?
           (do (fs/move (fs/path root build-chantier/filename)
@@ -267,6 +270,57 @@
           (normalln "The chantier stays open; run again, the command goes on with what is left"))
         (if (every? #{:delivered} (vals results)) 0 1)))))
 
+(defn promote-chantier
+  "`bb chantier prod`: tells what production would get of each application and static site of the `chantier` of `root`,
+  and with `go?`, puts them there, all at the same time, each by its own `bb prod`. A library or a tool needs a version:
+  it is only named. `only`, when not empty, restricts it to these projects, one with nothing new included: its
+  deployment may have failed. Returns an exit code."
+  [{:keys [title subtitle normalln errorln uri-str]} root chantier only go?]
+  (let [config (propagate/read-config root)
+        dirs (dirs-of chantier)
+        chosen (sort (if (seq only) only (keys dirs)))
+        ;; an application was tried on `la`, a site is on the computer until then
+        tried (fn [r]
+                (cond
+                  (some #{r} (:sites config)) "HEAD"
+                  (= "la" (propagate/target-branch config r)) "origin/la"))
+        {online true
+         versioned false}
+        (group-by (comp some? tried) chosen)
+        works (->> online
+                   (mapv (fn [r] [r
+                                  (future (git-lines (dirs r) "fetch" "-q" "origin")
+                                          (git-lines (dirs r)
+                                                     "log"
+                                                     "--format=%h %s"
+                                                     (str "origin/main.." (tried r))))]))
+                   (mapv (fn [[r work]] [r @work])))
+        ready (for [[r work] works :when (or (seq work) (seq only))] r)
+        log #(str (fs/path root "target" "chantier" (str % "-prod.log")))]
+    (title "What production would get")
+    (doseq [[r work] works]
+      (subtitle r)
+      (run! normalln work)
+      (when (empty? work) (normalln "Nothing new")))
+    (when (seq versioned)
+      (normalln "To release with a version, `bb prod <version>` in the directory of each:"
+                (str/join ", " versioned)))
+    (cond
+      (empty? ready) (do (normalln "Nothing to put in production") 0)
+      (not go?) (do (normalln "Nothing is in production yet. Once tried and agreed:"
+                              (uri-str "bb chantier prod --go"))
+                    0)
+      :else (let [_ (title "Production")
+                  runs (mapv (fn [r]
+                               (normalln r "- followed in" (uri-str (log r)))
+                               [r (future (bb! (dirs r) {} "prod" [] (log r)))])
+                             ready)
+                  failed (doall (for [[r ok] runs :when (not @ok)] r))]
+              (when-let [done (seq (remove (set failed) ready))]
+                (normalln "In production:" (str/join ", " done)))
+              (doseq [r failed] (errorln r "- failed, see" (uri-str (log r))))
+              (if (seq failed) 1 0)))))
+
 (defn run
   "Runs the task of `cli-args` in the projects of the chantier of the monorepo in `root`, every one even when another has
   failed. Returns an exit code."
@@ -275,7 +329,10 @@
    root
    cli-args]
   (let [{:keys [only task args]} (parse-args cli-args)
-        file (fs/path root build-chantier/filename)
+        open-file (fs/path root build-chantier/filename)
+        ;; delivered, the chantier is closed: it is then that it goes to production
+        file
+        (if (and (= "prod" task) (not (fs/exists? open-file))) (fs/path root closed-file) open-file)
         chantier (when (fs/exists? file) (build-chantier/read-file (str (fs/canonicalize file))))
         names (set (map (comp str fs/file-name) (vals (:projects chantier))))]
     (cond
@@ -284,17 +341,18 @@
                                    "at the root of the monorepo - see the README to write it")
                           1)
       (nil? task) (do (errorln "Which task? `bb chantier [--only <project>] <task>`") 2)
-      (delivering task)
-      (do (errorln (uri-str task) "publishes: run it in the directory of the project") 2)
-      (and (= "la" task) (not (#{[] ["--go"]} args)))
-      (do (errorln
-           "`bb chantier la` shows what would be delivered, `bb chantier la --go` delivers it")
-          2)
+      (delivering task) (do (errorln (uri-str task) (delivering task)) 2)
+      (and (#{"la" "prod"} task) (not (#{[] ["--go"]} args)))
+      (do
+        (errorln
+         (str "`bb chantier " task "` shows what would leave, `bb chantier " task " --go` does it"))
+        2)
       (not-every? names only) (do (errorln "Not in the chantier:"
                                            (str/join ", " (sort (map str (remove names only))))
                                            "- choose among" (str/join ", " (sort names)))
                                   2)
       (= "la" task) (deliver-chantier printers root chantier only (= ["--go"] args))
+      (= "prod" task) (promote-chantier printers root chantier only (= ["--go"] args))
       :else (let [env (local-env chantier)
                   _ (when (seq env) (normalln "auto-build in local too"))
                   results (doall (for [dir (ordered printers chantier)

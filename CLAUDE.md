@@ -22,7 +22,7 @@ Si `chantier.edn` existe à la racine, un chantier est en cours (README, « Seve
   tout revient de GitHub.
 - Tester depuis la racine, `bb chantier --only <projet> test`, ou `bb chantier test` pour tous ; la ligne
   « Chantier mode » dit ce qui est pris en local.
-- Commiter en local. Ni `bb la`, ni `bb chantier la --go`, ni `bb prod`, ni `bb propagate` sans demande explicite de
+- Commiter en local. Ni `bb la`, ni `bb chantier la --go`, ni `bb chantier prod --go`, ni `bb prod`, ni `bb propagate` sans demande explicite de
   l'utilisateur ; `bb chantier la`, seul, montre ce qui partirait sans rien livrer.
 - Ne rien épingler pour essayer : ni `bb pins-local`, ni `bb pins-latest`.
 - D'autres sessions travaillent dans les mêmes clones : lire `git status` avant de modifier, ne pas toucher au travail

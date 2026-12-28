@@ -208,12 +208,13 @@ When a change touches several projects, develop them together on your computer, 
 | **Try** | `bb chantier test` | runs the tests of every project on what is in the folders: the branch checked out, changes not committed included. `--only landing` for one project |
 | **Look** | `bb chantier la` | shows the commits each project would deliver, and delivers nothing |
 | **Deliver** | `bb chantier la --go` | runs all the tests, then `bb la` in each project, after those it depends on. Your commits are kept, not squashed, and each project takes the latest commits of the others |
-| **Release** | `bb prod`, in each project | as usual: a chantier never puts anything in production |
+| **See production** | `bb chantier prod` | shows what production would get of each application and static site, and changes nothing |
+| **Release** | `bb chantier prod --go` | runs `bb prod` in all of them at the same time; `--only landing` for one. A library or a tool: `bb prod 1.2.3` in its folder |
 
 - **Commit on the branch the project delivers to**: `la` for an application, `main` for the others. What is delivered is the branch checked out, whatever it is.
 - **Everything is committed first**: a single change not committed in a project to deliver, or a test that fails, and nothing leaves.
 - **During the delivery, change nothing in the folders** of the projects not delivered yet, from another session either.
-- **Static sites come last**: each opens on your computer. Try them, then press Enter once for each. They are not online until their `bb prod`.
+- **Static sites come last**: each opens on your computer. Try them, then press Enter once for each. They are not online until `bb chantier prod --go`.
 - **A failure** only holds back the projects that depend on it. Fix it and run the same command again: it goes on with what is left.
 - **Once all is delivered**, `chantier.edn` becomes `chantier.closed.edn`, and everything comes from GitHub again. Rename it back to go on.
 
