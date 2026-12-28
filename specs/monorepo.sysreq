@@ -174,7 +174,7 @@ requirements "Chantier" scoped-to Chantier {
      n'est pas dans le chantier, alors le monorepo doit le dire et ne rien lancer."
     priority must
 
-  // avis : accord 2026-12-28 b23484ed22f3
+  // avis : accord 2026-12-28 22af08e69922
   REQ-CHA-004 "Livraison du chantier annoncée" : event-driven
     depends-on REQ-CHA-001
     source "AC-009-05 ; monorepo#30 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:deliver-chantier"
@@ -186,7 +186,7 @@ requirements "Chantier" scoped-to Chantier {
      a des modifications non commitées."
     priority must
 
-  // avis : accord 2026-12-28 a5da594ee05d
+  // avis : accord 2026-12-28 6643ed6316aa
   REQ-CHA-005 "Projets livrés dans l'ordre" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
     source "AC-009-05, AC-009-06 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-all!"
@@ -235,6 +235,7 @@ requirements "Chantier" scoped-to Chantier {
      livrer quand ce clone est à livrer."
     priority must
 
+  // avis : accord 2026-12-28 8a396ef57b07
   REQ-CHA-009 "Racine comprise dans le chantier" : ubiquitous
     depends-on REQ-CHA-001, REQ-CHA-004, REQ-CHA-005, REQ-CHA-006
     source "AC-009-10 ; monorepo#34 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:root-name"

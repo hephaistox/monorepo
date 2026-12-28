@@ -28,7 +28,7 @@
    "REQ-CHD-003" {:titre "Contenu livré contrôlé"
                   :statut :sans-objet
                   :avis {:verdict :accord
-                         :le "2026-12-27"
+                         :le "2026-12-28"
                          :lu "96f42175acf3"}
                   :raison
                   "Le projet ne livre ni dépendance ni outil : ceux de sa chaîne restent à part"
@@ -77,7 +77,7 @@
     "Réglage du dépôt : jeton en lecture par défaut ; chaque tâche des workflows déclare ses droits"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-27"
+           :le "2026-12-28"
            :lu "881e2053ec66"}
     :raison
     "Le réglage du dépôt donne au jeton de la chaîne la lecture seule par défaut ; les workflows déclarent les droits de leurs tâches"
@@ -111,7 +111,7 @@
     "Relecture du 2026-12-23 : recherche des tournures d'historique dans src/, test/, specs/, bb.edn, .zprintrc, .github/ et README.org"
     :le "2026-12-23"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "11788b90b753"}
     :raison
     "Le code et ses commentaires disent ce qui est, jamais ce qui a changé : l'historique est dans git"
@@ -212,7 +212,7 @@
     "Relecture du 2026-12-24 de l'arborescence : src/tasks, test/unit/tasks, resources/propagate.edn, specs/, docs/codox"
     :le "2026-12-24"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "da344468826b"}
     :raison
     "Chaque dossier a le même rôle dans tous les projets : src, resources, test, env, specs, docs, tools ; à la racine, seulement ce que les outils y lisent"
@@ -260,7 +260,7 @@
     "bb.edn : :paths [\"src\"], test/unit n'est ajouté que par la tâche test ; documentation.yml ne publie que target/site, tiré de src, specs et docs/codox"
     :le "2026-12-24"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "6c2386e45e00"}
     :raison
     "Ce qui est livré vient d'une liste fermée de dossiers, sans test/ ni l'env/ d'un autre environnement"
@@ -364,7 +364,7 @@
    {:titre "Pas de sources ni de fichiers de développement"
     :statut :sans-objet
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "dae421c103cb"}
     :raison
     "Le projet n'est installé nulle part : il s'utilise depuis son dépôt, ou comme bibliothèque"
@@ -383,7 +383,7 @@
    "REQ-LIV-003" {:titre "Pas de dépendance inutile livrée"
                   :statut :sans-objet
                   :avis {:verdict :accord
-                         :le "2026-12-26"
+                         :le "2026-12-28"
                          :lu "3c8b28a8e280"}
                   :raison
                   "Le projet ne livre ni dépendance ni outil : ceux de sa chaîne restent à part"
@@ -458,7 +458,7 @@
     "Comparé le 2026-12-24 à la page. « Outillage » : bb local, bb bp (format, lint, test), bb la (un commit, une branche, main avancé sur ce commit), bb gha seul dans « Commit validation », protection de main, documentation. « Mises à jour automatiques » : « Dependencies » a ouvert la pull request 20, l'a vérifiée, puis a avancé main sur ce même commit (0e87cca)"
     :le "2026-12-24"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "e7afade65e69"}
     :raison
     "Le projet suit les étapes que la page décrit pour sa nature, avec les commandes communes d'auto-build"
@@ -470,7 +470,7 @@
     "bb deps (bb.edn) met à jour auto-build et les outils, lancé par .github/workflows/dependencies.yml, qui le propose par une pull request (la 20, le 2026-12-24) ; .github/dependabot.yml, les étapes tierces"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "139a950915d7"}
     :raison
     "La chaîne lance bb deps, qui passe chaque dépendance et chaque outil à sa dernière version admise, et les dépendances internes au dernier commit de leur main ; Dependabot fait de même pour npm et les étapes tierces"
@@ -482,7 +482,7 @@
     ".github/workflows/dependencies.yml et .github/dependabot.yml, chaque lundi ; les workflows peuvent ouvrir une pull request (la 20, ouverte par « Dependencies » le 2026-12-24)"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "e1bd40107419"}
     :raison
     "Au moins une fois par semaine, « Dependencies » lance bb deps et propose le résultat par une pull request ; Dependabot propose aussi ses mises à jour chaque semaine"
@@ -530,7 +530,7 @@
     ".github/scripts/integrate.sh, lancé par dependabot_merge.yml et dependencies.yml : main avance sur le commit vérifié, dont commit_validation.yml inscrit le résultat (tâche « result ») quand il est lancé à la main"
     :le "2026-12-26"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "94731da7fc11"}
     :raison
     "Dès que tous les contrôles ont réussi, la chaîne avance la branche d'intégration sur le commit même qui a été vérifié, sans intervention"
@@ -609,7 +609,7 @@
    "REQ-SEC-014" {:titre "Pas de dépendance vulnérable livrée"
                   :statut :sans-objet
                   :avis {:verdict :accord
-                         :le "2026-12-26"
+                         :le "2026-12-28"
                          :lu "cbac1826a52b"}
                   :raison
                   "Le projet ne livre ni dépendance ni outil : ceux de sa chaîne restent à part"
@@ -622,7 +622,7 @@
     "Tests tasks.local-test/any-projects-test et round-trip-test, tasks.propagate-test/any-projects-test et layers-property-test : REQ-BAS-001, 011, 012, 013, REQ-PPG-001, 003, 004, toutes celles valant pour toute entrée"
     :le "2026-12-23"
     :avis {:verdict :accord
-           :le "2026-12-26"
+           :le "2026-12-28"
            :lu "07c77469a639"}
     :raison
     "Tout ce qui vaut pour n'importe quelle entrée est testé sur des entrées générées : règles du domaine, exigences générales et allers-retours"
