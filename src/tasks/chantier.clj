@@ -108,13 +108,12 @@
 (defn read-state
   "What the project in `dir` has to deliver to its branch `target`: `{:work}`, its commits, and `:out`, why this command
   does not deliver it, or `:dirty?`."
-  [dir target site?]
-  (cond
-    site? {:out "static site: `bb la --keep --pins` in its directory, it is tried on the computer"}
-    (not (has-task? dir "la")) {:out "no task `la`, its auto-build is too old"}
-    :else (do (git-lines dir "fetch" "-q" "origin")
-              {:dirty? (boolean (seq (git-lines dir "status" "--porcelain")))
-               :work (git-lines dir "log" "--format=%h %s" (str "origin/" target "..HEAD"))})))
+  [dir target]
+  (if-not (has-task? dir "la")
+    {:out "no task `la`, its auto-build is too old"}
+    (do (git-lines dir "fetch" "-q" "origin")
+        {:dirty? (boolean (seq (git-lines dir "status" "--porcelain")))
+         :work (git-lines dir "log" "--format=%h %s" (str "origin/" target "..HEAD"))})))
 
 (defn blocked-by
   "For each project of `graph` depending, through others or not, on one of `stopped`: that one."
@@ -183,17 +182,18 @@
         graph (delivery-graph (graph-of printers chantier) socle)
         chosen (if (seq only) only (set (keys graph)))
         states (->> chosen
-                    (mapv (fn [r] [r
-                                   (future (read-state (dirs r)
-                                                       (propagate/target-branch config r)
-                                                       (contains? (set (:sites config)) r)))]))
+                    (mapv
+                     (fn [r] [r (future (read-state (dirs r) (propagate/target-branch config r)))]))
                     (into {} (map (fn [[r state]] [r @state]))))
         out (into {} (keep (fn [[r state]] (when-let [why (:out state)] [r why]))) states)
         out (merge out
                    (update-vals (select-keys (blocked-by graph (set (keys out))) chosen)
                                 #(str "waits for " %)))
         ready (set/difference chosen (set (keys out)))
-        order (->> (propagate/layers graph (keys graph))
+        site? (set (:sites config))
+        ;; `bb la` starts a site on the computer until it is stopped: together, after all the others
+        order (->> (concat (map #(remove site? %) (propagate/layers graph (keys graph)))
+                           [(sort (filter site? (keys graph)))])
                    (map #(filter ready %))
                    (remove empty?))
         dirty (sort (filter #(get-in states [% :dirty?]) ready))
@@ -214,52 +214,58 @@
       (do (normalln "Nothing is delivered yet. Once agreed:" (uri-str "bb chantier la --go")) 0)
       (some #{:failed} (doall (map #(run-in printers (dirs %) env "test" []) (apply concat order))))
       (do (errorln "The tests fail on the local clones, nothing is delivered") 1)
-      :else (let [log #(str (fs/path root "target" "chantier" (str % ".log")))
-                  libs (into {} (map (fn [[lib dir]] [(project-name dir) lib])) projects)
-                  _ (title "Delivery")
-                  results (deliver-all!
-                           graph
-                           order
-                           (fn [r]
-                             ;; the socle keeps its pins: without a commit, it has nothing to deliver
-                             (if (and (= r socle) (empty? (get-in states [r :work])))
-                               :delivered
-                               (do (normalln r "- being delivered, followed in" (uri-str (log r)))
-                                   (let [ok? (if (= r socle)
-                                               (la! (dirs r) {} ["--keep"] (log r))
-                                               (la! (dirs r) env ["--keep" "--pins"] (log r)))]
-                                     (if ok?
-                                       (normalln r "- delivered")
-                                       (errorln r "- failed, see" (uri-str (log r))))
-                                     (if ok? :delivered :failed)))))
-                           (fn [repos]
-                             (doseq [r repos
-                                     :when (and (= "main" (propagate/target-branch config r))
-                                                (< 1 (count (propagate/downstream graph r))))]
-                               (fetch-lib! (libs r) (dirs r)))))
-                  by-result (update-vals (group-by val results) #(str/join ", " (sort (map key %))))
-                  applications (filter #(= :delivered (results %)) (keys (:target-branches config)))
-                  sites (filter (set (:sites config)) chosen)
-                  done? (and (empty? only)
-                             (every? #{:delivered} (vals results))
-                             (every? (set sites) (keys out)))]
-              (title "Chantier: what is delivered")
-              (when-let [ok (:delivered by-result)] (normalln "Delivered:" ok))
-              (when-let [failed (:failed by-result)] (errorln "Failed:" failed))
-              (when-let [skipped (:skipped by-result)]
-                (errorln "Not delivered, one they depend on failed:" skipped))
-              (doseq [[r why] (sort out)] (normalln "Not delivered:" r "-" why))
-              (when (seq applications)
-                (normalln "To try on la, then `bb prod` in the directory of each:"
-                          (str/join ", " (sort applications))))
-              (if done?
-                (do (fs/move (fs/path root build-chantier/filename)
-                             (fs/path root closed-file)
-                             {:replace-existing true})
-                    (normalln "The chantier is closed, its file is now" (uri-str closed-file)))
-                (normalln
-                 "The chantier stays open; run again, the command goes on with what is left"))
-              (if (every? #{:delivered} (vals results)) 0 1)))))
+      :else
+      (let
+        [log #(str (fs/path root "target" "chantier" (str % ".log")))
+         libs (into {} (map (fn [[lib dir]] [(project-name dir) lib])) projects)
+         _ (title "Delivery")
+         results
+         (deliver-all!
+          graph
+          order
+          (fn [r]
+            ;; the socle keeps its pins: without a commit, it has nothing to deliver
+            (if (and (= r socle) (empty? (get-in states [r :work])))
+              :delivered
+              (do
+                (normalln r "- being delivered, followed in" (uri-str (log r)))
+                (when (site? r)
+                  (normalln
+                   r
+                   "- opens in the browser once validated: when all sites are tried, press Enter once for each"))
+                (let [ok? (if (= r socle)
+                            (la! (dirs r) {} ["--keep"] (log r))
+                            (la! (dirs r) env ["--keep" "--pins"] (log r)))]
+                  (if ok? (normalln r "- delivered") (errorln r "- failed, see" (uri-str (log r))))
+                  (if ok? :delivered :failed)))))
+          (fn [repos]
+            (doseq [r repos
+                    :when (and (= "main" (propagate/target-branch config r))
+                               (< 1 (count (propagate/downstream graph r))))]
+              (fetch-lib! (libs r) (dirs r)))))
+         by-result (update-vals (group-by val results) #(str/join ", " (sort (map key %))))
+         applications (filter #(= :delivered (results %)) (keys (:target-branches config)))
+         sites (filter #(= :delivered (results %)) (:sites config))
+         done? (and (empty? only) (every? #{:delivered} (vals results)) (empty? out))]
+        (title "Chantier: what is delivered")
+        (when-let [ok (:delivered by-result)] (normalln "Delivered:" ok))
+        (when-let [failed (:failed by-result)] (errorln "Failed:" failed))
+        (when-let [skipped (:skipped by-result)]
+          (errorln "Not delivered, one they depend on failed:" skipped))
+        (doseq [[r why] (sort out)] (normalln "Not delivered:" r "-" why))
+        (when (seq applications)
+          (normalln "To try on la, then `bb prod` in the directory of each:"
+                    (str/join ", " (sort applications))))
+        (when (seq sites)
+          (normalln "Validated, not online yet, once agreed `bb prod` in the directory of each:"
+                    (str/join ", " (sort sites))))
+        (if done?
+          (do (fs/move (fs/path root build-chantier/filename)
+                       (fs/path root closed-file)
+                       {:replace-existing true})
+              (normalln "The chantier is closed, its file is now" (uri-str closed-file)))
+          (normalln "The chantier stays open; run again, the command goes on with what is left"))
+        (if (every? #{:delivered} (vals results)) 0 1)))))
 
 (defn run
   "Runs the task of `cli-args` in the projects of the chantier of the monorepo in `root`, every one even when another has

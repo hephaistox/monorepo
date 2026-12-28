@@ -174,17 +174,19 @@ requirements "Chantier" scoped-to Chantier {
     :: "Chacun se livre lui-même : bb la --keep --pins prend les commits que viennent de livrer les autres
         (auto-build:REQ-SHP-013) et s'essaie sans le local (auto-build:REQ-SHP-014). Le socle passe d'abord, sans changer
         ses épinglages : les contrôles des autres lisent celui qui est publié. Ceux qui ne dépendent pas l'un de l'autre
-        partent ensemble, la sortie de chacun dans target/chantier. Un site statique s'essaie sur le poste : il se livre depuis son dossier"
+        partent ensemble, la sortie de chacun dans target/chantier. Décision d'Anthony Caumond du 2026-12-28 : bb la est
+        lancée partout, sites statiques compris. Elle ouvre un site sur le poste, c'est sa recette, sans le mettre en
+        ligne : les sites partent ensemble, en dernier, pour que rien n'attende leur essai"
     "Quand la livraison du chantier est accordée, le monorepo doit lancer bb la dans le socle, puis dans chaque projet
-     après ceux dont il dépend, sans la lancer dans un site statique ni dans un projet dont une dépendance n'a pas été
-     livrée."
+     après ceux dont il dépend, les sites statiques en dernier, sans la lancer dans un projet dont une dépendance n'a pas
+     été livrée."
     priority must
 
   REQ-CHA-006 "Chantier fermé une fois livré" : event-driven
     depends-on REQ-CHA-005
     source "AC-009-07 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-chantier"
     :: "Oublié, le chantier ferait tester du code local sans qu'on le veuille. Le fichier est renommé, pas supprimé : le
-        rouvrir est un renommage. Les sites statiques, livrés à part, ne le retiennent pas. Relancée après un échec, la commande reprend : un projet déjà livré n'a plus rien à livrer"
+        rouvrir est un renommage. Relancée après un échec, la commande reprend : un projet déjà livré n'a plus rien à livrer"
     "Quand la livraison du chantier se termine, le monorepo doit nommer les projets livrés, ceux qui ont échoué et ceux qui
      ne l'ont pas été, puis, si tous l'ont été, renommer chantier.edn en chantier.closed.edn."
     priority must

@@ -185,19 +185,23 @@
       (is (= 0 code))
       (is (empty? ran))
       (is (str/includes? printed "Work of app"))
-      (is (str/includes? printed "Not delivered: site - static site"))
+      (is (str/includes? printed "Work of site"))
+      (is (not (str/includes? printed "Not delivered")))
       (is (str/includes? printed "bb chantier la --go"))
       (is (open? root))))
   (testing
-    "REQ-CHA-005, REQ-CHA-006: all tested, then the socle, then each after those it depends on, by its own `bb la`; the chantier closed, a site left to its directory"
+    "REQ-CHA-005, REQ-CHA-006: all tested, then the socle, then each after those it depends on, by its own `bb la`, the static sites the last; the chantier closed"
     (let [root (delivering-monorepo {:site? true})
           {:keys [code printed ran fetched]
            :as res}
           (la root "la" "--go")]
       (is (= 0 code) printed)
       (is (= ["test" "test" "test" "test"] (map #(first (str/split % #" ")) (take 4 ran))))
+      (is (= 5 (count (filter #(str/starts-with? % "test ") ran))))
       (is (= ["socle" "auto_core"] (take 2 (delivered res))))
-      (is (= #{"app" "other"} (set (drop 2 (delivered res)))))
+      (is (= #{"app" "other"} (set (take 2 (drop 2 (delivered res))))))
+      (is (= "la site --keep --pins" (last ran)) "nothing waits for its trial")
+      (is (str/includes? printed "once agreed `bb prod` in the directory of each: site"))
       (is (some #{"la socle --keep"} ran) "the socle keeps its pins")
       (is (some #{"la app --keep --pins"} ran))
       (is (= ["socle" "auto-core"] fetched) "those others pin, before they do")
@@ -218,6 +222,13 @@
       (is (= 1 code))
       (is (= ["socle" "auto_core"] (delivered res)))
       (is (str/includes? printed "Not delivered, one they depend on failed: app, other"))
+      (is (open? root))))
+  (testing "REQ-CHA-005, REQ-CHA-006: a static site that fails keeps the chantier open"
+    (let [root (delivering-monorepo {:site? true
+                                     :failing "site"})
+          {:keys [code printed]} (la root "la" "--go")]
+      (is (= 1 code))
+      (is (str/includes? printed "Failed: site"))
       (is (open? root))))
   (testing "REQ-CHA-005: a project without `la` holds back those depending on it only"
     (let [root (delivering-monorepo {:old? true})
