@@ -14,6 +14,12 @@ Règles :
   `commit --amend`, `rebase`, `reset`, `cherry-pick`, `stash`…). Pousser le résultat passe par `bb`.
 - Cloner avec une clé ssh, jamais en https, clones temporaires compris.
 - Une modification du comportement d'une tâche met à jour ses exigences, ses tests et le README.
+- Les avis de l'utilisateur sur les règles et les choix des projets sont donnés dans la page « Règles du socle par
+  projet », https://claude.ai/artifact/WB9Xvf3VztHr21wvCpopQX, qui n'écrit rien dans les dépôts. Avant de travailler
+  sur une règle, et juste avant de demander un accord ou une relecture : lire ces avis (collections `decisions` et
+  `propres/<projet>/avis`), les recopier avec `bb decisions --apply <fichier>`, commiter les seuls avis. Un accord donné
+  sur un texte inchangé ne se redemande pas. « never reviewed », dans `bb tidy`, dit seulement qu'aucun avis n'est
+  recopié.
 - Livrer ici : `bb la -m "…"`, qui lance `bb bp`, puis une branche, et `main` une fois sa
   chaîne verte (REQ-LVR-001).
 
