@@ -3,6 +3,7 @@
   (:require
    [auto-build.echo.base :as echo]
    [babashka.fs          :as fs]
+   [babashka.process     :as p]
    [clojure.string       :as str]
    [clojure.test         :refer [deftest is testing]]
    [tasks.chantier       :as sut]))
@@ -51,6 +52,7 @@
   (let [printed (atom [])
         print! (fn [& texts] (swap! printed conj (str/join " " texts)) nil)
         code (sut/run {:title print!
+                       :subtitle print!
                        :normalln print!
                        :errorln print!
                        :uri-str echo/uri-str}
@@ -85,8 +87,160 @@
             [[1 "No `chantier.edn`" nil ["hello"]]
              [2 "Which task?" content []]
              [2 "Not in the chantier: agora" content ["--only" "agora" "hello"]]
-             [2 "publishes" content ["la"]]]
+             [2 "publishes" content ["prod"]]
+             [2 "--go" content ["la" "-m" "M"]]]
             :let [res (apply run (monorepo false content) args)]]
       (is (= code (:code res)))
       (is (str/includes? (:printed res) message))
       (is (empty? (:ran res))))))
+
+(defn- git
+  [dir & args]
+  (apply p/shell
+         {:dir dir
+          :out :string
+          :err :string}
+         "git"
+         args))
+
+(defn- delivering-monorepo
+  "A monorepo of git projects, each with its remote and one commit to deliver: `app` depends on `auto_core` and on
+  `old`, that has no task `la`, only when `old?`; `other` on `auto_core`; `site` is a static site. The task `la` writes in
+  `ran` its project and its arguments, and fails in `failing`; so does `test`, that fails in `red`."
+  [{:keys [old? failing red site?]}]
+  (let [root (str (fs/canonicalize (fs/create-temp-dir)))
+        project (fn [n deps la?]
+                  (let [dir (str (fs/path root n))
+                        remote (str (fs/path root "remotes" n))
+                        told (fn [task fails?]
+                               (list 'do
+                                     (list 'spit
+                                           "../ran" (list
+                                                     'str
+                                                     (str task " " n " ")
+                                                     '(clojure.string/join " " *command-line-args*)
+                                                     "\n")
+                                           :append true)
+                                     (when fails? '(System/exit 1))))]
+                    (fs/create-dirs dir)
+                    (fs/create-dirs remote)
+                    (git remote "init" "-q" "--bare" "-b" "main")
+                    (git dir "init" "-q" "-b" "main")
+                    (git dir "config" "user.name" "t")
+                    (git dir "config" "user.email" "t@t")
+                    (git dir "remote" "add" "origin" remote)
+                    (git dir "commit" "-q" "--allow-empty" "-m" "init")
+                    (git dir "push" "-q" "origin" "main")
+                    (spit (str (fs/path dir "deps.edn"))
+                          (pr-str {:deps (into {}
+                                               (for [d deps]
+                                                 [(lib d)
+                                                  {:git/sha "abc"
+                                                   :hephaistox/dir
+                                                   (str "../" (str/replace d "-" "_"))}]))}))
+                    (spit (str (fs/path dir "bb.edn"))
+                          (pr-str {:tasks (cond-> {'test (told "test" (= n red))}
+                                            la? (assoc 'la (told "la" (= n failing))))}))
+                    (git dir "add" "-A")
+                    (git dir "commit" "-q" "-m" (str "Work of " n))))]
+    (project "auto_core" [] true)
+    (project "app"
+             (cond-> ["auto-core"]
+               old? (conj "old"))
+             true)
+    (project "other" ["auto-core"] true)
+    (project "socle" [] true)
+    (when old? (project "old" [] false))
+    (when site? (project "site" ["auto-core"] true))
+    (fs/create-dirs (fs/path root "resources"))
+    (spit (str (fs/path root "resources" "propagate.edn")) (pr-str {:sites ["site"]}))
+    (spit (str (fs/path root "chantier.edn"))
+          (pr-str {:projects (cond-> {(lib "app") "app"
+                                      (lib "auto-core") "auto_core"
+                                      (lib "other") "other"
+                                      (lib "socle") "socle"}
+                               old? (assoc (lib "old") "old")
+                               site? (assoc (lib "site") "site"))
+                   :socle "socle"}))
+    root))
+
+(defn- la
+  "[[run]] of `bb chantier la`, with what was downloaded, in `:fetched`."
+  [root & args]
+  (let [fetched (atom [])]
+    (with-redefs [sut/fetch-lib! (fn [l _] (swap! fetched conj (name l)))]
+      (assoc (apply run root (concat args)) :fetched @fetched))))
+
+(defn- delivered
+  "The projects whose task `la` ran, in order."
+  [{:keys [ran]}]
+  (keep #(second (re-find #"^la (\S+)" %)) ran))
+
+(def ^:private open? #(fs/exists? (fs/path % "chantier.edn")))
+
+(deftest la-test
+  (testing "REQ-CHA-004: what would be delivered is told, nothing runs before the agreement"
+    (let [root (delivering-monorepo {:site? true})
+          {:keys [code printed ran]} (la root "la")]
+      (is (= 0 code))
+      (is (empty? ran))
+      (is (str/includes? printed "Work of app"))
+      (is (str/includes? printed "Not delivered: site - static site"))
+      (is (str/includes? printed "bb chantier la --go"))
+      (is (open? root))))
+  (testing
+    "REQ-CHA-005, REQ-CHA-006: all tested, then the socle, then each after those it depends on, by its own `bb la`; the chantier closed, a site left to its directory"
+    (let [root (delivering-monorepo {:site? true})
+          {:keys [code printed ran fetched]
+           :as res}
+          (la root "la" "--go")]
+      (is (= 0 code) printed)
+      (is (= ["test" "test" "test" "test"] (map #(first (str/split % #" ")) (take 4 ran))))
+      (is (= ["socle" "auto_core"] (take 2 (delivered res))))
+      (is (= #{"app" "other"} (set (drop 2 (delivered res)))))
+      (is (some #{"la socle --keep"} ran) "the socle keeps its pins")
+      (is (some #{"la app --keep --pins"} ran))
+      (is (= ["socle" "auto-core"] fetched) "those others pin, before they do")
+      (is (not (open? root)))
+      (is (fs/exists? (fs/path root "chantier.closed.edn")))))
+  (testing "REQ-CHA-005: a socle without a commit is not delivered"
+    (let [root (delivering-monorepo {})]
+      (git (str (fs/path root "socle")) "push" "-q" "origin" "main")
+      (is (= #{"auto_core" "app" "other"} (set (delivered (la root "la" "--go"))))))))
+
+(deftest la-stopped-test
+  (testing
+    "REQ-CHA-005: those depending on a failure are not delivered, the others are, the chantier stays open"
+    (let [root (delivering-monorepo {:failing "auto_core"})
+          {:keys [code printed]
+           :as res}
+          (la root "la" "--go")]
+      (is (= 1 code))
+      (is (= ["socle" "auto_core"] (delivered res)))
+      (is (str/includes? printed "Not delivered, one they depend on failed: app, other"))
+      (is (open? root))))
+  (testing "REQ-CHA-005: a project without `la` holds back those depending on it only"
+    (let [root (delivering-monorepo {:old? true})
+          {:keys [code printed]
+           :as res}
+          (la root "la" "--go")]
+      (is (= 0 code))
+      (is (= ["socle" "auto_core" "other"] (delivered res)))
+      (is (str/includes? printed "Not delivered: app - waits for old"))
+      (is (open? root))))
+  (testing "REQ-CHA-004: nothing is delivered with a change not committed, or a test that fails"
+    (let [root (delivering-monorepo {})]
+      (spit (str (fs/path root "app" "new.txt")) "")
+      (let [{:keys [code printed ran]} (la root "la" "--go")]
+        (is (= 1 code))
+        (is (empty? ran))
+        (is (str/includes? printed "Changes not committed, nothing is delivered: app"))))
+    (let [res (la (delivering-monorepo {:red "other"}) "la" "--go")]
+      (is (= 1 (:code res)))
+      (is (empty? (delivered res)))))
+  (testing "REQ-CHA-006: some projects only, the chantier stays open"
+    (let [root (delivering-monorepo {})
+          res (la root "--only" "auto_core" "la" "--go")]
+      (is (= 0 (:code res)))
+      (is (= ["auto_core"] (delivered res)))
+      (is (open? root)))))

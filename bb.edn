@@ -11,7 +11,7 @@
       :task (do (shell "bb format") (shell "bb lint") (shell "bb test"))}
   chantier
   {:doc
-   "Run a task in every project of the chantier, those chantier.edn declares, on their local clones, auto-build included: `bb chantier test`; --only <project> in this one only"
+   "Run a task in every project of the chantier, those chantier.edn declares, on their local clones, auto-build included: `bb chantier test`; --only <project> in this one only. `bb chantier la` shows what each would deliver, `bb chantier la --go` delivers it, each by its own `bb la`, after those it depends on"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.chantier :as tc]]
    :task (System/exit (tc/run level1-header "." *command-line-args*))}
   copy

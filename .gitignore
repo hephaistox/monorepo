@@ -12,3 +12,4 @@ backups
 .cpcache
 target
 chantier.edn
+chantier.closed.edn

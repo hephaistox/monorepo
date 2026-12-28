@@ -153,9 +153,40 @@ requirements "Chantier" scoped-to Chantier {
   REQ-CHA-003 "Rien de lancé à tort" : unwanted
     depends-on REQ-CHA-001
     source "AC-009-04 ; monorepo#30 ; code : src/tasks/chantier.clj:delivering"
-    :: "Publier se fait projet par projet, dans l'ordre des dépendances, sur des commits que la chaîne valide sans le local"
-    "Si la racine n'a pas de chantier.edn, si la tâche manque ou publie, ou si un projet demandé n'est pas dans le
-     chantier, alors le monorepo doit le dire et ne rien lancer."
+    :: "La production se décide projet par projet, depuis son dossier. Livrer a sa propre commande (REQ-CHA-004)"
+    "Si la racine n'a pas de chantier.edn, si la tâche manque, met en production ou propage, ou si un projet demandé
+     n'est pas dans le chantier, alors le monorepo doit le dire et ne rien lancer."
+    priority must
+
+  REQ-CHA-004 "Livraison du chantier annoncée" : event-driven
+    depends-on REQ-CHA-001
+    source "AC-009-05 ; monorepo#30 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:deliver-chantier"
+    :: "Une commande livre dans une dizaine de dépôts : on voit ce qui part avant de donner son accord, --go. Ce qui n'est
+        pas commité ne partirait pas, et tout ce qui part a été essayé ensemble"
+    "Quand on demande la livraison du chantier, le monorepo doit afficher les commits que chaque projet livrerait, dans
+     l'ordre, et ceux qui ne le seraient pas avec la raison ; il ne doit rien livrer sans accord, ni si un projet à livrer
+     a des modifications non commitées ou un test qui échoue sur les clones locaux."
+    priority must
+
+  REQ-CHA-005 "Projets livrés dans l'ordre" : event-driven
+    depends-on REQ-CHA-004, REQ-OTL-007
+    source "AC-009-05, AC-009-06 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-all!"
+    :: "Chacun se livre lui-même : bb la --keep --pins prend les commits que viennent de livrer les autres
+        (auto-build:REQ-SHP-013) et s'essaie sans le local (auto-build:REQ-SHP-014). Le socle passe d'abord, sans changer
+        ses épinglages : les contrôles des autres lisent celui qui est publié. Ceux qui ne dépendent pas l'un de l'autre
+        partent ensemble, la sortie de chacun dans target/chantier. Un site statique s'essaie sur le poste : il se livre depuis son dossier"
+    "Quand la livraison du chantier est accordée, le monorepo doit lancer bb la dans le socle, puis dans chaque projet
+     après ceux dont il dépend, sans la lancer dans un site statique ni dans un projet dont une dépendance n'a pas été
+     livrée."
+    priority must
+
+  REQ-CHA-006 "Chantier fermé une fois livré" : event-driven
+    depends-on REQ-CHA-005
+    source "AC-009-07 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-chantier"
+    :: "Oublié, le chantier ferait tester du code local sans qu'on le veuille. Le fichier est renommé, pas supprimé : le
+        rouvrir est un renommage. Les sites statiques, livrés à part, ne le retiennent pas. Relancée après un échec, la commande reprend : un projet déjà livré n'a plus rien à livrer"
+    "Quand la livraison du chantier se termine, le monorepo doit nommer les projets livrés, ceux qui ont échoué et ceux qui
+     ne l'ont pas été, puis, si tous l'ont été, renommer chantier.edn en chantier.closed.edn."
     priority must
 }
 
