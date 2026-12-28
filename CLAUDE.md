@@ -17,6 +17,16 @@ Règles :
 - Livrer ici : `bb la -m "…"`, qui lance `bb bp`, puis une branche, et `main` une fois sa
   chaîne verte (REQ-LVR-001).
 
+Si `chantier.edn` existe à la racine, un chantier est en cours (README, « Several projects developed together ») :
+- Travailler dans les clones de ce dossier, pas dans une copie ailleurs : hors d'ici, `chantier.edn` n'est pas trouvé et
+  tout revient de GitHub.
+- Tester depuis la racine, `bb chantier --only <projet> test`, ou `bb chantier test` pour tous ; la ligne
+  « Chantier mode » dit ce qui est pris en local.
+- Commiter en local. Ni `bb la`, ni `bb prod`, ni `bb propagate` sans demande explicite de l'utilisateur.
+- Ne rien épingler pour essayer : ni `bb pins-local`, ni `bb pins-latest`.
+- D'autres sessions travaillent dans les mêmes clones : lire `git status` avant de modifier, ne pas toucher au travail
+  des autres, ne commiter que ses propres fichiers.
+
 Pièges :
 - `bb pins-local` et `bb pins-latest` réécrivent tout le fichier ; `bb format` dans le projet ramène le diff aux épinglages.
 - zprint échoue dans un dossier sans `.zprintrc` au-dessus de lui.
