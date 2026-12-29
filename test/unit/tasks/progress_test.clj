@@ -1,6 +1,7 @@
 (ns tasks.progress-test
   "Where the projects are on their way to production, from what git and GitHub say."
   (:require
+   [clojure.string]
    [clojure.test   :refer [deftest is testing]]
    [tasks.progress :as sut]))
 
@@ -188,6 +189,48 @@
                   :ahead 0}
                  {:version nil
                   :ahead 0}])))))
+
+(deftest links-test
+  (let [gh "https://github.com/hephaistox/app"
+        app (assoc base :name "app" :address "https://app.fr" :la-address "https://la.app")
+        by-column (fn [state] (zipmap (into ["project"] (rest sut/columns)) (sut/links state)))]
+    (testing
+      "REQ-VUE-004 each cell has its link, the trial environment and production to their site"
+      (let [urls (by-column (assoc app :prod {:state :ok}))]
+        (is (= [gh (str gh "/commit/0123456789") nil "https://la.app" "https://app.fr"]
+               (map urls ["project" "commit" "here" "la" "prod"])))
+        (is (= (count sut/columns) (count (sut/links app)) (inc (count (sut/cells app)))))))
+    (testing "REQ-VUE-004 what waits leads to its commits, a version to its tag"
+      (is (= (str gh "/compare/main...la") (get (by-column app) "prod")))
+      (is (= (str gh "/releases/tag/1.0.0")
+             (get (by-column (assoc app :kind :library :version "1.0.0")) "prod"))))
+    (testing "REQ-VUE-004 what failed leads to its last run"
+      (is (= "u2"
+             (get (by-column (assoc app
+                                    :checks {:state :failed
+                                             :names ["Audit"]}
+                                    :runs [{:workflowName "Audit"
+                                            :createdAt at-2
+                                            :url "u2"}
+                                           {:workflowName "Audit"
+                                            :createdAt at-1
+                                            :url "u1"}
+                                           {:workflowName "Links"
+                                            :createdAt at-2
+                                            :url "u3"}]))
+                  "checks"))))
+    (testing "REQ-VUE-004 a project that can't be read leads to its page"
+      (is (= [gh]
+             (sut/links {:name "app"
+                         :error "no"}))))))
+
+(deftest linked-table-test
+  (testing "REQ-VUE-004 the links do not move the columns, an empty cell has none"
+    (let [rows [["-" "" "x"] ["bcd" "y" "z"]]
+          lines (sut/table rows [["u1" "u2" nil] nil])]
+      (is (= "\u001b]8;;u1\u001b\\-\u001b]8;;\u001b\\       x" (first lines)))
+      (is (= (sut/table rows)
+             (map #(clojure.string/replace % #"\u001b]8;;[^\u001b]*\u001b\\" "") lines))))))
 
 (deftest colored-test
   (testing "REQ-VUE-004 what runs stands out, its time with it"

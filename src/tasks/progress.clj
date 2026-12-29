@@ -136,6 +136,39 @@
        (zero? ahead) "-"
        :else (str ahead " waiting"))]))
 
+(defn- run-url
+  "The page of the last run, among `runs`, of a workflow the `step` names: one that failed or runs."
+  [{:keys [names]} runs]
+  (->> runs
+       (filter #(some #{(:workflowName %)} names))
+       (sort-by :createdAt)
+       last
+       :url))
+
+(defn links
+  "Where each of the [[cells]] leads, `nil` for nowhere, after the page of the project itself: the page of GitHub on the
+  step, the run itself when it failed or runs, then the trial environment, `:la-address`, and production, `:address`. What
+  waits for production leads to its commits, a version to its tag."
+  [{:keys
+    [name error kind sha target checks others arrived? prod version ahead runs address la-address]}]
+  (let [repo (str "https://github.com/hephaistox/" name)
+        commit (str repo "/commit/" sha)]
+    (if error
+      [repo]
+      [repo
+       commit
+       nil
+       (str repo "/commits/" (if arrived? target sha))
+       (or (run-url checks runs) (str commit "/checks"))
+       (str repo "/tree/" target)
+       (or (run-url others runs) (str repo "/actions"))
+       la-address
+       (cond
+         version (str repo "/releases/tag/" version)
+         (= :library kind) nil
+         (or prod (zero? ahead) (= :site kind)) address
+         :else (str repo "/compare/main..." target))])))
+
 (defn notes
   "What the line of a project does not say: the checks and actions that failed or run, and how its clone is."
   [{:keys [error checks others la prod dirty? branch target pushed]}]
@@ -163,15 +196,26 @@
            #"▶( \d\d:\d\d)?" "1;30;43"
            #"✗" "1;31"}))
 
+(defn- linked
+  "`text` leading to `url` when clicked, in a terminal that knows these links (OSC 8); the others show the text alone."
+  [text url]
+  (if (or (nil? url) (= "" text)) text (str "\u001b]8;;" url "\u001b\\" text "\u001b]8;;\u001b\\")))
+
 (defn table
-  "The lines of `rows`, their cells aligned."
-  [rows]
+  "The lines of `rows`, their cells aligned; `urls`, a list by row, says where each cell leads."
+  [rows & [urls]]
   (let [size (apply max (map count rows))
         rows (map #(take size (concat % (repeat ""))) rows)
         widths (apply map (fn [& column] (apply max (map count column))) rows)]
-    (for [row rows]
-      (str/trimr
-       (str/join "  " (map (fn [cell w] (format (str "%-" (max 1 w) "s") cell)) row widths))))))
+    (for [[row row-urls] (map vector rows (concat urls (repeat nil)))]
+      (str/trimr (str/join "  "
+                           (map (fn [cell w url]
+                                  ;; the spaces of the alignment stay out of the link
+                                  (str (linked cell url)
+                                       (str/join (repeat (- (max 1 w) (count cell)) " "))))
+                                row
+                                widths
+                                (concat row-urls (repeat nil))))))))
 
 (defn- sh
   [dir & args]
@@ -309,7 +353,7 @@
        (catch Exception _ nil)))
 
 (defn- clever-apps
-  "The ids of the Clever applications of the project in `dir`, `{:la :prod}`: the trial one by its address, in its
+  "The Clever applications of the project in `dir`, `{:la :prod}` their ids and `:address` the one of the trial one: the trial one by its address, in its
   `bb.edn` or on GitHub, production by its name. No id is written in a repository."
   [dir]
   (once [:apps dir]
@@ -323,7 +367,8 @@
                           (fn [] (mapcat :applications (clever dir "applications" "list"))))
                by-id (into {} (map (juxt :app_id :name)) apps)
                by-name (into {} (map (juxt :name :app_id)) apps)]
-           {:la la
+           {:address address
+            :la la
             :prod (by-name (production-name (by-id la)))})))
 
 (def ^:private seen-running
@@ -349,7 +394,7 @@
   "The state of the project in `dir`, whose commit here is `head`, as [[cells]] takes it, or its `:error`, from what
   GitHub answered on it, see [[answers]]."
   [dir
-   {:keys [kind target checks head]}
+   {:keys [kind target checks head name address]}
    {:keys [branches tags error]
     runs-of :runs}]
   (try
@@ -371,6 +416,10 @@
           activity #(when % (clever dir "activity" "--app" %))]
       (merge
        {:kind kind
+        :name name
+        :address address
+        :la-address (:address apps)
+        :runs runs
         :target target
         :sha sha
         ;; pushed, they are the work followed
@@ -405,7 +454,9 @@
                                   (not= "completed" (:status deploy)) :running
                                   (= "success" (:conclusion deploy)) :ok
                                   :else :failed)})})))
-    (catch Exception e {:error (ex-message e)})))
+    (catch Exception e
+      {:name name
+       :error (ex-message e)})))
 
 (def refresh-ms
   "Between two readings: each asks GitHub one question, see [[question]], that answers 5000 an hour."
@@ -446,6 +497,7 @@
                                :head (sh dir "git" "rev-parse" "HEAD")
                                :kind (kind-of config repo)
                                :target (propagate/target-branch config repo)
+                               :address (get-in config [:addresses repo])
                                :checks (get-in config [:checks repo] [ship/validation])}))
                       doall)]
     (->> (ask root projects)
@@ -468,13 +520,14 @@
     (when live? (normalln "Reading GitHub…"))
     (loop []
       (let [states (read-all root #(ordered (dependencies printers root %) %))
-            rows (cons columns (map (fn [[repo state]] (into [repo] (cells state))) states))]
+            rows (cons columns (map (fn [[repo state]] (into [repo] (cells state))) states))
+            urls (when live? (cons nil (map (comp links second) states)))]
         ;; the screen is cleared once all is read: the former table stays meanwhile
         (when live? (print "\u001b[2J\u001b[H"))
         (title "Where the projects are, at"
                (.format (java.time.LocalTime/now)
                         (java.time.format.DateTimeFormatter/ofPattern "HH:mm:ss")))
-        (run! println (map (if live? colored identity) (table rows)))
+        (run! println (map (if live? colored identity) (table rows urls)))
         (println (str "\n" (if live? (colored legend) legend)))
         (doseq [[repo state] states
                 :let [told (notes state)]

@@ -4,9 +4,16 @@
 ;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
 ;; applications: they receive them on `la`, by a pull request; `bb prod` then moves their `main`.
 ;; :sites - the static sites: checked by GitHub then started on the computer; `bb prod`, in their directory, puts them online.
+;; :addresses - what production serves, for the links of `bb progress`: the address of the trial environment is read in the
+;; project.
 ;; :checks - the checks of each project that succeed on its branch before the target one moves, for `bb progress`: `bb la`
 ;; reads them in the `bb.edn` of the project.
-{:checks {"agora" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+{:addresses {"agora" "https://caumond.fr"
+             "box63" "https://box63.fr"
+             "escaliers-blues" "https://escaliers-blues.fr"
+             "himalaya" "https://himalaya-vichy.fr"
+             "landing" "https://hephaistox.fr"}
+ :checks {"agora" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "auto-network-design" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "auto_build" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "auto_core" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
