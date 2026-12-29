@@ -120,7 +120,9 @@
    {:titre "Bibliothèques de l'organisation d'abord"
     :statut :sans-objet
     :le "2026-12-24"
-    :avis {:verdict :accord, :le "2026-12-29", :lu "514f8fdf8721"}
+    :avis {:verdict :accord
+           :le "2026-12-29"
+           :lu "514f8fdf8721"}
     :detail
     "Le monorepo ne dépend d'aucun projet de l'organisation : il n'a pas de deps.edn ; auto-build, dans bb.edn, est l'outillage de ses tâches et de sa chaîne"
     :raison
@@ -245,7 +247,9 @@
     :preuve
     "specs/socle.edn n'adopte que socle_depot.sysreq : projet utilisé depuis son dépôt, livré par l'arrivée d'un commit sur main, essayé sur sa branche (REQ-LVR-001) ; relecture du 2026-12-26 : aucune exigence sans objet faute de livraison"
     :le "2026-12-26"
-    :avis {:verdict :accord, :le "2026-12-29", :lu "5ae656e233bd"}
+    :avis {:verdict :accord
+           :le "2026-12-29"
+           :lu "5ae656e233bd"}
     :raison
     "Bibliothèque ou outil : livrer, c'est amener un commit vérifié sur main, sa branche d'intégration ; il s'essaie sur sa branche"
     :lu "1cb4ed8643c8"}
@@ -338,10 +342,13 @@
     :statut :tenue
     :preuve
     "Règle écrite pour toute l'organisation dans les consignes du monorepo, suivie dans chaque projet ; main est la branche par défaut du dépôt, celle dont GitHub lit ce mot-clé"
+    :le "2026-12-29"
+    :avis {:verdict :accord
+           :le "2026-12-29"
+           :lu "944db0d48dbb"}
     :raison
     "Le commit qui termine une issue la nomme par « Closes », et sa livraison sur la branche d'intégration la ferme"
-    :le "2026-12-29"
-    :lu "9b9999c12720" :avis {:verdict :accord, :le "2026-12-29", :lu "944db0d48dbb"}}
+    :lu "9b9999c12720"}
    "REQ-EXP-002"
    {:titre "Licence des ressources livrées"
     :statut :tenue
@@ -478,7 +485,9 @@
     :preuve
     "bb deps (bb.edn) met à jour auto-build et les outils, lancé par .github/workflows/dependencies.yml, qui le propose par une pull request (la 20, le 2026-12-24) ; .github/dependabot.yml, les étapes tierces"
     :le "2026-12-26"
-    :avis {:verdict :accord, :le "2026-12-29", :lu "139a950915d7"}
+    :avis {:verdict :accord
+           :le "2026-12-29"
+           :lu "139a950915d7"}
     :raison
     "La chaîne lance bb deps, qui passe chaque dépendance et chaque outil à sa dernière version admise, et les dépendances internes au dernier commit de leur main ; Dependabot fait de même pour npm et les étapes tierces"
     :lu "5a3e419f741d"}
