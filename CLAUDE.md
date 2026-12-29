@@ -20,6 +20,8 @@ Règles :
   `propres/<projet>/avis`), les recopier avec `bb decisions --apply <fichier>`, commiter les seuls avis. Un accord donné
   sur un texte inchangé ne se redemande pas. « never reviewed », dans `bb tidy`, dit seulement qu'aucun avis n'est
   recopié.
+- Un commit qui termine une issue finit par « Closes #12 », une ligne par issue : sa livraison la ferme
+  (socle:REQ-DPT-019). Une issue traitée en partie est citée sans ce mot.
 - Livrer ici : `bb la -m "…"`, qui lance `bb bp`, puis une branche, et `main` une fois sa
   chaîne verte (REQ-LVR-001).
 
