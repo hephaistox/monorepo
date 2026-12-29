@@ -86,11 +86,57 @@
   (testing "REQ-VUE-004 production is found by the name of the trial environment"
     (is (= ["app" nil nil] (map sut/production-name ["app-la" "app" nil])))))
 
-(deftest parse-refs-test
-  (testing "REQ-VUE-004 a tag names its commit"
-    (is (= {"refs/heads/main" "a"
-            "refs/tags/1.0.0" "c"}
-           (sut/parse-refs "a\trefs/heads/main\nb\trefs/tags/1.0.0\nc\trefs/tags/1.0.0^{}")))))
+(deftest question-test
+  (testing "REQ-VUE-004 one question for all the projects"
+    (let [q (sut/question [{:name "a"
+                            :head "h1"}
+                           {:name "b"
+                            :head "h2"}])]
+      (is (= ["p0:repository(owner:\"hephaistox\",name:\"a\")"
+              "p1:repository(owner:\"hephaistox\",name:\"b\")"]
+             (re-seq #"p\d:repository\([^)]*\)" q)))
+      (is (= ["h1" "h2"] (map second (re-seq #"object\(oid:\"([^\"]+)\"" q))))
+      (is (= (count (filter #{\{} q)) (count (filter #{\}} q)))))))
+
+(deftest answers-test
+  (let [suite {:status "COMPLETED"
+               :conclusion "SUCCESS"
+               :branch {:name "main"}
+               :workflowRun {:url "u"
+                             :event "push"
+                             :createdAt at-1
+                             :updatedAt at-2
+                             :workflow {:name "A"}}}
+        commit (fn [sha & suites]
+                 {:oid sha
+                  :checkSuites {:nodes suites}})
+        answer {:data {:p0 {:main {:target (commit "m" suite {:status "QUEUED"})}
+                            :la nil
+                            :head (commit "h" (assoc suite :status "IN_PROGRESS" :conclusion nil))
+                            :tags {:nodes [{:name "1.0.0"
+                                            :target {:oid "t"
+                                                     :target {:oid "c"}}}
+                                           {:name "0.9.0"
+                                            :target {:oid "d"}}]}}
+                       :p1 nil}
+                :errors [{:path ["p1"]
+                          :message "not found"}]}
+        [a b] (sut/answers [{:name "a"} {:name "b"}] answer)]
+    (testing "REQ-VUE-004 the branches, the tags on the commit they name, the workflows by commit"
+      (is (= {"main" "m"} (:branches a)))
+      (is (= {"1.0.0" "c"
+              "0.9.0" "d"}
+             (:tags a)))
+      (is (= {:state :ok
+              :at at-2}
+             (sut/step ["A"] (get-in a [:runs "m"]))))
+      (is (= 1 (count (get-in a [:runs "m"]))) "the check of another tool is not a workflow")
+      (is (= {:state :running
+              :names ["A"]}
+             (sut/step ["A"] (get-in a [:runs "h"])))))
+    (testing "REQ-VUE-004 a project not found, or GitHub not answering, is told"
+      (is (= {:error "not found"} b))
+      (is (= [{:error "rate limit"}] (sut/answers [{:name "a"}] {:message "rate limit"}))))))
 
 (def ^:private base
   {:kind :application

@@ -207,25 +207,100 @@
                        (sh dir "gh" "api" (str "repos/{owner}/{repo}/compare/" from "..." to))
                        true)))))
 
-(defn parse-refs
-  "`{ref sha}` from what `git ls-remote` prints, an annotated tag on the commit it names."
-  [text]
-  (into (sorted-map)
-        (for [l (str/split-lines text)
-              :let [[sha ref] (str/split l #"\s+")]
-              :when ref]
-          [(str/replace ref #"\^\{\}$" "") sha])))
+(defn- repo-name
+  "The name on GitHub of the project in `dir`."
+  [dir]
+  (once [:name dir]
+        #(second (re-find #"([^/:]+?)(?:\.git)?$" (sh dir "git" "remote" "get-url" "origin")))))
 
-(defn- runs-of
-  [dir sha]
-  (json/parse-string (sh dir
-                         "gh"
-                         "run" "list"
-                         "--commit" sha
-                         "--limit" "100"
-                         "--json"
-                         "workflowName,status,conclusion,url,createdAt,updatedAt,event,headBranch")
-                     true))
+(def ^:private commit-runs
+  "The part of the question asking the workflows of a commit."
+  (str "... on Commit{oid checkSuites(first:100){nodes{status conclusion branch{name} "
+       "workflowRun{url event createdAt updatedAt workflow{name}}}}}"))
+
+(defn question
+  "The one GraphQL question on all the `projects`, `{:name :head}`: their branches, tags and the workflows of the last
+  commit of each branch and of `:head`, the commit here. GitHub counts it as one, whatever their number, and apart from the
+  requests of the deliveries."
+  [projects]
+  (str "{"
+       (str/join
+        " "
+        (map-indexed
+         (fn [i {:keys [name head]}]
+           (str "p"
+                i
+                ":repository(owner:\"hephaistox\",name:"
+                (json/generate-string name)
+                "){"
+                (str/join
+                 " "
+                 (for [b ["main" "la"]]
+                   (str b ":ref(qualifiedName:\"refs/heads/" b "\"){target{" commit-runs "}}")))
+                " head:object(oid:"
+                (json/generate-string head)
+                "){"
+                commit-runs
+                "} tags:refs(refPrefix:\"refs/tags/\",first:100,"
+                "orderBy:{field:TAG_COMMIT_DATE,direction:DESC})"
+                "{nodes{name target{oid ... on Tag{target{oid}}}}}}"))
+         projects))
+       "}"))
+
+(defn- runs-in
+  "The workflows of a `commit` of the answer, as [[step]] takes them; the checks of other tools are left out."
+  [commit]
+  (for [{:keys [status conclusion branch workflowRun]} (get-in commit [:checkSuites :nodes])
+        :when workflowRun]
+    (merge (select-keys workflowRun [:url :event :createdAt :updatedAt])
+           {:workflowName (get-in workflowRun [:workflow :name])
+            :status (some-> status
+                            str/lower-case)
+            :conclusion (some-> conclusion
+                                str/lower-case)
+            :headBranch (:name branch)})))
+
+(defn answers
+  "What `answer`, to the [[question]] on `projects`, says of each, in order: `{:branches {name sha} :tags {name sha} :runs
+  {sha runs}}`, or its `:error`: a project GitHub does not find does not hide the others."
+  [projects {:keys [data errors message]}]
+  (map-indexed (fn [i _]
+                 (let [k (str "p" i)
+                       {:keys [main la head tags]
+                        :as found}
+                       (get data (keyword k))
+                       commits (remove nil? [(:target main) (:target la) head])]
+                   (if found
+                     {:branches (into {}
+                                      (for [[b {:keys [target]}] {"main" main
+                                                                  "la" la}
+                                            :when target]
+                                        [b (:oid target)]))
+                      :tags (into {}
+                                  (for [{:keys [name target]} (:nodes tags)]
+                                    ;; an annotated tag is on the commit it names
+                                    [name (or (get-in target [:target :oid]) (:oid target))]))
+                      :runs (into {} (map (juxt :oid runs-in)) commits)}
+                     {:error (or (some #(when (= k (first (:path %))) (:message %)) errors)
+                                 (:message (first errors))
+                                 message
+                                 "GitHub does not answer")})))
+               projects))
+
+(defn- ask
+  "The [[answers]] of GitHub on `projects`."
+  [root projects]
+  (let [{:keys [out err]} (p/shell {:dir root
+                                    :continue true
+                                    :out :string
+                                    :err :string}
+                                   "gh"
+                                   "api" "graphql"
+                                   "-f" (str "query=" (question projects)))]
+    ;; it fails as soon as one project is not found, the others are answered all the same
+    (answers projects
+             (or (try (json/parse-string out true) (catch Exception _ nil))
+                 {:message (not-empty (str/trim (str err)))}))))
 
 (defn- clever
   "What `clever` answers to `args`, `nil` when it can't: not installed, or not connected. It is then not told."
@@ -271,18 +346,21 @@
       :else deployment)))
 
 (defn read-project
-  "The state of the project in `dir`, as [[cells]] takes it, or its `:error`."
-  [dir {:keys [kind target checks]}]
+  "The state of the project in `dir`, whose commit here is `head`, as [[cells]] takes it, or its `:error`, from what
+  GitHub answered on it, see [[answers]]."
+  [dir
+   {:keys [kind target checks head]}
+   {:keys [branches tags error]
+    runs-of :runs}]
   (try
-    (let [refs (parse-refs (sh dir "git" "ls-remote" "origin" "refs/heads/*" "refs/tags/*"))
-          on-target (get refs (str "refs/heads/" target))
-          main (get refs "refs/heads/main")
+    (when error (throw (ex-info error {})))
+    (let [on-target (get branches target)
+          main (get branches "main")
           local (parse-long (sh dir "git" "rev-list" "--count" (str "origin/" target "..HEAD")))
-          head (sh dir "git" "rev-parse" "HEAD")
           ;; the work being delivered, once pushed; until then, what was delivered last
-          work-runs (when (and (pos? local) (not= head on-target)) (runs-of dir head))
+          work-runs (when (and (pos? local) (not= head on-target)) (get runs-of head))
           sha (if (seq work-runs) head on-target)
-          runs (or (seq work-runs) (runs-of dir sha))
+          runs (or (seq work-runs) (get runs-of sha))
           here (try (sh dir "git" "log" "-1" "--format=%cI" sha) (catch Exception _ nil))
           online? (= sha main)
           deploy (last (sort-by :createdAt
@@ -308,10 +386,9 @@
         :others (others checks runs)
         :arrived? (= sha on-target)}
        (case kind
-         :library
-         (let [version (last-version (keep #(second (re-matches #"refs/tags/(.+)" %)) (keys refs)))]
-           {:version version
-            :ahead (if version (ahead-of dir (get refs (str "refs/tags/" version)) on-target) 0)})
+         :library (let [version (last-version (keys tags))]
+                    {:version version
+                     :ahead (if version (ahead-of dir (get tags version) on-target) 0)})
          :application {:la (with-end (:la apps) sha (deployment (activity (:la apps)) sha))
                        :ahead (if online? 0 (ahead-of dir main on-target))
                        :prod (when online?
@@ -331,8 +408,8 @@
     (catch Exception e {:error (ex-message e)})))
 
 (def refresh-ms
-  "Between two readings: each asks GitHub some 15 times, that answers 5000 times an hour."
-  20000)
+  "Between two readings: each asks GitHub one question, see [[question]], that answers 5000 an hour."
+  10000)
 
 (defn- terminal?
   "Is the output shown in a terminal, not read by a program?"
@@ -355,19 +432,28 @@
 
 (defn- read-all
   [root order]
-  (let [config (propagate/read-config root)]
-    (->> (conj (vec (:projects config)) socle)
-         (filter #(fs/exists? (fs/path root % ".git")))
-         order
-         (mapv (fn [repo] [repo (str (fs/path root repo))]))
-         ;; the last one a delivery goes through
-         (#(conj % ["monorepo" root]))
-         (pmap (fn [[repo dir]] [repo
-                                 (read-project
-                                  dir
-                                  {:kind (kind-of config repo)
-                                   :target (propagate/target-branch config repo)
-                                   :checks (get-in config [:checks repo] [ship/validation])})]))
+  (let [config (propagate/read-config root)
+        projects (->> (conj (vec (:projects config)) socle)
+                      (filter #(fs/exists? (fs/path root % ".git")))
+                      order
+                      (mapv (fn [repo] [repo (str (fs/path root repo))]))
+                      ;; the last one a delivery goes through
+                      (#(conj % ["monorepo" root]))
+                      (pmap (fn [[repo dir]]
+                              {:repo repo
+                               :dir dir
+                               :name (repo-name dir)
+                               :head (sh dir "git" "rev-parse" "HEAD")
+                               :kind (kind-of config repo)
+                               :target (propagate/target-branch config repo)
+                               :checks (get-in config [:checks repo] [ship/validation])}))
+                      doall)]
+    (->> (ask root projects)
+         (pmap (fn [{:keys [repo dir]
+                     :as project}
+                    answer]
+                 [repo (read-project dir project answer)])
+               projects)
          doall)))
 
 (defn run

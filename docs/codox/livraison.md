@@ -292,7 +292,7 @@ Each project is now pushed as soon as the ones it depends on are pushed. The sam
 
 Under the table, what failed or runs is named, and the changes not committed.
 
-It is read on GitHub and on Clever Cloud, and updated in the terminal every 20 seconds until Ctrl-C; `--once` shows it once. Clever Cloud does not tell when a deployment ended: when the table did not see it end, ✓ comes with the time it started. It is never written in a file: this repository is public, some projects are not.
+It is read on GitHub and on Clever Cloud, and updated in the terminal every 10 seconds until Ctrl-C; `--once` shows it once. Clever Cloud does not tell when a deployment ended: when the table did not see it end, ✓ comes with the time it started. It is never written in a file: this repository is public, some projects are not.
 
 <br>
 
