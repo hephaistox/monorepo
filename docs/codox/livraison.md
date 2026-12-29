@@ -287,7 +287,7 @@ Each project is now pushed as soon as the ones it depends on are pushed. The sam
 | **checks** | the critical ones, those its branch waits for |
 | **branch** | `la` or `main`, once it has the commit |
 | **others** | the actions nothing waits for: Documentation, CodeQL… |
-| **la** | for an application, its deployment on Clever Cloud: ▶ since it started, ✓ once over |
+| **la** | for an application, its deployment on Clever Cloud: ▶ since it started, ✓ once over; for a static site, ▶ local while it is served on this computer |
 | **prod** | the same for production, or how many commits wait for `bb prod`; for a library, its last version and the commits since |
 
 Under the table, what failed or runs is named, and the changes not committed.

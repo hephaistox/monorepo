@@ -6,6 +6,7 @@
 ;; :sites - the static sites: checked by GitHub then started on the computer; `bb prod`, in their directory, puts them online.
 ;; :addresses - what production serves, for the links of `bb progress`: the address of the trial environment is read in the
 ;; project.
+;; :local-addresses - where a static site is served on the computer to be tried: its trial environment.
 ;; :checks - the checks of each project that succeed on its branch before the target one moves, for `bb progress`: `bb la`
 ;; reads them in the `bb.edn` of the project.
 {:addresses {"agora" "https://caumond.fr"
@@ -25,6 +26,8 @@
           "landing"
           ["Commit validation" "Vulnerabilities" "Dependencies up to date" "Audit" "Links"]
           "vigie" ["Commit validation" "Vulnerabilities"]}
+ :local-addresses {"escaliers-blues" "http://localhost:8123"
+                   "himalaya" "http://127.0.0.1:8097"}
  :projects ["agora"
             "auto-network-design"
             "auto_build"

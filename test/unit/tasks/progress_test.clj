@@ -178,8 +178,10 @@
                                          :arrived? false
                                          :checks {:state :failed
                                                   :names ["Audit"]})))))))
-  (testing "REQ-VUE-004 a site has no trial environment, a library a version"
-    (is (= ["" "3 waiting"] (take-last 2 (sut/cells (assoc base :kind :site)))))
+  (testing "REQ-VUE-004 a site is tried on the computer, a library has a version"
+    (is (= ["-" "3 waiting"] (take-last 2 (sut/cells (assoc base :kind :site)))))
+    (is (= "▶ local" (nth (sut/cells (assoc base :kind :site :la-address "http://localhost:1")) 6))
+        "tried on this computer")
     (is (= "-" (last (sut/cells (assoc base :ahead 0)))) "nothing waits")
     (is (= ["1.0.0 +4" "1.0.0" ""]
            (map #(last (sut/cells (merge base {:kind :library} %)))
@@ -189,6 +191,14 @@
                   :ahead 0}
                  {:version nil
                   :ahead 0}])))))
+
+(deftest served?-test
+  (testing "REQ-VUE-004 the site is told as being tried only when its server answers"
+    (with-open [server (java.net.ServerSocket. 0 1 (java.net.InetAddress/getByName "127.0.0.1"))]
+      (let [address (str "http://127.0.0.1:" (.getLocalPort server))]
+        (is (sut/served? address))
+        (.close server)
+        (is (not (sut/served? address)))))))
 
 (deftest links-test
   (let [gh "https://github.com/hephaistox/app"

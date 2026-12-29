@@ -43,7 +43,8 @@ requirements "État des projets" scoped-to EtatDesProjets {
         l'avoir vu finir, l'heure est celle de son début. Un travail pas encore poussé est compté à côté du dernier livré.
         Dans un terminal, le tableau se met à jour sur place, et ce qui est en cours est sur fond jaune : un simple « … »
         se voyait mal (demande d'Anthony Caumond du 2026-12-29). Chaque case y mène, d'un clic, à ce qu'elle dit : la page de
-        GitHub, le site d'essai ou de production (même demande) ; --once l'affiche une fois. Laissé ouvert, il ne doit pas épuiser le quota
+        GitHub, le site d'essai ou de production (même demande) ; l'essai d'un site statique est le serveur local, dit quand il
+        répond ; --once l'affiche une fois. Laissé ouvert, il ne doit pas épuiser le quota
         de GitHub, commun aux livraisons, qui échouent alors (monorepo#38) : une lecture est une seule question, comptée à part"
     "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet dans l'ordre de livraison et pour lui-même, son commit, puis où il
      en est de chaque étape : poussé sur GitHub, contrôles attendus, branche d'arrivée, autres actions, déploiement de la
@@ -450,7 +451,7 @@ requirements "Propagation" scoped-to Propagation {
         environnement d'essai est le poste, et bb prod, dans son dossier, fait la suite. Les sites sont listés par :sites,
         dans resources/propagate.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues"
     "Quand les projets dont un site statique dépend, ou dont il copie des fichiers, sont à jour, le monorepo doit le
-     livrer comme les autres jusqu'à son essai sur le poste, laisser main telle quelle, et nommer à la fin de la
+     livrer comme les autres jusqu'à son essai sur le poste, dont il donne l'adresse, laisser main telle quelle, et nommer à la fin de la
      propagation les sites qui attendent leur mise en ligne."
     priority must
 }

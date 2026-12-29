@@ -117,7 +117,8 @@
   tells the rest. The commit followed, `:sha`, is the last one pushed, `:local` ones being only here; `:arrived?` on its
   `:target`, `:pushed` first at that time. `:la` and `:prod` are its deployments, `:ahead` what production waits for; a
   library has a `:version` instead."
-  [{:keys [error kind sha local target pushed checks arrived? others la prod version ahead]}]
+  [{:keys
+    [error kind sha local target pushed checks arrived? others la la-address prod version ahead]}]
   (if error
     ["can't be read"]
     [(short-sha sha)
@@ -126,7 +127,11 @@
      (if pushed (mark checks) "-")
      (if arrived? target "-")
      (mark others)
-     (if (= :application kind) (mark la) "")
+     (case kind
+       :application (mark la)
+       ;; the trial environment of a site is this computer
+       :site (if la-address "▶ local" "-")
+       "")
      (cond
        (= :library kind) (cond
                            (nil? version) ""
@@ -390,11 +395,20 @@
              (get (swap! seen-running update k #(or % (System/currentTimeMillis))) k))
       :else deployment)))
 
+(defn served?
+  "Does a server answer at `address`?"
+  [address]
+  (let [uri (java.net.URI. address)]
+    (try (with-open [socket (java.net.Socket.)]
+           (.connect socket (java.net.InetSocketAddress. (.getHost uri) (.getPort uri)) 300)
+           true)
+         (catch java.io.IOException _ false))))
+
 (defn read-project
   "The state of the project in `dir`, whose commit here is `head`, as [[cells]] takes it, or its `:error`, from what
   GitHub answered on it, see [[answers]]."
   [dir
-   {:keys [kind target checks head name address]}
+   {:keys [kind target checks head name address local-address]}
    {:keys [branches tags error]
     runs-of :runs}]
   (try
@@ -446,6 +460,7 @@
                                  (cond-> (or (deployment (activity (:prod apps)) sha) {:state :ok})
                                    checked (assoc :over checked))))}
          :site {:ahead local
+                :la-address (when (and local-address (served? local-address)) local-address)
                 :prod (when online?
                         {:at (:createdAt deploy)
                          :over (:updatedAt deploy)
@@ -498,6 +513,7 @@
                                :kind (kind-of config repo)
                                :target (propagate/target-branch config repo)
                                :address (get-in config [:addresses repo])
+                               :local-address (get-in config [:local-addresses repo])
                                :checks (get-in config [:checks repo] [ship/validation])}))
                       doall)]
     (->> (ask root projects)

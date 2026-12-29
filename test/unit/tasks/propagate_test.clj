@@ -328,7 +328,8 @@
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
         _ (write-files root
                        {"resources/propagate.edn" {:projects ["tool" "core" "watcher" "opti" "site"]
-                                                   :sites ["site"]}})
+                                                   :sites ["site"]
+                                                   :local-addresses {"site" "http://localhost:1"}}})
         tool0 (repo! root remotes "tool" {"deps.edn" {}})
         tool-pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
         core0 (repo! root
@@ -365,7 +366,8 @@
         (is (str/includes? out ":exit 0") out)
         (is (= (remote-sha remotes "core" "main")
                (pin "opti" "deps.edn" 'com.github.hephaistox/core)))
-        (testing "REQ-PPG-021: a static site is tried here, not put online"
+        (testing "REQ-PPG-021: a static site is tried here, at an address told, not put online"
+          (is (str/includes? out "once checked, on http://localhost:1: when tried"))
           (is (str/includes? out "`bb prod` in the directory of each: site"))
           (is (= tool1
                  (get-in (remote-edn remotes "site" "ship/pins" "bb.edn")

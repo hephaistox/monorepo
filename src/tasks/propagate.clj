@@ -220,8 +220,8 @@
                                                     (= repo source)
                                                     (boolean (some #{repo} (:sites config)))
                                                     branch)
-                                      :private?
-                                      (private? repo-dir))]
+                                      :private? (private? repo-dir)
+                                      :local-address (get-in config [:local-addresses repo]))]
                               (errorln (format "`%s`: no `origin/%s`, left out" repo target)))))))
           (keep deref)
           (into {}))}))
@@ -323,10 +323,12 @@
                                            "- being delivered, followed in"
                                            (uri-str (str log))))
                         _ (when (and (get-in projects [repo :site?]) (not dry-run?))
-                            (say!
-                             #(normalln
-                               (shown projects repo)
-                               "- opens in the browser once checked: when tried, press Enter")))
+                            (say! #(normalln (shown projects repo)
+                                             (str "- opens in the browser once checked"
+                                                  (when-let [address (get-in projects
+                                                                             [repo :local-address])]
+                                                    (str ", on " address))
+                                                  ": when tried, press Enter"))))
                         result (try (la/follow! (la/start-la!
                                                  (get-in projects [repo :repo-dir])
                                                  {}
