@@ -97,7 +97,7 @@ requirements "Chantier" scoped-to Chantier {
      a des modifications non commitées."
     priority must
 
-  // avis : accord 2026-12-28 6643ed6316aa
+  // avis : accord 2026-12-29 2affbd8fddfd
   REQ-CHA-005 "Projets livrés dans l'ordre" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
     source "AC-009-05, AC-009-06 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-all!"
@@ -349,7 +349,7 @@ requirements "Propagation" scoped-to Propagation {
      l'option --check est donnée."
     priority should
 
-  // avis : accord 2026-12-29 ee328792afb1
+  // avis : accord 2026-12-29 7e2a217f3d6f
   REQ-PPG-021 "Site statique dans les vagues, essayé sur le poste" : event-driven
     depends-on REQ-PPG-004, REQ-PPG-019
     source "AC-005-05 ; auto-build:REQ-SHP-021 ; monorepo#36 ; décision d'Anthony Caumond du 2026-12-29"
@@ -367,7 +367,7 @@ requirements "Propagation" scoped-to Propagation {
 requirements "Outillage" scoped-to Outillage {
   prd-source "monorepo.prd"
 
-  // avis : accord 2026-12-27 b9e017e76738
+  // avis : accord 2026-12-29 00ea58734dca
   REQ-OTL-001 "auto-build au commit épinglé" : ubiquitous
     source "Constraint: Outillage au commit épinglé"
     :: "Décision d'Anthony Caumond du 2026-12-24 : la racine suit les mêmes règles que les autres projets. Le dossier voisin
@@ -424,7 +424,7 @@ requirements "Outillage" scoped-to Outillage {
      licence, alors la chaîne du monorepo doit échouer."
     priority should
 
-  // avis : accord 2026-12-29 0a25c0c3b932
+  // avis : accord 2026-12-29 6cb3df31be5a
   REQ-OTL-007 "Orchestration des projets seulement" : ubiquitous
     source "Constraint: Orchestration seulement ; décision d'Anthony Caumond du 2026-12-28"
     :: "Un projet se teste, se met à jour et se livre de la même façon, seul ou depuis la racine : on peut refaire chaque
