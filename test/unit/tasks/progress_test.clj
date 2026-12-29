@@ -229,6 +229,25 @@
                                             :createdAt at-2
                                             :url "u3"}]))
                   "checks"))))
+    (testing "REQ-VUE-004 production that failed leads to its deployment, not to the site"
+      (let [run (fn [at conclusion url]
+                  {:workflowName "Deploy"
+                   :createdAt at
+                   :conclusion conclusion
+                   :url url})
+            prod #(get (by-column (assoc app :prod {:state %1} :runs %2)) "prod")
+            runs [(run at-1 "failure" "logs") (run at-2 "success" "u")]]
+        (is (= "logs" (prod :failed runs)))
+        (is (= "https://app.fr" (prod :ok runs)))
+        (is (= "https://app.fr" (prod :failed [])) "GitHub tells no deployment")))
+    (testing "REQ-VUE-004 the logs are those of the job that failed"
+      (is (= "j2"
+             (sut/failed-job [{:conclusion "success"
+                               :html_url "j1"}
+                              {:conclusion "failure"
+                               :html_url "j2"}])))
+      (is (nil? (sut/failed-job [{:conclusion "cancelled"
+                                  :html_url "j1"}]))))
     (testing "REQ-VUE-004 a project that can't be read leads to its page"
       (is (= [gh]
              (sut/links {:name "app"

@@ -141,6 +141,10 @@
        (zero? ahead) "-"
        :else (str ahead " waiting"))]))
 
+(def ^:private failures
+  "How GitHub ends a run or a job that failed."
+  #{"failure" "timed_out" "startup_failure"})
+
 (defn- run-url
   "The page of the last run, among `runs`, of a workflow the `step` names: one that failed or runs."
   [{:keys [names]} runs]
@@ -150,9 +154,15 @@
        last
        :url))
 
+(defn- deploy-url
+  "The page of the last deployment to production that failed, among `runs`; `nil` when GitHub tells none."
+  [runs]
+  (run-url {:names ["Deploy"]} (filter (comp failures :conclusion) runs)))
+
 (defn links
   "Where each of the [[cells]] leads, `nil` for nowhere, after the page of the project itself: the page of GitHub on the
-  step, the run itself when it failed or runs, then the trial environment, `:la-address`, and production, `:address`. What
+  step, the run itself when it failed or runs, then the trial environment, `:la-address`, and production, `:address`, or its
+  deployment when it failed. The one of a failed run is its logs, see [[failed-job]]. What
   waits for production leads to its commits, a version to its tag."
   [{:keys
     [name error kind sha target checks others arrived? prod version ahead runs address la-address]}]
@@ -171,6 +181,7 @@
        (cond
          version (str repo "/releases/tag/" version)
          (= :library kind) nil
+         (= :failed (:state prod)) (or (deploy-url runs) address)
          (or prod (zero? ahead) (= :site kind)) address
          :else (str repo "/compare/main..." target))])))
 
@@ -234,7 +245,8 @@
     (str/trim out)))
 
 (def ^:private known
-  "What never changes once read: how far a commit is from another, and which Clever applications a project has."
+  "What never changes once read: how far a commit is from another, and which Clever applications a project has, the
+  logs of a run that failed."
   (atom {}))
 
 (defn- once
@@ -351,6 +363,33 @@
              (or (try (json/parse-string out true) (catch Exception _ nil))
                  {:message (not-empty (str/trim (str err)))}))))
 
+(defn failed-job
+  "The address of the logs of the first job that failed, among the `jobs` of a run."
+  [jobs]
+  (:html_url (first (filter (comp failures :conclusion) jobs))))
+
+(defn- to-logs
+  "The `run` of the project in `dir`, its `:url` leading to the logs of the job that failed when it failed. Asked once for
+  each run, tried again included: in the question on all the projects it would cost forty times the quota."
+  [dir
+   {:keys [url conclusion updatedAt]
+    :as run}]
+  (if-let [id (when (failures conclusion) (second (re-find #"/runs/(\d+)" (str url))))]
+    (assoc run
+           :url
+           (or (try (once [:logs url updatedAt]
+                          #(-> (sh
+                                dir
+                                "gh"
+                                "api"
+                                (str "repos/{owner}/{repo}/actions/runs/" id "/jobs?per_page=100"))
+                               (json/parse-string true)
+                               :jobs
+                               failed-job))
+                    (catch Exception _ nil))
+               url))
+    run))
+
 (defn- clever
   "What `clever` answers to `args`, `nil` when it can't: not installed, or not connected. It is then not told."
   [dir & args]
@@ -419,7 +458,7 @@
           ;; the work being delivered, once pushed; until then, what was delivered last
           work-runs (when (and (pos? local) (not= head on-target)) (get runs-of head))
           sha (if (seq work-runs) head on-target)
-          runs (or (seq work-runs) (get runs-of sha))
+          runs (map #(to-logs dir %) (or (seq work-runs) (get runs-of sha)))
           here (try (sh dir "git" "log" "-1" "--format=%cI" sha) (catch Exception _ nil))
           online? (= sha main)
           deploy (last (sort-by :createdAt

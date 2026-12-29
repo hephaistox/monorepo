@@ -43,7 +43,8 @@ requirements "État des projets" scoped-to EtatDesProjets {
         l'avoir vu finir, l'heure est celle de son début. Un travail pas encore poussé est compté à côté du dernier livré.
         Dans un terminal, le tableau se met à jour sur place, et ce qui est en cours est sur fond jaune : un simple « … »
         se voyait mal (demande d'Anthony Caumond du 2026-12-29). Chaque case y mène, d'un clic, à ce qu'elle dit : la page de
-        GitHub, le site d'essai ou de production (même demande) ; l'essai d'un site statique est le serveur local, dit quand il
+        GitHub, le site d'essai ou de production (même demande) ; une étape échouée mène aux journaux de la tâche GitHub en échec,
+        demandés une fois par passage : dans la question commune ils coûteraient quarante fois plus de quota ; l'essai d'un site statique est le serveur local, dit quand il
         répond ; --once l'affiche une fois. Laissé ouvert, il ne doit pas épuiser le quota
         de GitHub, commun aux livraisons, qui échouent alors (monorepo#38) : une lecture est une seule question, comptée à part"
     "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet dans l'ordre de livraison et pour lui-même, son commit, puis où il
