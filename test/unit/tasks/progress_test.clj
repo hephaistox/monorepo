@@ -212,6 +212,7 @@
         (is (= (count sut/columns) (count (sut/links app)) (inc (count (sut/cells app)))))))
     (testing "REQ-VUE-004 what waits leads to its commits, a version to its tag"
       (is (= (str gh "/compare/main...la") (get (by-column app) "prod")))
+      (is (= (str gh "/compare/main...la") (get (by-column (assoc app :kind :site)) "prod")))
       (is (= (str gh "/releases/tag/1.0.0")
              (get (by-column (assoc app :kind :library :version "1.0.0")) "prod"))))
     (testing "REQ-VUE-004 what failed leads to its last run"

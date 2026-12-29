@@ -78,7 +78,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | The final version waits until every consumer has validated this commit on its `main` | `socle:REQ-BIB-009`, `socle:REQ-BIB-016`, `auto-build:REQ-PUB-012`, `auto-build:REQ-PUB-013` |
 | The commands in detail | The final tag is put on the commit that was tried, and never changes | `socle:REQ-BIB-010`, `socle:REQ-BIB-011`, `auto-build:REQ-PUB-006`, `auto-build:REQ-PUB-008`, `auto-build:REQ-PUB-012`, `REQ-LVR-004` |
 | The commands in detail | An approval is always asked for, once the candidate is tried everywhere; it covers the production of the applications and the final version | `auto-build:REQ-SHP-007` |
-| The commands in detail | A validated commit waits on its branch during acceptance testing on the computer; once approved, it reaches `main`, which puts it online | `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-011` |
+| The commands in detail | A static site follows the path of an application, `la` then `main`; its `la` is tried on the computer, and `bb prod` puts it online | `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-011` |
 | The commands in detail | Only the copy tested the same day is sent, otherwise it is built and tested again; on failure, the old version stays online | `socle:REQ-CHD-002` |
 | The commands in detail | A test checks that the online site has the right version | `socle:REQ-CHD-017` |
 | The commands in detail | A pull request, then `la`, then `main`, on the same commit | `socle:REQ-CHD-007`, `socle:REQ-CHD-008`, `socle:REQ-CHD-009`, `auto-build:REQ-SHP-006` |

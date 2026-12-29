@@ -197,9 +197,9 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-005 "Branche cible du projet" : event-driven
     source "AC-005-03"
     :: "Une application reçoit ses commits sur la, par une pull request, une fois ses contrôles réussis ; sa mise en
-        production, bb prod, demande un accord. Les autres, bibliothèques comprises, les reçoivent sur main,
-        depuis une branche : arriver sur main met un site en ligne. La branche et la pull request
-        sont faites par le bb la du projet, testé dans auto-build ; un site statique attend son bb prod (REQ-PPG-021)"
+        production, bb prod, demande un accord. Un site statique aussi, dont l'environnement d'essai est le poste
+        (REQ-PPG-021). Les autres, bibliothèques comprises, les reçoivent sur main, depuis une branche. La branche et la
+        pull request sont faites par le bb la du projet, testé dans auto-build"
     "Quand un projet est poussé, le monorepo doit le pousser sur la branche que resources/propagate.edn lui donne, ou sur
      main à défaut, n'avancer cette branche que sur le commit validé, et passer par une pull request si ce n'est pas main."
     priority must
@@ -354,8 +354,8 @@ requirements "Propagation" scoped-to Propagation {
     depends-on REQ-PPG-004, REQ-PPG-019
     source "AC-005-05 ; auto-build:REQ-SHP-021 ; monorepo#36 ; décision d'Anthony Caumond du 2026-12-29"
     :: "Un site part dès que possible, comme les autres projets. Il attend aussi ceux dont il copie des fichiers sans les
-        épingler, auto-core : un fichier copié qui a changé le met en retard. Arriver sur main le met en ligne : son
-        environnement d'essai est le poste, et bb prod, dans son dossier, fait la suite. Les sites sont listés par :sites,
+        épingler, auto-core : un fichier copié qui a changé le met en retard. Il suit le chemin d'une application, la puis
+        main : son environnement d'essai est le poste, et bb prod, dans son dossier, fait la suite. Les sites sont listés par :sites,
         dans resources/propagate.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues. Il n'y a
         qu'un clavier : deux essais ouverts ensemble se le disputaient, et l'un passait pour fait (monorepo#37)"
     "Quand les projets dont un site statique dépend, ou dont il copie des fichiers, sont à jour, le monorepo doit le

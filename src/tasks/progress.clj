@@ -182,7 +182,7 @@
          version (str repo "/releases/tag/" version)
          (= :library kind) nil
          (= :failed (:state prod)) (or (deploy-url runs) address)
-         (or prod (zero? ahead) (= :site kind)) address
+         (or prod (zero? ahead)) address
          :else (str repo "/compare/main..." target))])))
 
 (defn notes
@@ -463,7 +463,8 @@
           online? (= sha main)
           deploy (last (sort-by :createdAt
                                 (filter #(and (= "Deploy" (:workflowName %))
-                                              (= "main" (:headBranch %)))
+                                              ;; `bb prod` runs the one of a site on `la`, that then moves `main`
+                                              (or (= :site kind) (= "main" (:headBranch %))))
                                         runs)))
           apps (when (= :application kind) (clever-apps dir))
           activity #(when % (clever dir "activity" "--app" %))]
@@ -498,7 +499,7 @@
                                                (:updatedAt deploy))]
                                  (cond-> (or (deployment (activity (:prod apps)) sha) {:state :ok})
                                    checked (assoc :over checked))))}
-         :site {:ahead local
+         :site {:ahead (if online? 0 (ahead-of dir main on-target))
                 :la-address (when (and local-address (served? local-address)) local-address)
                 :prod (when online?
                         {:at (:createdAt deploy)

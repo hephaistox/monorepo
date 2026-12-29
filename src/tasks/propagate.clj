@@ -141,22 +141,14 @@
     (fs/create-dirs (fs/parent (fs/path w f)))
     (spit (str (fs/path w f)) (git! repo-dir "show" (str ref ":" f)))))
 
-(def ^:private pins-ref
-  "The commit of a static site, checked, that waits for its `bb prod` (auto-build:REQ-SHP-021)."
-  "refs/remotes/origin/ship/pins")
-
 (defn- read-project
   "Reads in `w` what the project in `repo-dir` depends on, as published on `target`, or on the `:branch` it has to deliver:
   the one named `branch`, or for the `source?` project its local `target`, when it has commits of its own. `:base` is the
-  commit published, `:head` the one it is about to be. A `site?` with a commit waiting for `bb prod` is read there, and is
-  `:waiting?`."
+  commit published, `:head` the one it is about to be. A `site?` is `:waiting?` when its `main` has not the commit
+  published: it waits for its `bb prod`."
   [repo-dir w target source? site? branch]
-  (let [published (str "refs/remotes/origin/" target)
-        waiting? (boolean (and site?
-                               (has-ref? repo-dir pins-ref)
-                               (ok? (git repo-dir "merge-base" "--is-ancestor" published pins-ref))
-                               (not= (sha-of repo-dir published) (sha-of repo-dir pins-ref))))
-        remote-ref (if waiting? pins-ref published)
+  (let [remote-ref (str "refs/remotes/origin/" target)
+        main "refs/remotes/origin/main"
         ahead? #(and (has-ref? repo-dir %)
                      (not (ok? (git repo-dir "merge-base" "--is-ancestor" % remote-ref))))
         local-target (str "refs/heads/" target)
@@ -174,7 +166,9 @@
      :target target
      :branch to-deliver
      :site? site?
-     :waiting? waiting?
+     :waiting? (boolean (and site?
+                             (has-ref? repo-dir main)
+                             (not= (sha-of repo-dir main) (sha-of repo-dir remote-ref))))
      :base (sha-of repo-dir remote-ref)
      :head (sha-of repo-dir ref)}))
 
@@ -362,7 +356,6 @@
                                {:status (cond
                                           (nil? sha) :up-to-date
                                           dry-run? :dry-run
-                                          (get-in projects [repo :site?]) :tried
                                           :else :pushed)
                                 :sha sha})]]
             (do (when (:reason result)
@@ -545,11 +538,12 @@
                 :when (#{:failed :skipped} status)]
           (errorln (format "%-10s %s: %s" (shown projects repo) (name status) reason)))
         (let [left (into #{}
-                         (remove #(#{:pushed :tried :up-to-date :dry-run}
-                                    (get-in results [% :status])))
+                         (remove #(#{:pushed :up-to-date :dry-run} (get-in results [% :status])))
                          late)
-              to-put-online (sort (filter #(or (= :tried (get-in results [% :status]))
-                                               (and (get-in projects [% :waiting?]) (not (left %))))
+              to-put-online (sort (filter #(and (get-in projects [% :site?])
+                                                (not (left %))
+                                                (or (= :pushed (get-in results [% :status]))
+                                                    (get-in projects [% :waiting?])))
                                           followers))]
           (when (seq left)
             (normalln (str "Next, once these are tried, by the same command: "

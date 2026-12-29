@@ -353,7 +353,7 @@
       (is (open? root)))))
 
 (defn- tried-monorepo
-  "A monorepo where the application `app` has a commit on `la`, the static site `site` one on the computer, and the
+  "A monorepo where the application `app` has a commit on `la`, the static site `site` too, and the
   application `same` nothing new; `lib` is a library. The task `prod` writes in `ran` its project, and fails in
   `failing`."
   [failing chantier-file]
@@ -376,12 +376,13 @@
       (git dir "push" "-q" "origin" "main" "main:la")
       (when (#{"app" "site"} n)
         (git dir "commit" "-q" "--allow-empty" "-m" (str "Work of " n))
-        (when (= "app" n) (git dir "push" "-q" "origin" "main:la"))))
+        (git dir "push" "-q" "origin" "main:la")))
     (fs/create-dirs (fs/path root "resources"))
     (spit (str (fs/path root "resources" "propagate.edn"))
           (pr-str {:sites ["site"]
                    :target-branches {"app" "la"
-                                     "same" "la"}}))
+                                     "same" "la"
+                                     "site" "la"}}))
     (spit (str (fs/path root chantier-file))
           (pr-str {:projects (into {} (map (juxt lib identity)) ["app" "lib" "same" "site"])}))
     root))

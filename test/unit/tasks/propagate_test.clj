@@ -331,6 +331,7 @@
         _ (write-files root
                        {"resources/propagate.edn" {:projects ["tool" "core" "watcher" "opti" "site"]
                                                    :sites ["site"]
+                                                   :target-branches {"site" "la"}
                                                    :local-addresses {"site" "http://localhost:1"}}})
         tool0 (repo! root remotes "tool" {"deps.edn" {}})
         tool-pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
@@ -353,6 +354,7 @@
                       "ext_src.edn" {'com.github.hephaistox/core {:files [["a.css" "b.css"]]}}
                       "b.css" "a"})
         site-dir (fs/path root "site")
+        _ (git site-dir "push" "-q" "origin" "main:la")
         tool1 (commit! (fs/path root "tool") {"src.clj" "(ns a)"} "change")
         pin #(get-in (remote-edn remotes %1 "main" %2) [:deps %3 :git/sha])]
     (testing "REQ-PPG-019: every project that waits for no other one goes at once, then it stops"
@@ -372,14 +374,14 @@
           (is (str/includes? out "served on http://localhost:1: try it, then press Enter"))
           (is (str/includes? out "`bb prod` in the directory of each: site"))
           (is (= tool1
-                 (get-in (remote-edn remotes "site" "ship/pins" "bb.edn")
+                 (get-in (remote-edn remotes "site" "la" "bb.edn")
                          [:deps 'com.github.hephaistox/tool :git/sha])))
           (is (= site0 (remote-sha remotes "site" "main"))))))
     (testing "REQ-PPG-021: tried, it is not done again, but told until `bb prod`"
       (let [out (propagate root ["tool"])]
         (is (str/includes? out "Now: tool\n") out)
         (is (str/includes? out "`bb prod` in the directory of each: site")))
-      (git site-dir "push" "-q" "origin" "origin/ship/pins:main" ":ship/pins")
+      (git site-dir "push" "-q" "origin" "origin/la:main")
       (is (not (str/includes? (propagate root ["tool"]) "`bb prod`"))))
     (testing "REQ-PPG-021: a file it copies, changed, makes it late"
       (commit! (fs/path root "core") {"a.css" "new"} "style")

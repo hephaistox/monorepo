@@ -2,8 +2,8 @@
 ;; :projects - the projects it may push to: every one depending on another, but auto_js, set aside for now, and
 ;; auto-socle, that has auto-build as its tooling only and keeps its pin by itself. Another repo of the directory is never touched.
 ;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
-;; applications: they receive them on `la`, by a pull request; `bb prod` then moves their `main`.
-;; :sites - the static sites: checked by GitHub then started on the computer; `bb prod`, in their directory, puts them online.
+;; applications and static sites: they receive them on `la`, by a pull request; `bb prod` then moves their `main`.
+;; :sites - the static sites: the trial environment of their `la` is the computer, they are started there once it moved.
 ;; :addresses - what production serves, for the links of `bb progress`: the address of the trial environment is read in the
 ;; project.
 ;; :local-addresses - where a static site is served on the computer to be tried: its trial environment.
@@ -42,4 +42,6 @@
  :sites ["escaliers-blues" "himalaya"]
  :target-branches {"agora" "la"
                    "box63" "la"
+                   "escaliers-blues" "la"
+                   "himalaya" "la"
                    "landing" "la"}}

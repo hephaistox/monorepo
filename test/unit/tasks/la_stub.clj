@@ -73,19 +73,16 @@
       (pin! (fs/parent dir) (str f) pins))
     (when-not (str/blank? (git w "status" "--porcelain"))
       (git w "commit" "-q" "-a" "-m" (str "Pins " (str/join " " (keys pins)))))
-    (let [sha (git w "rev-parse" "HEAD")]
+    (let [sha (git w "rev-parse" "HEAD")
+          ;; read before the push, that moves it
+          before (git w "rev-parse" base)]
       (cond
-        (= sha (git w "rev-parse" base)) (println "Already up to date")
+        (= sha before) (println "Already up to date")
         dry-run? (println (git w "log" "--stat" (str base "..")))
-        :else (git w
-                   "push" "-q"
-                   "origin" (str "HEAD:refs/heads/"
-                                 (if (some #{(fs/file-name dir)} sites) "ship/pins" target))))
-      (when-not (= sha (git w "rev-parse" base)) (spit told sha))
+        :else (git w "push" "-q" "origin" (str "HEAD:refs/heads/" target)))
+      (when-not (= sha before) (spit told sha))
       ;; a static site is served until Enter
-      (when (and (not dry-run?)
-                 (some #{(fs/file-name dir)} sites)
-                 (not= sha (git w "rev-parse" base)))
+      (when (and (not dry-run?) (some #{(fs/file-name dir)} sites) (not= sha before))
         (println "On this computer: bb local")
         (println "http://localhost:1")
         (when-not (read-line) (stop! "It could not be tried here"))))))

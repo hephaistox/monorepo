@@ -27,7 +27,7 @@
 <tr><td><strong>Update consumer apps</strong></td><td></td><td></td><td>• wave by wave: <a href="#bb-propagate-give-a-library-to-the-projects-that-use-it"><code>bb propagate</code></a><br>• without stopping: <a href="#bb-propagate-give-a-library-to-the-projects-that-use-it"><code>bb propagate … --sequence</code></a></td><td></td></tr>
 <tr><td><strong>Acceptance testing</strong></td><td>on <code>la</code></td><td>on laptop</td><td>on consumer apps</td><td>on consumer apps</td></tr>
 <tr><td><strong>Trigger release</strong></td><td colspan="4" align="center"><strong><code>bb prod</code></strong> starts on GitHub:</td></tr>
-<tr><td><nobr>&nbsp;&nbsp;• Deploy</nobr></td><td align="center"><a href="https://github.com/hephaistox/landing/actions/workflows/deploy.yml"><strong>X</strong></a></td><td align="center"><a href="https://github.com/hephaistox/escaliers-blues/actions/workflows/deploy_prod.yml"><strong>X</strong></a></td><td align="center"></td><td align="center"></td></tr>
+<tr><td><nobr>&nbsp;&nbsp;• Deploy</nobr></td><td align="center"><a href="https://github.com/hephaistox/landing/actions/workflows/deploy.yml"><strong>X</strong></a></td><td align="center"><a href="https://github.com/hephaistox/escaliers-blues/actions/workflows/deploy.yml"><strong>X</strong></a></td><td align="center"></td><td align="center"></td></tr>
 <tr><td><nobr>&nbsp;&nbsp;• Release</nobr></td><td align="center"></td><td align="center"></td><td align="center"><a href="https://github.com/hephaistox/auto-build/actions/workflows/release.yml"><strong>X</strong></a></td><td align="center"></td></tr>
 <tr><td><nobr>&nbsp;&nbsp;<em>Duration</em></nobr></td><td align="center"><em>1 min 48</em></td><td align="center"><em>1 min 05</em></td><td align="center"><em>not timed</em></td><td align="center"><em>not timed</em></td></tr>
 <tr><td><strong>End</strong></td><td><strong>in production</strong></td><td><strong>online</strong></td><td><a href="#bb-prod-release-it"><strong>tag</strong></a>, published</td><td><a href="#bb-prod-release-it"><strong>tag</strong></a></td></tr>
@@ -92,7 +92,7 @@ Two more paths, run by GitHub without you:
 | **Integrated by** | Dependencies | Dependabot merge |
 | **Duration** | 2 to 4 min, checks included | up to 1 min, after the checks |
 | **End, application** | on `la`, until your `bb prod` | on `la`, until your `bb prod` |
-| **End, static site** | **online** | **online** |
+| **End, static site** | on `la`, until your `bb prod` | on `la`, until your `bb prod` |
 | **End, library or tool** | **release candidate** | **release candidate** |
 
 A new version waits 7 days before it is proposed, except for a security fix. GitHub also looks for vulnerabilities every day at 4:00 UTC, checks the dependencies on Mondays at 6:00 UTC, and runs the long tests of auto-build on Mondays at 7:00 UTC.
@@ -121,7 +121,7 @@ Run it in the folder of the project you changed. It turns your work into one tes
 | • Dependencies up to date | `bb deps-check` | 20 s | 22 s | 11 s | 17 s |
 | • Audit | `bb audit` | 1 min 46 | in Commit validation | | |
 | • Links | `bb links` | 23 s | in Commit validation | | |
-| **④ Fast-forward** | `la` or `main` moves to A | 15 s, on `la` | later, by `bb prod` | 17 s | 10 s |
+| **④ Fast-forward** | `la` or `main` moves to A | 15 s, on `la` | on `la`, not timed yet | 17 s | 10 s |
 | **Wait for `la`** | until the trial environment runs A in good health | 1 min 35 | | | |
 | **Open the site** | `bb local`, on your computer | | – | | |
 | **Total** | | **4 min 26** | **2 min 58** | **1 min 08** | **2 min 56** |
@@ -151,7 +151,7 @@ Run it at the root of the monorepo: `bb propagate auto_core`.
 | --- | --- | --- |
 | **Pin** | in each consumer, its own `bb la --pins-only`: from the version published, in a temporary copy, one commit with the new commit of the library and the shared files, on its own branch. Your work in progress is not touched | ≈ 7 s per project, those of a wave together |
 | **GitHub checks** | the same as for `bb la`, in every consumer at the same time | 1 min 37 |
-| **Fast-forward** | each consumer moves once the projects it depends on have moved; a static site does not, `bb prod` does it | – |
+| **Fast-forward** | each consumer moves once the projects it depends on have moved: `la` for an application or a static site, `main` for the others | – |
 | **Open the site** | for a static site, on your computer: this is its `la` | – |
 
 **It works wave by wave.** A wave is every project that waits for no other one: they all start at once. The command stops at the end of the wave, for your acceptance testing. Run the same command again for the next wave.
@@ -188,9 +188,9 @@ Run it once your acceptance testing is done. It is your approval, and nothing is
 | **Application** | Deploy | checks `la` is healthy, moves `main` to the commit you tried | 16 s |
 | | | puts it in production, checks it is healthy | 1 min 32 |
 | | **Total** | | **1 min 48** |
-| **Static site** | Fast-forward | moves `main` to the commit you tried | 16 s |
-| | Deploy | prepares the tested copy (15 s), sends it to OVH (28 s), checks the site (6 s) | 49 s |
-| | **Total** | | **1 min 05** |
+| **Static site** | Deploy | checks the commit was validated, moves `main` to the commit you tried | not timed yet |
+| | | prepares the tested copy (15 s), sends it to OVH (28 s), checks the site (6 s) | 49 s |
+| | **Total** | | **about 1 min**, to time again |
 | **Library** | Release | `bb prod 1.2.3`: puts the tag on the release candidate, publishes the version | not timed |
 | **Tooling** | Tag | `bb prod 1.2.3`: puts the tag on the release candidate | not timed |
 
@@ -238,7 +238,7 @@ When a change touches several projects, develop them together on your computer, 
 | **See production** | `bb chantier prod` | shows what production would get of each application and static site, and changes nothing |
 | **Release** | `bb chantier prod --go` | runs `bb prod` in all of them at the same time; `--only landing` for one. A library or a tool: `bb prod 1.2.3` in its folder |
 
-- **Commit on the branch of the chantier**, when `chantier.edn` names one with `:branch`: the same in every folder you change. Without it, on the branch the project delivers to: `la` for an application, `main` for the others. A folder left elsewhere is named by every command, and nothing is delivered until it is back.
+- **Commit on the branch of the chantier**, when `chantier.edn` names one with `:branch`: the same in every folder you change. Without it, on the branch the project delivers to: `la` for an application or a static site, `main` for the others. A folder left elsewhere is named by every command, and nothing is delivered until it is back.
 - **The monorepo is part of the chantier**: tested with the projects, and delivered after them all.
 - **Everything is committed first**: a single change not committed in a project to deliver, and nothing leaves.
 - **GitHub checks them all at the same time**, and each branch moves once its checks succeeded and the projects it depends on moved, as with `bb propagate`. The socle goes first: the checks of the others read the one online.
@@ -306,7 +306,6 @@ It is read on GitHub and on Clever Cloud, and updated in the terminal every 10 s
 - **`main` or `la` moved during the checks**: A has to be rebased, so it gets a new id and is tested again. `bb la` does it by itself; `bb propagate` must be run again.
 - **A project fails in `bb propagate`**: it keeps its former pins, and still works. Only those that depend on it wait. Its copy is kept, to look into it.
 - **Acceptance testing fails**: fix it, and start again from `bb la`.
-- **A static site: `main` moved since your acceptance testing**: `bb prod` refuses. Run `bb la` again.
 - **The deployment fails**: run `bb prod` again, it resumes. For a static site, the old version stays online.
 
 <br>

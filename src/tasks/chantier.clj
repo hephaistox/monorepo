@@ -292,8 +292,9 @@
                      (say! errorln r "- stopped, one it depends on failed"))
                    result))))
             by-result (update-vals (group-by val results) #(str/join ", " (sort (map key %))))
-            applications (filter #(= :delivered (results %)) (keys (:target-branches config)))
             sites (filter #(= :delivered (results %)) (:sites config))
+            applications (filter #(= :delivered (results %))
+                                 (remove (set sites) (keys (:target-branches config))))
             done? (and (empty? only) (every? #{:delivered} (vals results)) (empty? out))]
         (title "Chantier: what is delivered")
         (when-let [ok (:delivered by-result)] (normalln "Delivered:" ok))
@@ -324,21 +325,18 @@
   (let [config (propagate/read-config root)
         dirs (dirs-of chantier)
         chosen (sort (if (seq only) only (keys dirs)))
-        ;; an application was tried on `la`, a site is on the computer until then
-        tried (fn [r]
-                (cond
-                  (some #{r} (:sites config)) "HEAD"
-                  (= "la" (propagate/target-branch config r)) "origin/la"))
+        ;; both were tried on `la`: the one of a site is this computer
+        promoted? #(= "la" (propagate/target-branch config %))
         {online true
          versioned false}
-        (group-by (comp some? tried) chosen)
+        (group-by promoted? chosen)
         works (->> online
                    (mapv (fn [r] [r
                                   (future (git-lines (dirs r) "fetch" "-q" "origin")
                                           (git-lines (dirs r)
                                                      "log"
                                                      "--format=%h %s"
-                                                     (str "origin/main.." (tried r))))]))
+                                                     "origin/main..origin/la"))]))
                    (mapv (fn [[r work]] [r @work])))
         ready (for [[r work] works :when (or (seq work) (seq only))] r)
         log #(str (fs/path root "target" "chantier" (str % "-prod.log")))]
