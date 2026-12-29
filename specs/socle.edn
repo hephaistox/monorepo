@@ -551,7 +551,7 @@
    {:titre "Chaîne d'intégration hors de portée des mises à jour automatiques"
     :statut :tenue
     :preuve
-    "Le jeton de dependencies.yml n'a pas le droit de modifier un workflow ; versions dans .github/tool-versions.env ; étapes tierces par Dependabot seul ; bb propagate et bb copy gardent les versions que seul un projet définit (tests tasks.propagate-test/shared-files-test et tasks.shared-test/copy-test)"
+    "Le jeton de dependencies.yml n'a pas le droit de modifier un workflow ; versions dans .github/tool-versions.env ; étapes tierces par Dependabot seul ; bb copy, que bb la --pins-only et donc bb propagate appliquent aussi, garde les versions que seul un projet définit (test tasks.shared-test/copy-test)"
     :le "2026-12-26"
     :avis {:verdict :accord
            :le "2026-12-26"

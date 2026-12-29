@@ -15,6 +15,7 @@
    [clojure.edn                 :as edn]
    [clojure.set                 :as set]
    [clojure.string              :as str]
+   [tasks.la                    :as la]
    [tasks.propagate             :as propagate]))
 
 (def delivering
@@ -189,79 +190,9 @@
                        task
                        args))))
 
-(defn- start-la!
-  "Starts `bb la` with `args` in `dir`, its output in the file `log`."
-  [dir env args log]
-  (fs/create-dirs (fs/parent log))
-  (apply p/process
-         {:dir dir
-          :extra-env env
-          :in :inherit
-          :out (fs/file log)
-          :err :out}
-         "bb"
-         "la"
-         args))
-
-(defn fetch-lib!
-  "Downloads the commit `sha` just pushed of `lib`: several projects pinning it at the same time would hinder each other in
-  the cache of clojure. One that fails only leaves it to them."
-  [lib sha]
-  (p/shell {:continue true
-            :dir (str (fs/create-temp-dir))
-            :out :string
-            :err :string}
-           "clojure"
-           "-Sdeps"
-           (pr-str {:deps {lib {:git/url (str "https://github.com/hephaistox/" (name lib) ".git")
-                                :git/sha sha}}})
-           "-P"))
-
-(def poll-ms "How long between two looks at a delivery that runs." 500)
-
-(defn- follow!
-  "Waits for the process `la`, that writes its commit in the file `told` once pushed: `(pushed! sha)` is then called. It is stopped once `(stopped?)`. Returns `:delivered`, `:failed`, or `:skipped` if stopped."
-  [la told pushed! stopped?]
-  (loop [told? false]
-    (let [alive? (p/alive? la)
-          sha (when (and (not told?) (fs/exists? told)) (not-empty (slurp (str told))))]
-      (when sha (pushed! sha))
-      (cond
-        (not alive?) (if (zero? (:exit @la)) :delivered :failed)
-        (stopped?) (do (p/destroy-tree la) @la :skipped)
-        :else (do (Thread/sleep poll-ms) (recur (boolean (or told? sha))))))))
-
-(defn deliver-all!
-  "The result of each project of `order`: `:delivered`, `:failed`, or `:skipped` after one it depends on in `graph`. All
-  are delivered at the same time, each as soon as those it depends on are pushed, or delivered for those of `published`;
-  the ones of `lasts` once every other one is over. `(deliver! repo shas pushed! stopped?)` delivers one: `shas` are the
-  commits of those it depends on, `{repo sha}`, it calls `(pushed! sha)` once its own is, and gives up when `(stopped?)`,
-  one it depends on having failed."
-  [graph order {:keys [published lasts]} deliver!]
-  (let [pushed (into {} (map (juxt identity (fn [_] (promise)))) order)
-        ends (into {} (map (juxt identity (fn [_] (promise)))) order)
-        lost? #{:failed :skipped}
-        one
-        (fn [r]
-          (let [ups (filter pushed (get graph r))
-                stopped? (fn [] (some #(lost? (deref (ends %) 0 nil)) ups))]
-            (when (contains? lasts r) (run! #(deref (ends %)) (remove (set lasts) order)))
-            (let [shas
-                  (into {} (map (fn [u] [u (if (published u) (do @(ends u) nil) @(pushed u))])) ups)
-                  result
-                  (try (if (stopped?)
-                         :skipped
-                         (deliver! r (into {} (filter val) shas) #(deliver (pushed r) %) stopped?))
-                       (catch Exception _ :failed))]
-              ;; the end first: those waiting for the push then see a failure
-              (deliver (ends r) result)
-              (deliver (pushed r) nil))))]
-    (run! deref (mapv #(future (one %)) order))
-    (update-vals ends deref)))
-
 (defn deliver-chantier
   "`bb chantier la`: tells what each project of the `chantier` of `root` would deliver, and with `go?`, once
-  asked, delivers them all at the same time, each as soon as those it depends on are pushed, see [[deliver-all!]]: its own
+  asked, delivers them all at the same time, each as soon as those it depends on are pushed, see [[tasks.la/deliver-all!]]: its own
   `bb la` runs its fast tests, GitHub the others. The chantier is closed when nothing is left. `only`, when not empty, restricts it to these projects. Returns an exit code."
   [{:keys [title subtitle normalln errorln uri-str]
     :as printers}
@@ -318,7 +249,7 @@
          say! (fn [print! & texts] (locking root (apply print! texts)))
          _ (title "Delivery")
          results
-         (deliver-all!
+         (la/deliver-all!
           graph
           (apply concat order)
           ;; the checks of the others read the socle published; `bb la` may rebase the monorepo, whose code runs here
@@ -344,14 +275,15 @@
                     normalln
                     r
                     "- opens in the browser once validated: when all sites are tried, press Enter once for each"))
-                 result (follow! (start-la! (dirs r) (if (= r socle) {} env) args (log r))
-                                 told
-                                 (fn [sha]
-                                   (say! normalln r "- pushed," (subs sha 0 (min 7 (count sha))))
-                                   (when (and (libs r) (< 1 (count (propagate/downstream graph r))))
-                                     (fetch-lib! (libs r) sha))
-                                   (pushed! sha))
-                                 stopped?)]
+                 result (la/follow! (la/start-la! (dirs r) (if (= r socle) {} env) args (log r))
+                                    told
+                                    (fn [sha]
+                                      (say! normalln r "- pushed," (subs sha 0 (min 7 (count sha))))
+                                      (when (and (libs r)
+                                                 (< 1 (count (propagate/downstream graph r))))
+                                        (la/fetch-lib! (libs r) sha))
+                                      (pushed! sha))
+                                    stopped?)]
                 (case result
                   :delivered (say! normalln r "- delivered")
                   :failed (say! errorln r "- failed, see" (uri-str (log r)))

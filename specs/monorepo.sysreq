@@ -262,7 +262,7 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-002 "Un commit par consommateur" : event-driven
     depends-on REQ-PPG-001
     source "AC-005-01"
-    :: "Un commit à lire et à annuler : dans un épinglage, seul le sha change, les commentaires du fichier restent. Les fichiers partagés, listés dans ext_src.edn, doivent venir du commit épinglé"
+    :: "Un commit à lire et à annuler : dans un épinglage, seul le sha change, les commentaires du fichier restent. Les fichiers partagés, listés dans ext_src.edn, doivent venir du commit épinglé. Fait par le bb la --pins-only du projet (auto-build:REQ-SHP-018)"
     "Quand un consommateur est traité, le monorepo doit réunir en un seul commit ses nouveaux épinglages et la copie
      des fichiers qu'il partage."
     priority must
@@ -287,8 +287,8 @@ requirements "Propagation" scoped-to Propagation {
     source "AC-005-03"
     :: "Une application reçoit ses commits sur la, par une pull request, une fois ses contrôles réussis ; sa mise en
         production, bb prod, demande un accord. Les autres, bibliothèques comprises, les reçoivent sur main,
-        depuis une branche : arriver sur main met un site en ligne. La branche et la pull request, propres à GitHub,
-        passent par les fonctions d'auto-build, testées là-bas"
+        depuis une branche : arriver sur main met un site en ligne. La branche et la pull request
+        sont faites par le bb la du projet, testé dans auto-build ; un site statique attend son bb prod (REQ-PPG-021)"
     "Quand un projet est poussé, le monorepo doit le pousser sur la branche que resources/propagate.edn lui donne, ou sur
      main à défaut, n'avancer cette branche que sur le commit validé, et passer par une pull request si ce n'est pas main."
     priority must
@@ -296,11 +296,10 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-006 "Tests sur le poste sur demande" : event-driven
     source "AC-006-01"
     :: "La chaîne de chaque projet le teste sur sa branche avant que sa branche cible bouge (REQ-PPG-016), une adaptation
-        comprise : la tester aussi sur le poste faisait attendre tous les projets (monorepo#23). Hors de GitHub, aucune
-        chaîne ne le ferait.
-        Le projet est testé dans une copie neuve, sans paquets npm : un projet qui en verrouille les reçoit d'abord"
-    "Quand l'option --check est donnée, ou qu'un projet hors de GitHub a une branche du nom de la modification, le monorepo ne doit le
-     pousser que si ses paquets npm, quand il a un package-lock.json, s'installent et si bb gha y réussit."
+        comprise : la tester aussi sur le poste faisait attendre tous les projets (monorepo#23). Le projet
+        fait ces tests lui-même (auto-build:REQ-SHP-020)"
+    "Quand l'option --check est donnée, le monorepo doit demander à chaque projet de ne pousser son commit que si ses
+     contrôles réussissent sur le poste, un projet après l'autre."
     priority must
 
   REQ-PPG-007 "Projet en échec laissé intact" : unwanted
@@ -342,9 +341,9 @@ requirements "Propagation" scoped-to Propagation {
 
   REQ-PPG-012 "Bilan" : event-driven
     source "AC-007-02"
-    :: "Après un échec, les copies de travail servent à comprendre ; sinon elles sont retirées"
+    :: "Après un échec, la copie de travail sert à comprendre : le projet la garde et dit où (auto-build:REQ-SHP-018)"
     "Quand une propagation se termine, le monorepo doit avoir nommé chaque projet autorisé absent du poste, puis donner chaque commit poussé et chaque projet laissé de côté avec
-     sa raison, et garder les copies de travail si un projet est en échec."
+     sa raison, et dire où lire ce qu'a affiché chaque projet."
     priority must
 
   // avis : accord 2026-12-27 ce1c72ea4043 — Passe la limite à 15 minutes
@@ -361,7 +360,7 @@ requirements "Propagation" scoped-to Propagation {
     depends-on REQ-PPG-002
     source "AC-005-01 ; socle:REQ-MAJ-008"
     :: "Un projet ajoute les versions de ses propres outils au fichier .github/tool-versions.env qu'il partage : le
-        recopier tel quel les effacerait, et sa chaîne échouerait. La copie est celle d'auto-build, bb copy"
+        recopier tel quel les effacerait, et sa chaîne échouerait. La copie est faite par le bb la du projet, avec le code de bb copy"
     "Le monorepo doit garder, en copiant un fichier de variables partagé, chaque variable que seul le projet définit."
     priority must
 
@@ -414,6 +413,14 @@ requirements "Propagation" scoped-to Propagation {
     priority must
 
   // avis : accord 2026-12-27 1dc71ed34ee4
+  REQ-PPG-023 "Dépôt privé signalé" : event-driven
+    depends-on REQ-PPG-012
+    source "AC-007-04 ; monorepo#36 ; demande d'Anthony Caumond du 2026-12-29"
+    :: "Lu sur GitHub à chaque fois : une liste écrite ici vieillirait. Sans réponse, le projet est nommé sans marque,
+        et la propagation continue"
+    "Quand une propagation nomme un projet dont le dépôt est privé sur GitHub, le monorepo doit faire suivre son nom de (P)."
+    priority should
+
   REQ-PPG-022 "Toutes les vagues à la suite" : event-driven
     depends-on REQ-PPG-016, REQ-PPG-019
     source "AC-005-01 ; décision d'Anthony Caumond du 2026-12-25"
@@ -432,12 +439,16 @@ requirements "Propagation" scoped-to Propagation {
     priority should
 
   // avis : accord 2026-12-27 203ee8e37d81
-  REQ-PPG-021 "Site statique livré depuis son dossier" : ubiquitous
-    depends-on REQ-PPG-004
-    source "AC-005-03 ; auto-build:REQ-SHP-011 ; décision d'Anthony Caumond du 2026-12-25"
-    :: "Arriver sur main met un site en ligne : bb la le lance d'abord sur le poste. Les sites sont listés par
-        :sites, dans resources/propagate.edn"
-    "Le monorepo ne doit pousser aucun site statique, et doit nommer ceux qui sont en retard à la fin d'une propagation."
+  REQ-PPG-021 "Site statique dans les vagues, essayé sur le poste" : event-driven
+    depends-on REQ-PPG-004, REQ-PPG-019
+    source "AC-005-05 ; auto-build:REQ-SHP-021 ; monorepo#36 ; décision d'Anthony Caumond du 2026-12-29"
+    :: "Un site part dès que possible, comme les autres projets. Il attend aussi ceux dont il copie des fichiers sans les
+        épingler, auto-core : un fichier copié qui a changé le met en retard. Arriver sur main le met en ligne : son
+        environnement d'essai est le poste, et bb prod, dans son dossier, fait la suite. Les sites sont listés par :sites,
+        dans resources/propagate.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues"
+    "Quand les projets dont un site statique dépend, ou dont il copie des fichiers, sont à jour, le monorepo doit le
+     livrer comme les autres jusqu'à son essai sur le poste, laisser main telle quelle, et nommer à la fin de la
+     propagation les sites qui attendent leur mise en ligne."
     priority must
 }
 
@@ -506,8 +517,8 @@ requirements "Outillage" scoped-to Outillage {
     source "Constraint: Orchestration seulement ; décision d'Anthony Caumond du 2026-12-28"
     :: "Un projet se teste, se met à jour et se livre de la même façon, seul ou depuis la racine : on peut refaire chaque
         étape à la main chez lui. Un comportement qui manque s'ajoute à auto-build ou au projet, pas à la racine, qui
-        garde le choix des projets, leur ordre, l'arrêt de ceux qui dépendent d'un échec et le bilan. Pas encore tenue
-        par bb propagate, qui épingle, commite et pousse lui-même, ni par bb pins-local et bb pins-latest, qui écrivent
+        garde le choix des projets, leur ordre, l'arrêt de ceux qui dépendent d'un échec et le bilan. Tenue par bb propagate
+        depuis monorepo#32. Pas encore tenue par bb pins-local et bb pins-latest, qui écrivent
         les épinglages, ni par bb decisions --apply, qui écrit les avis dans les specs. Lire un projet reste libre.
         Sans test automatisé : relecture du code de src/tasks"
     "Le monorepo doit agir dans un projet uniquement en lançant les commandes bb de ce projet."
@@ -600,10 +611,14 @@ requirements "Documentation" scoped-to Documentation {
   REQ-DOC-006 "Règles de livraison reliées aux exigences" : unwanted
     depends-on REQ-DOC-005
     source "Constraint: Documentation publiée ; socle:REQ-LIV-010"
-    :: "Une règle que rien ne porte n'est contrôlée nulle part, une exigence disparue ne veut plus rien dire. Le lien est
-        dans docs/codox/livraison-exigences.md"
-    "Si une section du document de livraison n'est reliée à aucune exigence, ou si une exigence qui lui est reliée
-     n'existe ni dans le monorepo, ni dans auto-build, ni dans le socle, alors la chaîne du monorepo doit échouer."
+    :: "Une règle que rien ne porte n'est contrôlée nulle part, une exigence disparue ne veut plus rien dire. Dans
+        l'autre sens, une exigence de livraison que la page ignore pouvait la contredire sans que rien ne le montre
+        (monorepo#36). Exigences de livraison : REQ-PPG, REQ-CHA et REQ-LVR ici, REQ-SHP et REQ-PUB d'auto-build. Le lien
+        et les détails sont dans docs/codox/livraison-exigences.md"
+    "Si une section du document de livraison n'est reliée à aucune exigence, si une exigence qui lui est reliée
+     n'existe ni dans le monorepo, ni dans auto-build, ni dans le socle, ou si une exigence de livraison du monorepo ou
+     d'auto-build n'est ni reliée à une règle du document, ni déclarée comme un détail avec sa raison, alors la chaîne du
+     monorepo doit échouer."
     priority must
 }
 

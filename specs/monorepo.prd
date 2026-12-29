@@ -193,6 +193,7 @@ product "monorepo" {
           AC-005-02 "Les copies de travail et les branches locales ne sont pas touchées"
           AC-005-03 "Seuls les projets autorisés sont poussés, chacun sur sa branche cible"
           AC-005-04 "Les consommateurs peuvent être mis à jour vague par vague, ou un par un, dans l'ordre des dépendances"
+          AC-005-05 "Un site statique part dès que ses dépendances sont prêtes, s'essaie sur le poste, et n'est en ligne qu'après accord"
         }
       }
       US-006 "En tant que mainteneur, je veux qu'un consommateur que la modification casse ne soit pas poussé,
@@ -209,6 +210,7 @@ product "monorepo" {
           AC-007-01 "Un essai montre les commits sans rien pousser"
           AC-007-02 "Le bilan dit ce qui est poussé, laissé de côté, et pourquoi"
           AC-007-03 "La commande attend, à la fin, le résultat des chaînes d'intégration"
+          AC-007-04 "Un dépôt privé se reconnaît dans ce que la commande affiche"
         }
       }
     }
@@ -245,7 +247,7 @@ product "monorepo" {
     status in-progress
     addresses "Essayer une modification chez ses consommateurs"
     non-goals {
-      "Mettre en production — chaque application est essayée sur la, puis bb prod se lance depuis son dossier"
+      "Publier une version — une bibliothèque ou un outil se publie par bb prod, depuis son dossier"
     }
     stories {
       US-009 "En tant que mainteneur, je veux lancer une tâche dans tous les projets d'un chantier,

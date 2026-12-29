@@ -42,7 +42,7 @@ git clone git@github.com:hephaistox/auto-core.git auto_core # and so on, a direc
 | =bb pins-local <p>=          | Takes from their directory the dependencies that need it, pins the others; =--all= for every one |
 | =bb pins-latest <p>=         | Pins the dependencies on their local commit; =--remote= on the =main= of their remote           |
 | =bb chantier <task>=       | Runs a task in every project of the chantier, on their local clones, see below                  |
-| =bb propagate <p>=         | Reads every project at once, pushes =<p>= and every late one that waits for no other, pinned, on a branch, all at once; then moves =main=, or =la= for an application, by a pull request, to each commit once checked. Run again, it does the next wave. Ends with the result of the tests of each one |
+| =bb propagate <p>=         | Reads every project at once, delivers =<p>= and every late one that waits for no other, all at once, each by its own =bb la --pins-only=: pinned on a branch, then =main=, or =la= for an application, moves to it once checked. A static site is started here instead, and waits for its =bb prod=. Run again, it does the next wave. Ends with the result of the tests of each one; (P) follows a private repository |
 | =bb decisions=             | Writes in =target/decisions/decisions.json= every requirement of the socle with how each project applies it, and beside it, in =propres.json=, the decisions of the specs of each project; they tell private projects, never publish them. During a chantier, its projects are read on the branch checked out |
 | =bb decisions --branch <name>= | The same, read on that local branch in the projects where it holds work not published, as published in the others |
 | =bb decisions --apply <file>= | Writes the opinions given on them in the =specs/socle.edn= and the specs of each project, without committing |
@@ -78,12 +78,12 @@ When a consumer must be adapted, commit the change and each adaptation on a bran
 |-----------------------+----------------------------------------------------------------------------|
 | =--sequence=          | Does every wave, one after the other, without stopping                     |
 | =--dry-run=           | Shows the commits, pushes nothing                                          |
-| =--check=             | Tests each project (=npm ci= if needed, then =bb gha=) before its push     |
+| =--check=             | Each project tests itself here before its push, one after the other         |
 | =--branch <name>=     | Brings the branches of that name, rebased; GitHub tests them               |
 | =--except <project>=  | Leaves this project alone; may be given several times                      |
 | =--only <project>=    | Updates this project only; may be given several times |
 
-A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and the worktrees are kept to look into it. A static site is never pushed: =bb la=, in its directory, starts it on the computer before it goes online. The projects it may push to, their branches and the static sites are in [[file:resources/propagate.edn][propagate.edn]].
+A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and its copy is kept to look into it. What each one prints is in =target/propagate/=. A static site waits for the projects it pins or copies files from; once checked, it is started on the computer, press Enter once tried, and =bb prod=, in its directory, puts it online. A project whose auto-build does not know =bb la --pins-only= yet takes it once by =bb la --keep --pins=, in its directory. The projects it may push to, their branches and the static sites are in [[file:resources/propagate.edn][propagate.edn]].
 
 * Development
 | Command            | What it does                                                        |
@@ -95,7 +95,7 @@ A project that can't be pushed keeps its pins and still works; those depending o
 | =bb prod 1.2.3=    | Tags the current commit, once tried, as a version: it must be on =main=, validated |
 | =bb test=          | Tests of the tasks                                                  |
 | =bb format=, =bb lint= | Format and lint                                                 |
-| =bb delivery-check= | Every rule of the page on delivery is held by a requirement, that exists |
+| =bb delivery-check= | Every rule of the page on delivery is held by a requirement, that exists, and every requirement on delivery is told by the page or listed as a detail |
 | =bb deps=          | Pins =auto_build= on the last commit of its =main=, upgrades the tools of the chain |
 | =bb copy=          | Copies the files the projects share, listed in [[file:ext_src.edn][ext_src.edn]], from the commit of =auto_build= pinned |
 | =bb deps-check=    | =auto_build= up to date, refused towards =main= after 7 days or without an imposed commit, and conformity to the socle: every requirement treated; =bb socle= gives the entries to write |

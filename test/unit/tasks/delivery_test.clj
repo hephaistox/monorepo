@@ -22,6 +22,23 @@
              (findings
               "| One | r | `socle:REQ-A-1` |\n| Three | s | |\n| One | t | `other:REQ-A-1` |"))))))
 
+(deftest details-test
+  (testing
+    "REQ-DOC-006: a requirement on delivery is linked to a rule, or declared as a detail with its reason"
+    (let [defined {nil #{"REQ-PPG-1" "REQ-PPG-2" "REQ-VUE-1"}
+                   "auto-build" #{"REQ-SHP-1" "REQ-QUA-1"}}
+          findings #(sut/findings "## One\n"
+                                  (str header
+                                       "| One | r | `REQ-PPG-1` |\n\n## Details\n\n"
+                                       "| Requirement | Why |\n| --- | --- |\n"
+                                       %)
+                                  defined)]
+      (is (empty? (findings "| `REQ-PPG-2` | speed |\n| `auto-build:REQ-SHP-1` | text |")))
+      (is (= ["requirement that does not exist: REQ-PPG-3"
+              "requirement on delivery, neither in a rule nor in the details: REQ-PPG-2"
+              "detail without reason: auto-build:REQ-SHP-1"]
+             (findings "| `REQ-PPG-3` | gone |\n| `auto-build:REQ-SHP-1` | |"))))))
+
 (deftest page-test
   (testing "REQ-DOC-006: the page of the monorepo; bb delivery-check reads the socle too"
     (is (empty? (sut/findings (slurp sut/page)

@@ -69,10 +69,10 @@ The case at best:
 
 ![A change of auto-build: at best 8 to 10 minutes of commands and checks, plus your acceptance testing](livraison-globale.svg)
 
-- **All at once**: finishing a project unlocks all those that waited for it. They are prepared together, the short blue bars, and GitHub checks them together.
+- **All at once**: finishing a project unlocks all those that waited for it. They are prepared together, the short blue bars, and GitHub checks them together. The two static sites are among them.
 - **In order**: a project moves once the one it depends on has moved. auto-network-design waits for auto-sim; no application waits for auto-sim.
-- **Promote**: the three applications at the same time. One after the other, add about 4 min.
-- **Not in the drawing**: escaliers-blues and himalaya, delivered by their own `bb la`. monorepo and auto-socle use auto-build as a tool only, and update their own pin. The tag comes last, and is not timed.
+- **Promote**: the three applications and the two static sites at the same time. One after the other, add about 6 min.
+- **Not in the drawing**: monorepo and auto-socle use auto-build as a tool only, and update their own pin. The tag comes last, and is not timed.
 
 <br>
 
@@ -149,9 +149,10 @@ Run it at the root of the monorepo: `bb propagate auto_core`.
 
 | Step | What it does | Duration |
 | --- | --- | --- |
-| **Pin** | in each consumer, writes the new commit of the library, in a commit on its own branch | ≈ 7 s per project, those of a wave together |
+| **Pin** | in each consumer, its own `bb la --pins-only`: from the version published, in a temporary copy, one commit with the new commit of the library and the shared files, on its own branch. Your work in progress is not touched | ≈ 7 s per project, those of a wave together |
 | **GitHub checks** | the same as for `bb la`, in every consumer at the same time | 1 min 37 |
-| **Fast-forward** | each consumer moves once the projects it depends on have moved | – |
+| **Fast-forward** | each consumer moves once the projects it depends on have moved; a static site does not, `bb prod` does it | – |
+| **Open the site** | for a static site, on your computer: this is its `la` | – |
 
 **It works wave by wave.** A wave is every project that waits for no other one: they all start at once. The command stops at the end of the wave, for your acceptance testing. Run the same command again for the next wave.
 
@@ -159,8 +160,8 @@ For a change of auto-build:
 
 | Wave | Projects, all at once |
 | --- | --- |
-| **1** | auto-core, box63, vigie |
-| **2**, unlocked by auto-core | auto-opti, landing, agora |
+| **1** | auto-core, vigie |
+| **2**, unlocked by auto-core | auto-opti, landing, box63, agora, escaliers-blues, himalaya |
 | **3**, unlocked by auto-opti | auto-sim |
 | **4**, unlocked by auto-sim | auto-network-design |
 
@@ -171,11 +172,12 @@ For a change of auto-build:
 | `bb propagate auto_build --only auto_core` | the project you name, refused if one of its dependencies is late |
 
 - **A project has to be adapted**: commit the adaptation on a branch of that project, and add `--branch <name>`.
-- **A static site is in no wave**, since reaching `main` puts it online. The command names those that are late. In the folder of the site: `bb deps` and `bb copy`, commit, then `bb la`, which starts it on your computer first.
+- **A static site starts as soon as possible**, like any other project: in the wave after the projects it pins, or copies files from. Its trial environment is your computer: once GitHub has checked it, the site opens there; try it, then press Enter. It is not online until `bb prod`, in its folder.
+- **A private repository** is followed by (P) in what the command prints.
 - **auto-build changes again on the way**: the projects already done are late again, and come back in the first wave.
 - **On Mondays at 5:00 UTC**, the automatic update moves every project still late, static sites included.
 
-An application stops on `la`, ready for acceptance testing. A library or a tool gets a new release candidate.
+An application stops on `la`, ready for acceptance testing. A static site stops on your computer, ready for acceptance testing. A library or a tool gets a new release candidate.
 
 ### bb prod: release it
 
@@ -300,6 +302,7 @@ It is read on GitHub and on Clever Cloud, and updated in the terminal every 20 s
 
 - **A check fails**: nothing moves. Fix it, run the same command again.
 - **`main` or `la` moved during the checks**: A has to be rebased, so it gets a new id and is tested again. `bb la` does it by itself; `bb propagate` must be run again.
+- **A project fails in `bb propagate`**: it keeps its former pins, and still works. Only those that depend on it wait. Its copy is kept, to look into it.
 - **Acceptance testing fails**: fix it, and start again from `bb la`.
 - **A static site: `main` moved since your acceptance testing**: `bb prod` refuses. Run `bb la` again.
 - **The deployment fails**: run `bb prod` again, it resumes. For a static site, the old version stays online.

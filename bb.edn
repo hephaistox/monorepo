@@ -24,9 +24,11 @@
    "Write in a file every requirement of the socle with how each project applies it, and beside it the decisions of the specs of each project, to review them one by one; during a chantier, its projects are read on the branch checked out; --branch <name> reads the projects having that local branch there, the others as published; --apply <file> writes the opinions of that review in the specs/socle.edn and the specs of each project, without committing"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.decisions :as td]]
    :task (System/exit (td/run level1-header "." *command-line-args*))}
-  delivery-check {:doc "Every rule of the page on delivery is held by a requirement, that exists"
-                  :requires [[auto-build.echo :refer [level1-header]] [tasks.delivery :as td]]
-                  :task (System/exit (td/check level1-header "."))}
+  delivery-check
+  {:doc
+   "Every rule of the page on delivery is held by a requirement, and every requirement on delivery is told there"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.delivery :as td]]
+   :task (System/exit (td/check level1-header "."))}
   deps
   {:doc
    "Upgrade auto-build to the last commit of its main, and the tools of the chain to their version published since 7 days, at once for the one fixing a vulnerability with --security"
@@ -129,6 +131,7 @@
                    [tasks.decisions-test]
                    [tasks.delivery-test]
                    [tasks.docs-test]
+                   [tasks.la-test]
                    [tasks.latest-test]
                    [tasks.local-test]
                    [tasks.progress-test]
@@ -140,6 +143,7 @@
                                                       'tasks.decisions-test
                                                       'tasks.delivery-test
                                                       'tasks.docs-test
+                                                      'tasks.la-test
                                                       'tasks.latest-test
                                                       'tasks.local-test
                                                       'tasks.progress-test

@@ -51,7 +51,7 @@
 
 ## Every rule of the page, and its requirements
 
-If a requirement contradicts [the page](livraison.html), the requirement is the one to fix (`socle:REQ-LIV-010`). The prefix tells who holds it: `socle:`, `auto-build:`, or none for the monorepo. `bb delivery-check` refuses a section without a requirement, and a requirement that does not exist.
+If a requirement contradicts [the page](livraison.html), the requirement is the one to fix (`socle:REQ-LIV-010`). The prefix tells who holds it: `socle:`, `auto-build:`, or none for the monorepo. `bb delivery-check` refuses a section without a requirement, a requirement that does not exist, and a requirement on delivery told neither by a rule of the page nor by [the list of the details](#what-the-page-does-not-tell).
 
 | Section | Rule | Requirements |
 | --- | --- | --- |
@@ -63,18 +63,20 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Automatic updates | Every day, a vulnerability starts its fix, or an issue gives the line to write | `socle:REQ-MAJ-003`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-027`, `REQ-OTL-004` |
 | The commands in detail | A tested commit moves on unchanged; if the branch moved, it is rebased and tested again | `auto-build:REQ-SHP-003` |
 | The commands in detail | A commit is validated on a branch before reaching `main`, unchanged | `socle:REQ-DPT-010`, `socle:REQ-CHD-002`, `socle:REQ-CHD-015`, `auto-build:REQ-SHP-003` |
-| The commands in detail | GitHub refuses on `main` a commit that is not validated | `socle:REQ-DPT-009` |
+| The commands in detail | GitHub refuses on `main` a commit that is not validated | `socle:REQ-DPT-009`, `REQ-LVR-001` |
 | The commands in detail | The documentation of the monorepo is published each time `main` changes | `socle:REQ-LIV-005`, `socle:REQ-LIV-006`, `REQ-DOC-001` |
 | The commands in detail | A change is validated on a branch, then `main` moves to that same commit | `auto-build:REQ-SHP-003`, `auto-build:REQ-MNT-031`, `socle:REQ-DPT-001` |
 | The commands in detail | Consumers pin the commit as soon as it is on its branch; each one moves only after its dependencies | `auto-build:REQ-MNT-032`, `REQ-PPG-016` |
 | The commands in detail | A wave is every late project that waits for no other one; `--sequence` does all the waves | `REQ-PPG-019`, `REQ-PPG-022` |
 | The commands in detail | With `--only`, only the named consumer moves, after those it depends on | `REQ-PPG-018` |
-| The commands in detail | A static site is in no wave: it is delivered from its folder | `REQ-PPG-021`, `auto-build:REQ-SHP-011` |
+| The commands in detail | A static site starts once the projects it pins or copies files from are ready; checked, it opens on the computer, and `bb prod` puts it online | `REQ-PPG-021`, `auto-build:REQ-SHP-011`, `auto-build:REQ-SHP-021` |
+| The commands in detail | Each consumer takes the last versions by its own command, from its published version, in a temporary copy: the work in progress is not touched | `REQ-PPG-003`, `REQ-OTL-007`, `auto-build:REQ-SHP-018`, `auto-build:REQ-SHP-019` |
+| The commands in detail | A private repository is followed by (P) | `REQ-PPG-023` |
 | The commands in detail | A candidate only comes from a validated commit, and nothing in the repository blocks it | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-SHP-005` |
 | The commands in detail | The documentation of a library is published each time `main` changes, and nothing waits for it | `socle:REQ-BIB-012`, `auto-build:REQ-DOC-010` |
 | The commands in detail | Each consumer is pinned on the commit and tested, an adaptation too, on its branch, before its main branch moves | `socle:REQ-BIB-006`, `REQ-PPG-001`, `REQ-PPG-002`, `REQ-PPG-005`, `REQ-PPG-006`, `REQ-PPG-008`, `REQ-PPG-013` |
 | The commands in detail | The final version waits until every consumer has validated this commit on its `main` | `socle:REQ-BIB-009`, `socle:REQ-BIB-016`, `auto-build:REQ-PUB-012`, `auto-build:REQ-PUB-013` |
-| The commands in detail | The final tag is put on the commit that was tried, and never changes | `socle:REQ-BIB-010`, `socle:REQ-BIB-011`, `auto-build:REQ-PUB-008`, `auto-build:REQ-PUB-012` |
+| The commands in detail | The final tag is put on the commit that was tried, and never changes | `socle:REQ-BIB-010`, `socle:REQ-BIB-011`, `auto-build:REQ-PUB-006`, `auto-build:REQ-PUB-008`, `auto-build:REQ-PUB-012`, `REQ-LVR-004` |
 | The commands in detail | An approval is always asked for, once the candidate is tried everywhere; it covers the production of the applications and the final version | `auto-build:REQ-SHP-007` |
 | The commands in detail | A validated commit waits on its branch during acceptance testing on the computer; once approved, it reaches `main`, which puts it online | `auto-build:REQ-SHP-003`, `auto-build:REQ-SHP-011` |
 | The commands in detail | Only the copy tested the same day is sent, otherwise it is built and tested again; on failure, the old version stays online | `socle:REQ-CHD-002` |
@@ -91,18 +93,19 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Several projects at once: the chantier | What production would get is shown first; once approved, each application and static site goes there by its own `bb prod` | `REQ-CHA-007`, `REQ-OTL-007` |
 | Several projects at once: the chantier | A version is never published from the chantier | `REQ-CHA-003` |
 | Several projects at once: the chantier | What would leave is shown first; nothing leaves without approval, or with a change not committed | `REQ-CHA-004` |
-| Several projects at once: the chantier | Each project is delivered by its own `bb la` as soon as those it depends on are pushed, and its branch moves after theirs; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007`, `auto-build:REQ-SHP-017` |
+| Several projects at once: the chantier | Each project is delivered by its own `bb la` as soon as those it depends on are pushed, and its branch moves after theirs; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007`, `auto-build:REQ-SHP-013`, `auto-build:REQ-SHP-017` |
 | Several projects at once: the chantier | A project left on another branch than the one of the chantier is named, and nothing is delivered | `REQ-CHA-008`, `auto-build:REQ-DEV-017` |
 | Several projects at once: the chantier | The monorepo is tested and delivered with the projects, after them all | `REQ-CHA-009` |
 | Several projects at once: the chantier | The chantier is closed once all is delivered | `REQ-CHA-006` |
 | Where each project is | Each step of every project, up to production, is read when asked for, and never written | `REQ-VUE-004` |
 | If something goes wrong | Each command can be run alone, to resume after a failure | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
+| If something goes wrong | A project that fails in a propagation keeps its former pins, and only those depending on it wait; its copy is kept | `REQ-PPG-007`, `REQ-PPG-009`, `REQ-PPG-012` |
 | If something goes wrong | `bb prod` can be run alone after a failure | `auto-build:REQ-SHP-008` |
 | Common rules | Work commits never leave the computer; `bb la` squashes them into one per feature | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-002` |
 | Common rules | A commit pushed on the main branch is never changed | `socle:REQ-DPT-009` |
 | Common rules | Tasks have the same name in every project | `socle:REQ-LIV-010` |
 | Common rules | `bb bp` passes before pushing | `auto-build:REQ-QUA-010`, `auto-build:REQ-SHP-001` |
-| Common rules | "Commit validation" only runs `bb gha`: when it fails, the same command runs the same checks on the computer | `socle:REQ-DPT-001`, `auto-build:REQ-QUA-013` |
+| Common rules | "Commit validation" only runs `bb gha`: when it fails, the same command runs the same checks on the computer | `socle:REQ-DPT-001`, `auto-build:REQ-QUA-013`, `REQ-LVR-003` |
 | Common rules | Pins and rules of the socle are checked | `socle:REQ-MAJ-009`, `auto-build:REQ-MNT-002`, `auto-build:REQ-MNT-003`, `auto-build:REQ-MNT-011`, `auto-build:REQ-MNT-016` |
 | Common rules | Vulnerabilities are looked for | `socle:REQ-MAJ-004`, `auto-build:REQ-MNT-021`, `auto-build:REQ-MNT-028` |
 | Common rules | Each rule of the socle has a line in the registry; without it, or without an open issue for a gap, the commit is refused | `socle:REQ-DPT-004`, `socle:REQ-DPT-017`, `auto-build:REQ-MNT-017`, `auto-build:REQ-MNT-018` |
@@ -111,3 +114,27 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Common rules | The results of GitHub are the reference, from a clean copy | `socle:REQ-DPT-001`, `socle:REQ-CHD-001` |
 | Common rules | A branch moves by fast-forward to the validated commit; if it moved, the commit is rebased and validated again, or the propagation is to be run again | `auto-build:REQ-SHP-003`, `socle:REQ-MAJ-006`, `REQ-PPG-010`, `REQ-PPG-016` |
 | Common rules | A new push stops the validation of the previous one, never a deployment | `auto-build:REQ-SOC-002` |
+
+<br>
+
+---
+
+## What the page does not tell
+
+These requirements are about delivery, but change nothing in what the page says to do. A new one goes in the table above, or here with its reason.
+
+| Requirement | Why the page does not tell it |
+| --- | --- |
+| `REQ-PPG-004` | the list of the projects a propagation may push to, in `resources/propagate.edn` |
+| `REQ-PPG-011` | an option to look before pushing: nothing is delivered |
+| `REQ-PPG-014` | how the shared files are copied |
+| `REQ-PPG-015` | an option to leave a project aside, as if it were not in the list |
+| `REQ-PPG-017` | speed only: the projects are read at the same time |
+| `auto-build:REQ-SHP-009` | a protection of every push, that asks for nothing when no secret is there |
+| `auto-build:REQ-SHP-010` | what the command tells when GitHub refuses |
+| `auto-build:REQ-SHP-012` | an option for the delay the projects have to take a commit |
+| `auto-build:REQ-SHP-014` | how a delivery sets the chantier apart |
+| `auto-build:REQ-SHP-020` | an option to test on the computer too, what GitHub checks anyway |
+| `auto-build:REQ-PUB-001` | the arguments the command asks for |
+| `auto-build:REQ-PUB-009` | how the tag reaches GitHub |
+| `auto-build:REQ-PUB-010` | a protection: a version is only published by its workflow |

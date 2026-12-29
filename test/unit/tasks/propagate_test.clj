@@ -11,8 +11,8 @@
    [clojure.test.check.generators :as gen]
    [clojure.test.check.properties :as prop]
    [tasks.common                  :refer [auto-build-dir]]
-   [tasks.propagate               :as sut]
-   [tasks.shared                  :as shared]))
+   [tasks.la                      :as la]
+   [tasks.propagate               :as sut]))
 
 (defn- git
   [dir & args]
@@ -73,22 +73,53 @@
           (git (fs/path remotes (str name ".git")) "log" "--oneline" (str from ".." to)))))
 
 (defn- propagate
-  "Runs `bb propagate` with `args` in `root`. Returns its output."
+  "Runs `bb propagate` with `args` in `root`, each project being delivered by `tasks.la-stub`. Returns its output."
   [root args]
   (let
-    [{:keys [out err]}
-     (p/shell
-      {:dir (str root)
-       :out :string
-       :err :string
-       :continue true}
-      "bb"
-      "-cp" (str (fs/absolutize "src") ":" (fs/path auto-build-dir "src"))
-      "-e"
-      (format
-       "(require '[tasks.propagate :as t] '[auto-build.echo :refer [level1-header]])
-                            (println :exit (t/run level1-header %s))"
-       (pr-str args)))]
+    [cp (str/join
+         ":"
+         [(fs/absolutize "src") (fs/absolutize "test/unit") (fs/path auto-build-dir "src")])
+     no-config (str (fs/path (fs/create-temp-dir) "bb.edn"))
+     _ (spit no-config "{}")
+     code
+     '(do
+       (require
+        '[tasks.propagate :as t]
+        '[tasks.la :as la]
+        '[babashka.fs :as fs]
+        '[babashka.process :as p]
+        '[auto-build.echo :refer [level1-header]])
+       (alter-var-root
+        (resolve 'la/start-la!)
+        (constantly
+         (fn
+          [dir _ args log]
+          (fs/create-dirs (fs/parent log))
+          (apply
+           p/process
+           {:dir dir
+            :err :out
+            :out (fs/file log)}
+           "bb"
+           "--config"
+           no-config
+           "-cp"
+           cp
+           "-m"
+           "tasks.la-stub"
+           args))))
+       (println :exit (t/run level1-header args)))
+     {:keys [out err]} (p/shell {:dir (str root)
+                                 :out :string
+                                 :err :string
+                                 :continue true}
+                                "bb"
+                                "-cp" cp
+                                "-e" (format "(def cp %s) (def no-config %s) (def args %s) %s"
+                                             (pr-str cp)
+                                             (pr-str no-config)
+                                             (pr-str args)
+                                             (pr-str code)))]
     (str out err)))
 
 (deftest layers-test
@@ -110,15 +141,6 @@
   (is (= "auto_web" (sut/alias-repo ["auto_core" "auto_web"] 'com.github.hephaistox/auto-web-clj)))
   (is (= "auto_core" (sut/alias-repo ["auto_core" "auto_web"] 'com.github.hephaistox/auto-core)))
   (is (nil? (sut/alias-repo ["auto_core"] 'com.github.hephaistox/other))))
-
-(deftest commit-message-test
-  (is
-   (=
-    "Épinglages : auto-core fa09108, auto-web 2de1581, fichiers partagés recopiés\n\nbb propagate auto_core"
-    (sut/commit-message {"auto_web" "2de15811dd"
-                         "auto_core" "fa091087aa"}
-                        true
-                        "auto_core"))))
 
 (deftest propagate-test
   (let [tmp (fs/create-temp-dir)
@@ -180,14 +202,14 @@
         (is (= other0 (remote-sha remotes "other" "main"))
             "A repo out of the `:projects` is never touched")))
     (testing
-      "REQ-PPG-006, REQ-PPG-007: out of github, a branch of the change name whose tests fail is not pushed, its consumers skipped"
+      "REQ-PPG-006, REQ-PPG-007: a branch of the change name GitHub refuses does not move main, its consumers are skipped"
       (let [web1 (remote-sha remotes "lib_web" "main")
             la1 (remote-sha remotes "landing" "la")
             web-dir (fs/path root "lib_web")]
         (git web-dir "switch" "-q" "-c" "adapt")
         (commit! web-dir
                  {"adapted.txt" "yes"
-                  "bb.edn" "{:tasks {gha (System/exit 1)}}"}
+                  "refused.txt" "yes"}
                  "adapt")
         (git web-dir "switch" "-q" "main")
         (let [core2 (commit! (fs/path root "lib_core") {"src.clj" "(ns b)"} "change 2")
@@ -196,23 +218,14 @@
           (is (= core2 (remote-sha remotes "lib_core" "main")))
           (is (= web1 (remote-sha remotes "lib_web" "main")) "lib_web keeps its former pins")
           (is (= la1 (remote-sha remotes "landing" "la")))
-          (is (str/includes? out "its tests fail"))
+          (is (str/includes? out "failed - Commit validation fails"))
           (is (str/includes? out "skipped")))))
-    (testing
-      "REQ-PPG-006, REQ-PPG-008: once its tests pass, npm packages installed, the adaptation is pushed, its consumers follow"
+    (testing "REQ-PPG-006: once accepted, the adaptation reaches main, its consumers follow"
       (let [web-dir (fs/path root "lib_web")
             core2 (remote-sha remotes "lib_core" "main")]
         (git web-dir "switch" "-q" "adapt")
-        (commit!
-         web-dir
-         {"bb.edn"
-          "{:tasks {gha (System/exit (if (babashka.fs/exists? \"node_modules/tool/package.json\") 0 1))}}"
-          "package.json"
-          "{\"name\":\"web\",\"version\":\"1.0.0\",\"dependencies\":{\"tool\":\"file:tool\"}}"
-          "package-lock.json"
-          "{\"name\":\"web\",\"version\":\"1.0.0\",\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"web\",\"version\":\"1.0.0\",\"dependencies\":{\"tool\":\"file:tool\"}},\"node_modules/tool\":{\"resolved\":\"tool\",\"link\":true},\"tool\":{\"version\":\"1.0.0\"}}}"
-          "tool/package.json" "{\"name\":\"tool\",\"version\":\"1.0.0\"}"}
-         "tests fixed, that need an npm package")
+        (git web-dir "rm" "-q" "refused.txt")
+        (git web-dir "commit" "-q" "-m" "accepted")
         (git web-dir "switch" "-q" "main")
         (let [out (propagate root ["lib_core" "--sequence" "--branch" "adapt"])]
           (is (str/includes? out ":exit 0") out)
@@ -221,47 +234,6 @@
           (is (= (remote-sha remotes "lib_web" "main")
                  (get-in (remote-edn remotes "landing" "la" "deps.edn")
                          [:deps 'com.github.hephaistox/lib-web-sub :git/sha]))))))))
-
-(deftest adaptation-tested-by-its-chain-test
-  (let [tmp (fs/create-temp-dir)
-        root (fs/path tmp "mono")
-        remotes (fs/path tmp "remotes")
-        _ (fs/create-dirs root)
-        sha (repo! root remotes "app" {"bb.edn" "{:tasks {gha (System/exit 1)}}"})
-        dir (str (fs/path root "app"))
-        opened (atom [])
-        printers {:normalln (fn [& _])
-                  :errorln (fn [& _])}
-        process (fn [opts]
-                  (reset! opened [])
-                  (with-redefs [sut/pin-project! (constantly [])
-                                sut/format-changed! (constantly nil)
-                                shared/copy-beside! (constantly nil)
-                                sut/github-repo (constantly "hephaistox/app")
-                                ship/open-proposal! (fn [_ _ sha _] (swap! opened conj sha))]
-                    (#'sut/process-project
-                     printers
-                     {"app" {:dir dir
-                             :repo-dir dir
-                             :base "former"
-                             :target "main"
-                             :branch? true}}
-                     "app"
-                     "lib"
-                     opts)))]
-    (testing
-      "REQ-PPG-006: on github, an adaptation is pushed on its branch without being tested here"
-      (is (= :proposed (:status (process {}))))
-      (is (= [sha] @opened)))
-    (testing "REQ-PPG-006: --check tests it here, and pushes nothing when its tests fail"
-      (is (= {:status :failed
-              :reason "its tests fail"}
-             (process {:check? true})))
-      (is (empty? @opened)))
-    (testing "REQ-PPG-006: a mere pin is not tested here, an adaptation that no chain tests is"
-      (is (not (sut/tested-here? nil nil nil)))
-      (is (sut/tested-here? nil true nil)))
-    (fs/delete-tree tmp)))
 
 (deftest tools-apart-and-except-test
   (let [tmp (fs/create-temp-dir)
@@ -359,7 +331,11 @@
                                                    :sites ["site"]}})
         tool0 (repo! root remotes "tool" {"deps.edn" {}})
         tool-pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
-        core0 (repo! root remotes "core" {"bb.edn" tool-pin})
+        core0 (repo! root
+                     remotes
+                     "core"
+                     {"bb.edn" tool-pin
+                      "a.css" "a"})
         _ (repo! root remotes "watcher" {"bb.edn" tool-pin})
         opti0 (repo! root
                      remotes
@@ -367,7 +343,13 @@
                      {"bb.edn" tool-pin
                       "deps.edn" {:deps {'com.github.hephaistox/core {:git/sha core0
                                                                       :hephaistox/dir "../core"}}}})
-        site0 (repo! root remotes "site" {"bb.edn" tool-pin})
+        site0 (repo! root
+                     remotes
+                     "site"
+                     {"bb.edn" tool-pin
+                      "ext_src.edn" {'com.github.hephaistox/core {:files [["a.css" "b.css"]]}}
+                      "b.css" "a"})
+        site-dir (fs/path root "site")
         tool1 (commit! (fs/path root "tool") {"src.clj" "(ns a)"} "change")
         pin #(get-in (remote-edn remotes %1 "main" %2) [:deps %3 :git/sha])]
     (testing "REQ-PPG-019: every project that waits for no other one goes at once, then it stops"
@@ -376,156 +358,39 @@
         (is (= [tool1 tool1]
                (map #(pin % "bb.edn" 'com.github.hephaistox/tool) ["core" "watcher"])))
         (is (= opti0 (remote-sha remotes "opti" "main")))
-        (is (str/includes? out "by the same command: opti"))))
+        (testing "REQ-PPG-021: a static site waits for the projects it copies files from"
+          (is (str/includes? out "by the same command: opti, site")))))
     (testing "REQ-PPG-019: run again, it does the next wave"
       (let [out (propagate root ["tool"])]
         (is (str/includes? out ":exit 0") out)
         (is (= (remote-sha remotes "core" "main")
                (pin "opti" "deps.edn" 'com.github.hephaistox/core)))
-        (testing "REQ-PPG-021: a late static site is told, and left as it is"
-          (is (str/includes? out "`bb la`: site"))
+        (testing "REQ-PPG-021: a static site is tried here, not put online"
+          (is (str/includes? out "`bb prod` in the directory of each: site"))
+          (is (= tool1
+                 (get-in (remote-edn remotes "site" "ship/pins" "bb.edn")
+                         [:deps 'com.github.hephaistox/tool :git/sha])))
           (is (= site0 (remote-sha remotes "site" "main"))))))
-    (testing "REQ-PPG-021: a static site is not pushed even when named"
-      (let [out (propagate root ["tool" "--only" "site"])]
-        (is (str/includes? out ":exit 1") out)
-        (is (= site0 (remote-sha remotes "site" "main")))))
+    (testing "REQ-PPG-021: tried, it is not done again, but told until `bb prod`"
+      (let [out (propagate root ["tool"])]
+        (is (str/includes? out "Now: tool\n") out)
+        (is (str/includes? out "`bb prod` in the directory of each: site")))
+      (git site-dir "push" "-q" "origin" "origin/ship/pins:main" ":ship/pins")
+      (is (not (str/includes? (propagate root ["tool"]) "`bb prod`"))))
+    (testing "REQ-PPG-021: a file it copies, changed, makes it late"
+      (commit! (fs/path root "core") {"a.css" "new"} "style")
+      (git (fs/path root "core") "pull" "-q" "--rebase" "origin" "main")
+      (let [out (propagate root ["core" "--dry-run"])]
+        (is (str/includes? out "Now: core, opti, site") out)))
+    (testing "REQ-PPG-021: no project depends on a static site, it is not propagated"
+      (is (str/includes? (propagate root ["site"]) ":exit 1")))
     (fs/delete-tree tmp)))
-
-(deftest prepare-all-test
-  (let [graph {"core" #{"build"}
-               "vigie" #{"build"}
-               "opti" #{"core"}
-               "agora" #{"core"}}
-        order ["build" "core" "vigie" "agora" "opti"]]
-    (testing "REQ-PPG-020: the projects a same one unlocks are prepared at the same time, after it"
-      (let [first-wave (java.util.concurrent.CountDownLatch. 2)
-            second-wave (java.util.concurrent.CountDownLatch. 2)
-            meet #(do (.countDown %) (.await % 5 java.util.concurrent.TimeUnit/SECONDS))
-            results (atom nil)
-            out (with-out-str (reset! results (sut/prepare-all
-                                               graph
-                                               order
-                                               true
-                                               (fn [repo ups]
-                                                 (print (str "<" repo))
-                                                 (let [met (case repo
-                                                             ("core" "vigie") (meet first-wave)
-                                                             ("opti" "agora") (meet second-wave)
-                                                             true)]
-                                                   (print (str repo ">"))
-                                                   [met (set (keys ups))])))))]
-        (is (= {"build" [true #{}]
-                "core" [true #{"build"}]
-                "vigie" [true #{"build"}]
-                "opti" [true #{"core"}]
-                "agora" [true #{"core"}]}
-               @results))
-        (is (every? #(str/includes? out (str "<" % % ">")) order)
-            "The output of a project is not mixed with the others")))
-    (testing "REQ-PPG-020: tested on this computer, they are prepared one after the other"
-      (let [busy (atom 0)
-            most (atom 0)]
-        (sut/prepare-all
-         graph
-         order
-         false
-         (fn [_ _] (swap! most max (swap! busy inc)) (Thread/sleep 5) (swap! busy dec)))
-        (is (= 1 @most))))))
 
 (deftest configuration-test
   (let [{:keys [projects checks target-branches sites]} (sut/read-config ".")]
     (testing "REQ-PPG-005: every project has the checks its target branch waits for, a library too"
       (is (every? (set projects) (concat (keys checks) (keys target-branches) sites)))
-      (is (every? checks projects)))
-    (testing "REQ-PPG-005: the branch proposing a commit to main tells the checks where it goes"
-      (is (= "ship/propagate-auto_build" (sut/proposal-branch "auto_build" "main")))
-      (is (= "propagate/auto_build" (sut/proposal-branch "auto_build" "la"))))))
-
-(deftest deliver-proposals-test
-  (let [graph {"core" #{}
-               "web" #{"core"}
-               "app" #{"web"}
-               "opti" #{"core"}
-               "late" #{"core" "old"}}
-        order ["core" "old" "web" "opti" "late" "app"]
-        proposed {:status :proposed
-                  :sha "s"
-                  :proposal {:target "main"}}
-        results (assoc (zipmap order (repeat proposed)) "old" {:status :up-to-date})
-        deliver (fn [close!]
-                  (let [moved (atom [])
-                        res (sut/deliver-proposals
-                             graph
-                             results
-                             order
-                             (fn [repo result]
-                               (when (close! repo result) (swap! moved conj repo) true)))]
-                    [(update-vals res :status) @moved res]))]
-    (testing "REQ-PPG-016: each project moves once, after those it depends on"
-      (let [[statuses moved] (deliver (constantly true))
-            rank (zipmap moved (range))]
-        (is (= (assoc (zipmap order (repeat :pushed)) "old" :up-to-date) statuses))
-        (is (= 5 (count moved)))
-        (is (every? (fn [[r ups]] (every? #(< (rank % -1) (rank r)) ups)) graph))))
-    (testing "REQ-PPG-016: the checks are waited for at the same time, not one after the other"
-      (let [both (java.util.concurrent.CountDownLatch. 2)
-            [statuses] (deliver (fn [repo _]
-                                  (or (not (#{"web" "opti"} repo))
-                                      (do (.countDown both)
-                                          (.await both 5 java.util.concurrent.TimeUnit/SECONDS)))))]
-        (is (= [:pushed :pushed] (map statuses ["web" "opti"])))))
-    (testing
-      "REQ-PPG-007, REQ-PPG-016: a project whose checks fail does not move, nor those depending on it; the others do"
-      (let [[statuses moved res]
-            (deliver (fn [repo _] (if (= "web" repo) (throw (ex-info "GitHub refuses" {})) true)))]
-        (is (= {"core" :pushed
-                "old" :up-to-date
-                "web" :failed
-                "opti" :pushed
-                "late" :pushed
-                "app" :skipped}
-               statuses))
-        (is (= #{"core" "opti" "late"} (set moved)))
-        (is (= "GitHub refuses" (get-in res ["web" :reason])))
-        (is (str/includes? (get-in res ["app" :reason]) "`web` is not delivered"))))
-    (testing "REQ-PPG-010: a target that moved meanwhile is told, and the project fails"
-      (let [[statuses _ res] (deliver (fn [repo _] (not= "opti" repo)))]
-        (is (= :failed (statuses "opti")))
-        (is (str/includes? (get-in res ["opti" :reason]) "moved meanwhile"))))))
-
-(deftest shared-files-test
-  (testing
-    "REQ-PPG-002, REQ-PPG-014: the shared files come from the commit pinned, the versions only the project sets are kept"
-    (let [tmp (fs/create-temp-dir)
-          root (fs/path tmp "mono")
-          remotes (fs/path tmp "remotes")
-          versions ".github/tool-versions.env"
-          _ (fs/create-dirs root)
-          _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
-          tool0 (repo! root
-                       remotes
-                       "tool"
-                       {"deps.edn" {}
-                        "from.txt" "old"
-                        versions "BB_VERSION=1\n"})
-          app0 (repo! root
-                      remotes
-                      "lib_app"
-                      {"bb.edn" {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
-                       "ext_src.edn" {'com.github.hephaistox/tool
-                                      {:files [versions ["from.txt" "a/to.txt"]]}}
-                       versions "BB_VERSION=1\n# Its own\nCHROME_VERSION=7\n"})
-          _ (commit! (fs/path root "tool")
-                     {"from.txt" "new"
-                      versions "BB_VERSION=2\n"}
-                     "change")
-          out (propagate root ["tool"])
-          remote-text #(git (fs/path remotes "lib_app.git") "show" (str "main:" %))]
-      (is (str/includes? out ":exit 0") out)
-      (is (= "new" (remote-text "a/to.txt")))
-      (is (= "BB_VERSION=2\n# Its own\nCHROME_VERSION=7" (remote-text versions)))
-      (is (= 1 (count-commits remotes "lib_app" app0 "main"))
-          "The pins and the shared files are one commit"))))
+      (is (every? checks projects)))))
 
 (deftest watch-runs-test
   (let [run (fn [status conclusion]
@@ -612,7 +477,7 @@
       (let [out (propagate root ["lib_core" "--dry-run"])]
         (is (str/includes? out ":exit 0") out)
         (is (str/includes? out "local change"))
-        (is (str/includes? out "lib-core "))
+        (is (str/includes? out "Pins com.github.hephaistox/lib-core"))
         (is (untouched? core0))))
     (testing "REQ-VUE-003: an unknown project is told, with the ones available"
       (let [out (propagate root ["lib_cor"])]
@@ -626,15 +491,14 @@
         "REQ-PPG-009, REQ-PPG-012: a local main diverged from the remote is not pushed, its consumers skipped"
         (let [out (propagate root ["lib_core"])]
           (is (str/includes? out ":exit 1") out)
-          (is (str/includes? out "has diverged"))
-          (is (str/includes? out "`lib_core` is not pushed"))
-          (is (str/includes? out "Worktrees kept in"))
+          (is (str/includes? out "failed - main does not rebase on main"))
+          (is (str/includes? out "`lib_core` is not delivered"))
           (is (untouched? core1))))
       (testing "REQ-PPG-009: a branch that doesn't rebase is not pushed"
         (git core-dir "branch" "conflict")
         (let [out (propagate root ["lib_core" "--branch" "conflict"])]
           (is (str/includes? out ":exit 1") out)
-          (is (str/includes? out "doesn't rebase"))
+          (is (str/includes? out "conflict does not rebase on main"))
           (is (untouched? core1)))))))
 
 (deftest repos-read-together-test
@@ -668,7 +532,7 @@
           (is (= [true true true] @together?))
           (is (= (dissoc shas "lib_c") (update-vals projects :base)))
           (is (= ["`lib_c`: no `origin/main`, left out"] @errors))
-          (sut/remove-tree tree))))))
+          (fs/delete-tree (:dir tree)))))))
 
 (defn- local-state
   "What a propagation must leave as is in the repo `dir`: files, current branch, local branches."
@@ -732,3 +596,109 @@
                                   (map vector names shas))))
                    (finally (fs/delete-tree tmp))))))]
       (is (:pass? res) (pr-str (:shrunk res))))))
+
+(deftest la-args-test
+  (let [dir (fs/create-temp-dir)
+        project
+        (fn [repo files] (write-files (fs/path dir repo) files) {:dir (str (fs/path dir repo))})
+        pin {:git/sha "old"}
+        projects {"tool" (project "tool" {"deps.edn" {}})
+                  "core" (project "core" {"deps.edn" {}})
+                  "app" (assoc (project "app"
+                                        {"bb.edn" {:deps {'com.github.hephaistox/tool pin}}
+                                         "deps.edn" {:deps {'com.github.hephaistox/core pin}}})
+                               :branch
+                               "adapt")
+                  "site" (project "site"
+                                  {"bb.edn" {:deps {'com.github.hephaistox/tool pin}}
+                                   "ext_src.edn" {'com.github.hephaistox/core {:files ["a"]}}})}
+        printers {:errorln (fn [& _])
+                  :normalln (fn [& _])}
+        args #(sut/la-args printers projects %1 %2 "told" %3)]
+    (testing "REQ-PPG-002: the commits just pushed, and only them, are given to the project"
+      (is (= ["--pins-only"
+              "--branch"
+              "adapt"
+              "--pin"
+              "com.github.hephaistox/core=new"
+              "--pushed"
+              "told"]
+             (args "app" {"core" "new"} {}))))
+    (testing "REQ-PPG-006, REQ-PPG-011: with the options of the propagation"
+      (is (= ["--pins-only" "--branch" "adapt" "--check" "--dry-run" "--pushed" "told"]
+             (args "app"
+                   {}
+                   {:check? true
+                    :dry-run? true}))))
+    (testing "REQ-PPG-021: a static site is given the commit it copies files from"
+      (is (= ["--pins-only" "--pin" "com.github.hephaistox/core=new" "--pushed" "told"]
+             (args "site" {"core" "new"} {}))))
+    (fs/delete-tree dir)))
+
+(deftest failure-reason-test
+  (testing "REQ-PPG-007: the reason is what `bb la` says last"
+    (is
+     (= "Commit validation fails"
+        (sut/failure-reason
+         "* Commit\n\u001b[31m! Commit validation fails\u001b[39m\nIts copy is kept in /tmp/a\n"))))
+  (testing "REQ-PPG-007: a project whose auto-build is too old is told how to receive the new one"
+    (is (str/includes? (sut/failure-reason "Unknown option: \"--pins-only\"\nUsage")
+                       "`bb la --keep --pins`"))))
+
+(deftest deliver-projects-test
+  (let [root (fs/create-temp-dir)
+        said (atom [])
+        say (fn [& msg] (swap! said conj (str/join " " msg)) nil)
+        projects (into {}
+                       (for [r ["a" "b" "c"]]
+                         [r {:dir (str root)
+                             :repo-dir (str root)
+                             :target "main"
+                             :private? (= "b" r)}]))
+        lock (str (fs/path root "lock"))]
+    (testing "REQ-PPG-006: tested here, the projects are delivered one after the other"
+      (with-redefs [la/poll-ms 10
+                    la/start-la!
+                    (fn [_ _ args log]
+                      (fs/create-dirs (fs/parent log))
+                      (p/process {:out (fs/file log)
+                                  :err :out}
+                                 "sh"
+                                 "-c"
+                                 "mkdir \"$1\" && sleep 0.1 && rmdir \"$1\" && printf sha > \"$2\""
+                                 "sh"
+                                 lock
+                                 (last args)))]
+        (is (= {"a" :pushed
+                "b" :pushed
+                "c" :pushed}
+               (update-vals (sut/deliver-projects! {:normalln say
+                                                    :errorln say
+                                                    :subtitle say
+                                                    :uri-str identity}
+                                                   root
+                                                   projects
+                                                   {}
+                                                   ["a" "b" "c"]
+                                                   #{}
+                                                   {:check? true})
+                            :status)))))
+    (testing "REQ-PPG-023: a private repository is told by (P), a public one is not"
+      (is (some #{"b (P), on main"} @said))
+      (is (some #{"a, on main"} @said)))
+    (fs/delete-tree root)))
+
+(deftest private-test
+  (let [asked (fn [answer]
+                (with-redefs [sut/github-repo (constantly "o/a")
+                              ship/sh (constantly answer)]
+                  (sut/private? ".")))]
+    (testing "REQ-PPG-023: GitHub tells it; no answer is not a private repository, nor a failure"
+      (is (true? (asked {:ok? true
+                         :out "true"})))
+      (is (false? (asked {:ok? true
+                          :out "false"})))
+      (is (nil? (asked {:ok? false
+                        :out ""}))))
+    (testing "REQ-PPG-023: it follows the name"
+      (is (= "a (P)" (sut/shown {"a" {:private? true}} "a"))))))

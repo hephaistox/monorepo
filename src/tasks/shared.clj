@@ -5,12 +5,10 @@
    [babashka.process :as p]
    [tasks.common     :refer [auto-build-dir]]))
 
-(defn copy-beside!
-  "Copies in the project in `w` the files its `ext_src.edn` lists, from the projects beside it. The auto-build run is the
-  one of the monorepo, as the one `w` pins may not be pushed yet."
+(defn- copy-beside!
+  "Copies in the project in `w` the files its `ext_src.edn` lists, from the projects beside it."
   [w]
   (when (fs/exists? (fs/path w "ext_src.edn"))
-    ;; printed by this process: several projects are prepared at the same time
     (print
      (:out (p/shell {:dir (str w)
                      :out :string}

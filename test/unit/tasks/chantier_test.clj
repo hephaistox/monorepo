@@ -6,7 +6,8 @@
    [babashka.process     :as p]
    [clojure.string       :as str]
    [clojure.test         :refer [deftest is testing]]
-   [tasks.chantier       :as sut]))
+   [tasks.chantier       :as sut]
+   [tasks.la             :as la]))
 
 (defn- lib [n] (symbol "com.github.hephaistox" n))
 
@@ -190,8 +191,8 @@
   "[[run]] of `bb chantier la`, with what was downloaded, in `:fetched`."
   [root & args]
   (let [fetched (atom [])]
-    (with-redefs [sut/fetch-lib! (fn [l _] (swap! fetched conj (name l)))
-                  sut/poll-ms 20]
+    (with-redefs [la/fetch-lib! (fn [l _] (swap! fetched conj (name l)))
+                  la/poll-ms 20]
       (assoc (apply run root (concat args)) :fetched @fetched))))
 
 (defn- delivered
