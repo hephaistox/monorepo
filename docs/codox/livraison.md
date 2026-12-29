@@ -196,6 +196,8 @@ Run it once your acceptance testing is done. It is your approval, and nothing is
 
 For a library, promote the applications that use it first, then the library.
 
+**An application can also be released from the page of the vigie**, on a phone for example. Its button starts the same Deploy as `bb prod`: the same checks, the same commit, and `la` is switched off afterwards. It shows only when `la` is healthy and holds a validated commit that production does not have. For a static site, a library or a tool, use `bb prod`.
+
 **`la` runs only between `bb la` and `bb prod`.** Once production is healthy on the new commit, `bb prod` switches `la` off, unless it received another commit meanwhile. The next `bb la` switches it on again, and tells you to try it once it is healthy. A weekly update or `bb propagate` switches it on too: it then stays on until your next `bb prod`.
 
 <br>
