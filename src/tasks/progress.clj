@@ -103,14 +103,14 @@
                    nil "-"
                    :ok "✓"
                    :failed "✗"
-                   "…")
+                   "▶")
                  " "
                  (hour (or over at)))))
 
 (def columns ["" "commit" "here" "pushed" "checks" "branch" "others" "la" "prod"])
 
 (def legend
-  "✓ done   … running   ✗ failed   here: commits not pushed yet   others: actions nothing waits for")
+  "✓ done   ▶ running   ✗ failed   here: commits not pushed yet   others: actions nothing waits for")
 
 (defn cells
   "The cells of the line of a project, a step each, see [[columns]]: short, for the line to hold in a terminal, [[notes]]
@@ -154,13 +154,14 @@
                (when (not= branch target) (str "on the branch " branch))]))))
 
 (defn colored
-  "`line` with its marks in color, for a terminal."
+  "`line` with its marks in color, for a terminal: what runs, with its time, on a yellow background, seen at a glance."
   [line]
-  (reduce (fn [l [m code]] (str/replace l m (str "\u001b[" code "m" m "\u001b[0m")))
+  (reduce (fn [l [m code]]
+            (str/replace l m #(str "\u001b[" code "m" (if (vector? %) (first %) %) "\u001b[0m")))
           line
-          {"✓" 32
-           "…" 33
-           "✗" 31}))
+          {#"✓" "32"
+           #"▶( \d\d:\d\d)?" "1;30;43"
+           #"✗" "1;31"}))
 
 (defn table
   "The lines of `rows`, their cells aligned."

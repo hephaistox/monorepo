@@ -110,7 +110,7 @@
 
 (deftest cells-test
   (testing "REQ-VUE-004 an application, a step each, and what waits for production"
-    (is (= ["0123456" "+2" h1 (str "✓ " h2) "la" "…" (str "… " h1) "3 waiting"]
+    (is (= ["0123456" "+2" h1 (str "✓ " h2) "la" "▶" (str "▶ " h1) "3 waiting"]
            (sut/cells (assoc base
                              :local 2
                              :others {:state :running
@@ -142,6 +142,11 @@
                   :ahead 0}
                  {:version nil
                   :ahead 0}])))))
+
+(deftest colored-test
+  (testing "REQ-VUE-004 what runs stands out, its time with it"
+    (is (= "\u001b[32m✓\u001b[0m 10:02  \u001b[1;30;43m▶ 10:05\u001b[0m  \u001b[1;30;43m▶\u001b[0m"
+           (sut/colored "✓ 10:02  ▶ 10:05  ▶")))))
 
 (deftest notes-test
   (testing "REQ-VUE-004 what failed, what runs and the state of the clone are named under the table"
