@@ -438,7 +438,7 @@ requirements "Propagation" scoped-to Propagation {
      l'option --check est donnée."
     priority should
 
-  // avis : accord 2026-12-27 203ee8e37d81
+  // avis : accord 2026-12-29 ee328792afb1
   REQ-PPG-021 "Site statique dans les vagues, essayé sur le poste" : event-driven
     depends-on REQ-PPG-004, REQ-PPG-019
     source "AC-005-05 ; auto-build:REQ-SHP-021 ; monorepo#36 ; décision d'Anthony Caumond du 2026-12-29"
@@ -512,7 +512,7 @@ requirements "Outillage" scoped-to Outillage {
      licence, alors la chaîne du monorepo doit échouer."
     priority should
 
-  // avis : accord 2026-12-28 6b52d5cfc7ec
+  // avis : accord 2026-12-29 0a25c0c3b932
   REQ-OTL-007 "Orchestration des projets seulement" : ubiquitous
     source "Constraint: Orchestration seulement ; décision d'Anthony Caumond du 2026-12-28"
     :: "Un projet se teste, se met à jour et se livre de la même façon, seul ou depuis la racine : on peut refaire chaque
