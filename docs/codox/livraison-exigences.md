@@ -69,7 +69,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | Consumers pin the commit as soon as it is on its branch; each one moves only after its dependencies | `auto-build:REQ-MNT-032`, `REQ-PPG-016` |
 | The commands in detail | A wave is every late project that waits for no other one; `--sequence` does all the waves | `REQ-PPG-019`, `REQ-PPG-022` |
 | The commands in detail | With `--only`, only the named consumer moves, after those it depends on | `REQ-PPG-018` |
-| The commands in detail | A static site starts once the projects it pins or copies files from are ready; checked, it opens on the computer, and `bb prod` puts it online | `REQ-PPG-021`, `auto-build:REQ-SHP-011`, `auto-build:REQ-SHP-021` |
+| The commands in detail | A static site starts once the projects it pins or copies files from are ready; checked, it is served on the computer, and `bb prod` puts it online | `REQ-PPG-021`, `auto-build:REQ-SHP-011`, `auto-build:REQ-SHP-021` |
 | The commands in detail | Each consumer takes the last versions by its own command, from its published version, in a temporary copy: the work in progress is not touched | `REQ-PPG-003`, `REQ-OTL-007`, `auto-build:REQ-SHP-018`, `auto-build:REQ-SHP-019` |
 | The commands in detail | A private repository is followed by (P) | `REQ-PPG-023` |
 | The commands in detail | A candidate only comes from a validated commit, and nothing in the repository blocks it | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-SHP-005` |
@@ -134,6 +134,7 @@ These requirements are about delivery, but change nothing in what the page says 
 | `auto-build:REQ-SHP-010` | what the command tells when GitHub refuses |
 | `auto-build:REQ-SHP-012` | an option for the delay the projects have to take a commit |
 | `auto-build:REQ-SHP-014` | how a delivery sets the chantier apart |
+| `auto-build:REQ-SHP-022` | what the command waits for when GitHub refuses for a while |
 | `auto-build:REQ-SHP-020` | an option to test on the computer too, what GitHub checks anyway |
 | `auto-build:REQ-PUB-001` | the arguments the command asks for |
 | `auto-build:REQ-PUB-009` | how the tag reaches GitHub |

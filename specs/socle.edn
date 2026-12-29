@@ -623,7 +623,7 @@
    {:titre "Tests par propriété pour ce qui vaut pour toute entrée"
     :statut :tenue
     :preuve
-    "Tests tasks.local-test/any-projects-test et round-trip-test, tasks.propagate-test/any-projects-test et layers-property-test : REQ-BAS-001, 011, 012, 013, REQ-PPG-001, 003, 004, toutes celles valant pour toute entrée"
+    "Tests tasks.propagate-test/any-projects-test et layers-property-test : REQ-PPG-001, 003, 004, toutes celles valant pour toute entrée"
     :le "2026-12-23"
     :avis {:verdict :accord
            :le "2026-12-28"

@@ -322,21 +322,21 @@
                         _ (say! #(normalln (shown projects repo)
                                            "- being delivered, followed in"
                                            (uri-str (str log))))
-                        _ (when (and (get-in projects [repo :site?]) (not dry-run?))
-                            (say! #(normalln (shown projects repo)
-                                             (str "- opens in the browser once checked"
-                                                  (when-let [address (get-in projects
-                                                                             [repo :local-address])]
-                                                    (str ", on " address))
-                                                  ": when tried, press Enter"))))
-                        result (try (la/follow! (la/start-la!
-                                                 (get-in projects [repo :repo-dir])
-                                                 {}
-                                                 (la-args printers projects repo shas told opts)
-                                                 (str log))
-                                                told
-                                                (fn [sha] (free!) (pushed! sha))
-                                                stopped?)
+                        address (get-in projects [repo :local-address])
+                        result (try (la/deliver!
+                                     {:dir (get-in projects [repo :repo-dir])
+                                      :env {}
+                                      :args (la-args printers projects repo shas told opts)
+                                      :log (str log)
+                                      :told told
+                                      :trial (when (and (get-in projects [repo :site?])
+                                                        (not dry-run?))
+                                               {:address address
+                                                :tell! (fn []
+                                                         (say! #(normalln (shown projects repo)
+                                                                          (la/to-try address))))})}
+                                     (fn [sha] (free!) (pushed! sha))
+                                     stopped?)
                                     (finally (free!)))]
                     (say! #(do (subtitle (format "%s, on %s"
                                                  (shown projects repo)

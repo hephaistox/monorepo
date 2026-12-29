@@ -3,7 +3,7 @@
 // Un « projet » est un dépôt git voisin ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
 // projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
 // Une exigence est vérifiée par un test de test/unit, ou sa justification dit « Sans test automatisé ».
-// Contextes : État des projets (VUE), Bascule (BAS), Propagation (PPG), Outillage (OTL), Livraison (LVR),
+// Contextes : État des projets (VUE), Propagation (PPG), Outillage (OTL), Livraison (LVR),
 // Documentation (DOC), Décisions (DEC), Chantier (CHA).
 // Une exigence d'un autre projet est citée avec son nom : socle:REQ-CHD-012 (dépôt hephaistox/auto-socle).
 
@@ -51,101 +51,6 @@ requirements "État des projets" scoped-to EtatDesProjets {
      commencé puis fini, déploiement de production commencé puis fini, ou la version d'une bibliothèque, et ce que la
      production attend, sans rien modifier ni écrire dans un fichier."
     priority should
-}
-
-requirements "Bascule entre local et publié" scoped-to Bascule {
-  prd-source "monorepo.prd"
-
-  REQ-BAS-001 "Parcours des dépendances" : ubiquitous
-    source "US-002 ; US-003"
-    :: "Basculer le seul projet demandé laisserait ses dépendances utiliser une autre version de la même bibliothèque"
-    "Le monorepo doit appliquer une bascule au projet demandé et à chacune de ses dépendances directes et indirectes
-     dont le dossier est déclaré, sous-projets compris."
-    priority must
-
-  REQ-BAS-002 "Local seulement si nécessaire" : event-driven
-    depends-on REQ-BAS-001
-    source "AC-002-01"
-    :: "Prise par son sha, une dépendance ne verrait ni une modification en cours, ni celle d'une de ses propres
-        dépendances ; un commit non poussé ne se construit pas ailleurs. Un changement des seuls deps.edn et bb.edn est
-        un épinglage, pas une modification"
-    "Quand on bascule un projet en local, le monorepo doit prendre en local chaque dépendance dont le dépôt a une
-     modification autre que ses épinglages, dont le commit n'est sur aucune branche distante, ou dont une dépendance
-     est prise en local."
-    priority must
-
-  REQ-BAS-003 "Épinglée sinon" : event-driven
-    depends-on REQ-BAS-002
-    source "AC-002-01"
-    :: "Moins il y a de dépendances locales, moins il en reste à remettre avant de pousser"
-    "Quand on bascule un projet en local, le monorepo doit épingler sur son commit courant chaque dépendance qui n'a
-     pas besoin d'être locale."
-    priority should
-
-  REQ-BAS-004 "Tout en local sur demande" : event-driven
-    source "AC-002-02"
-    :: "Pour commencer à modifier plusieurs dépôts à la fois"
-    "Quand on bascule un projet en local avec l'option --all, le monorepo doit prendre en local chaque dépendance dont
-     le dossier est déclaré."
-    priority should
-
-  REQ-BAS-005 "Épinglage sur le commit local" : event-driven
-    source "AC-003-01"
-    :: "Le retour à des commits après un travail en local"
-    "Quand on épingle un projet, le monorepo doit remplacer chaque dépendance par le commit courant de son dossier."
-    priority must
-
-  REQ-BAS-006 "Commit non poussé signalé" : unwanted
-    depends-on REQ-BAS-005
-    source "AC-003-02"
-    :: "Un tel épinglage ne se construit que sur ce poste. Les branches distantes sont celles connues localement, que
-        git fetch rafraîchit"
-    "Si une dépendance est épinglée sur un commit local qui n'est sur aucune branche distante, alors le monorepo doit
-     le signaler."
-    priority must
-
-  REQ-BAS-007 "Épinglage sur la branche main distante" : event-driven
-    source "AC-003-01"
-    :: "Ne prendre que des commits publiés, quel que soit l'état des dossiers locaux"
-    "Quand on épingle un projet avec l'option --remote, le monorepo doit épingler chaque dépendance sur le dernier
-     commit de la branche main de son dépôt distant."
-    priority must
-
-  REQ-BAS-008 "Commit introuvable" : unwanted
-    source "AC-003-03"
-    :: "Un dépôt illisible ou un dossier non déclaré ne doit pas produire un épinglage faux"
-    "Si le commit d'une dépendance ne peut pas être trouvé, alors le monorepo doit le signaler et laisser cette
-     dépendance telle quelle."
-    priority must
-
-  REQ-BAS-009 "Dossier jamais deviné" : unwanted
-    source "AC-004-02"
-    :: "Un nom ressemblant ferait prendre un autre dossier sans que cela se voie"
-    "Si une dépendance ne déclare pas son dossier, alors le monorepo ne doit pas la prendre en local et doit dire comment
-     le déclarer."
-    priority must
-
-  REQ-BAS-011 "Sous-projets jamais épinglés" : ubiquitous
-    source "Constraint: Dépôts indépendants"
-    :: "Un sous-projet est au même commit que le projet qui le contient : l'épingler le ferait diverger de lui"
-    "Le monorepo ne doit jamais remplacer par un commit une dépendance d'un projet vers un dossier de son propre dépôt."
-    priority must
-
-  REQ-BAS-012 "Outillage basculé aussi" : ubiquitous
-    source "AC-002-03"
-    :: "auto-build n'est déclaré que dans le bb.edn des projets, hors du graphe des deps.edn : sans règle propre, il
-        serait oublié"
-    "Le monorepo doit appliquer chaque bascule aussi aux dépendances Hephaistox du bb.edn de chaque projet parcouru."
-    priority must
-
-  REQ-BAS-013 "Aller-retour sans perte" : ubiquitous
-    depends-on REQ-BAS-002, REQ-BAS-005
-    source "US-002 ; US-003"
-    :: "L'adresse du dépôt et le sous-dossier déclarés servent au retour ; les perdre rendrait l'épinglage illisible
-        ailleurs"
-    "Le monorepo doit rendre, pour toute dépendance qui déclare son adresse et son sous-dossier, la même dépendance
-     après une bascule en local suivie d'un épinglage sur le même commit."
-    priority must
 }
 
 requirements "Chantier" scoped-to Chantier {
@@ -200,8 +105,9 @@ requirements "Chantier" scoped-to Chantier {
         autres (auto-build:REQ-SHP-013, auto-build:REQ-SHP-017) et s'essaie sans le local (auto-build:REQ-SHP-014). Le
         socle passe d'abord, sans changer ses épinglages : les contrôles des autres lisent celui qui est publié. La sortie
         de chacun va dans target/chantier. Décisions d'Anthony Caumond du 2026-12-28 : bb la est lancée partout, sites
-        statiques compris. Elle ouvre un site sur le poste, c'est sa recette, sans le mettre en ligne, et aucun projet
-        n'attend cet essai, sauf la racine (REQ-CHA-009)"
+        statiques compris. Elle sert un site sur le poste, c'est sa recette, sans le mettre en ligne, et aucun projet
+        n'attend cet essai, sauf la racine (REQ-CHA-009). Les sites s'essaient un à la fois, à l'adresse que donne la
+        commande ; un essai qui échoue fait échouer la livraison du site (monorepo#37)"
     "Quand la livraison du chantier est accordée, le monorepo doit lancer bb la dans le socle, puis dans chaque projet dès
      que ceux dont il dépend ont poussé leur commit, sans attendre leurs contrôles, et l'arrêter ou ne pas la lancer si
      l'un d'eux échoue."
@@ -449,9 +355,10 @@ requirements "Propagation" scoped-to Propagation {
     :: "Un site part dès que possible, comme les autres projets. Il attend aussi ceux dont il copie des fichiers sans les
         épingler, auto-core : un fichier copié qui a changé le met en retard. Arriver sur main le met en ligne : son
         environnement d'essai est le poste, et bb prod, dans son dossier, fait la suite. Les sites sont listés par :sites,
-        dans resources/propagate.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues"
+        dans resources/propagate.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues. Il n'y a
+        qu'un clavier : deux essais ouverts ensemble se le disputaient, et l'un passait pour fait (monorepo#37)"
     "Quand les projets dont un site statique dépend, ou dont il copie des fichiers, sont à jour, le monorepo doit le
-     livrer comme les autres jusqu'à son essai sur le poste, dont il donne l'adresse, laisser main telle quelle, et nommer à la fin de la
+     livrer comme les autres jusqu'à son essai sur le poste, un site à la fois, dont il donne l'adresse, laisser main telle quelle, et nommer à la fin de la
      propagation les sites qui attendent leur mise en ligne."
     priority must
 }
@@ -464,7 +371,7 @@ requirements "Outillage" scoped-to Outillage {
     source "Constraint: Outillage au commit épinglé"
     :: "Décision d'Anthony Caumond du 2026-12-24 : la racine suit les mêmes règles que les autres projets. Le dossier voisin
         auto_build est une copie de travail : en retard ou en cours de modification, elle casserait les tâches de la
-        racine. babashka récupère à part le commit épinglé. bb pins-local, bb pins-latest, bb status et bb propagate agissent, eux,
+        racine. babashka récupère à part le commit épinglé. bb status et bb propagate agissent, eux,
         sur les dossiers voisins"
     "Le monorepo doit exécuter ses tâches avec l'auto-build du commit qu'épingle son bb.edn, quel que soit l'état du
      dossier voisin auto_build."
@@ -521,9 +428,7 @@ requirements "Outillage" scoped-to Outillage {
     source "Constraint: Orchestration seulement ; décision d'Anthony Caumond du 2026-12-28"
     :: "Un projet se teste, se met à jour et se livre de la même façon, seul ou depuis la racine : on peut refaire chaque
         étape à la main chez lui. Un comportement qui manque s'ajoute à auto-build ou au projet, pas à la racine, qui
-        garde le choix des projets, leur ordre, l'arrêt de ceux qui dépendent d'un échec et le bilan. Tenue par bb propagate
-        depuis monorepo#32. Pas encore tenue par bb pins-local et bb pins-latest, qui écrivent
-        les épinglages, ni par bb decisions --apply, qui écrit les avis dans les specs. Lire un projet reste libre.
+        garde le choix des projets, leur ordre, l'arrêt de ceux qui dépendent d'un échec et le bilan. Lire un projet reste libre.
         Sans test automatisé : relecture du code de src/tasks"
     "Le monorepo doit agir dans un projet uniquement en lançant les commandes bb de ce projet."
     priority must
@@ -643,18 +548,19 @@ requirements "Décisions" scoped-to Decisions {
     depends-on REQ-DEC-001
     source "AC-008-02"
     :: "Un avis vit avec la décision qu'il juge, dans specs/socle.edn, pas dans la page où il est donné. Un accord porte
-        sur chaque projet, un refus sur ceux qu'il désigne, ou sur tous. Rien n'est commité : chaque projet se livre par
-        sa chaîne"
-    "Quand on lui donne les avis d'une relecture, le monorepo doit écrire chacun dans l'entrée qu'il juge du registre de
-     chaque projet concerné, avec son commentaire et sa date, sans rien changer d'autre ni commiter."
+        sur chaque projet, un refus sur ceux qu'il désigne, ou sur tous. Le projet l'écrit lui-même (REQ-OTL-007), par
+        bb socle --opinions (auto-build:REQ-MNT-038), sans rien commiter : il se livre par sa chaîne"
+    "Quand on lui donne les avis d'une relecture, le monorepo doit donner à chaque projet concerné ceux qui le concernent,
+     par la commande de ce projet qui les écrit, avec leur commentaire et leur date, sans rien commiter."
     priority must
 
   REQ-DEC-003 "Avis périmé" : unwanted
     depends-on REQ-DEC-002
     source "AC-008-03"
-    :: "Un accord donné sur un autre texte n'en est pas un. L'avis porte l'empreinte de l'exigence et de son classement"
-    "Si l'exigence ou son classement a changé depuis l'avis, alors le monorepo doit laisser l'entrée telle quelle, nommer
-     la décision et le projet, et rendre un code d'échec."
+    :: "Un accord donné sur un autre texte n'en est pas un. L'avis porte l'empreinte de l'exigence et de son classement, que
+        le projet compare en l'écrivant (auto-build:REQ-MNT-038)"
+    "Si l'exigence ou son classement a changé depuis l'avis, alors le monorepo doit montrer la décision que le
+     projet n'a pas écrite, nommer ce projet, et rendre un code d'échec."
     priority must
 
   REQ-DEC-004 "Décisions propres à chaque projet" : event-driven
@@ -673,8 +579,8 @@ requirements "Décisions" scoped-to Decisions {
     source "AC-008-02"
     :: "Un commentaire « // avis : accord 2026-12-26 empreinte — commentaire » : le modèle ne change pas, et l'avis se
         lit avec la décision. Un nouvel avis remplace le précédent"
-    "Quand on lui donne l'avis sur une décision propre à un projet, le monorepo doit l'écrire en commentaire juste
-     au-dessus d'elle, dans son fichier, sans rien changer d'autre."
+    "Quand on lui donne l'avis sur une décision propre à un projet, le monorepo doit le faire écrire par
+     ce projet, en commentaire juste au-dessus d'elle, dans son fichier."
     priority must
 
   REQ-DEC-006 "Choix distingués des descriptions" : event-driven

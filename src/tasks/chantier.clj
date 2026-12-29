@@ -242,57 +242,59 @@
       (not go?)
       (do (normalln "Nothing is delivered yet. Once agreed:" (uri-str "bb chantier la --go")) 0)
       :else
-      (let
-        [log #(str (fs/path root "target" "chantier" (str % ".log")))
-         libs (into {} (map (fn [[lib dir]] [(project-name dir) lib])) projects)
-         ;; several are delivered at the same time: a line of one is not cut by another
-         say! (fn [print! & texts] (locking root (apply print! texts)))
-         _ (title "Delivery")
-         results
-         (la/deliver-all!
-          graph
-          (apply concat order)
-          ;; the checks of the others read the socle published; `bb la` may rebase the monorepo, whose code runs here
-          {:published (set [socle])
-           :lasts #{root-name}}
-          (fn [r shas pushed! stopped?]
-            ;; the socle keeps its pins: without a commit, it has nothing to deliver
-            (if (and (= r socle) (empty? (get-in states [r :work])))
-              :delivered
-              (let
-                [told ;; read by the project, from its own directory
-                 (fs/path (fs/canonicalize root) "target" "chantier" (str r ".pushed"))
-                 _ (fs/delete-if-exists told)
-                 pins (mapcat (fn [[u sha]] ["--pin" (str (libs u) "=" sha)]) (sort shas))
-                 ;; the socle runs the auto-build it pins, and nothing waits for its push
-                 args (if (= r socle)
-                        ["--keep"]
-                        (concat ["--keep" "--pins"] pins ["--pushed" (str told)]))
-                 _ (say! normalln r "- being delivered, followed in" (uri-str (log r)))
-                 _
-                 (when (site? r)
-                   (say!
-                    normalln
-                    r
-                    "- opens in the browser once validated: when all sites are tried, press Enter once for each"))
-                 result (la/follow! (la/start-la! (dirs r) (if (= r socle) {} env) args (log r))
-                                    told
-                                    (fn [sha]
-                                      (say! normalln r "- pushed," (subs sha 0 (min 7 (count sha))))
-                                      (when (and (libs r)
-                                                 (< 1 (count (propagate/downstream graph r))))
-                                        (la/fetch-lib! (libs r) sha))
-                                      (pushed! sha))
-                                    stopped?)]
-                (case result
-                  :delivered (say! normalln r "- delivered")
-                  :failed (say! errorln r "- failed, see" (uri-str (log r)))
-                  (say! errorln r "- stopped, one it depends on failed"))
-                result))))
-         by-result (update-vals (group-by val results) #(str/join ", " (sort (map key %))))
-         applications (filter #(= :delivered (results %)) (keys (:target-branches config)))
-         sites (filter #(= :delivered (results %)) (:sites config))
-         done? (and (empty? only) (every? #{:delivered} (vals results)) (empty? out))]
+      (let [log #(str (fs/path root "target" "chantier" (str % ".log")))
+            libs (into {} (map (fn [[lib dir]] [(project-name dir) lib])) projects)
+            ;; several are delivered at the same time: a line of one is not cut by another
+            say! (fn [print! & texts] (locking root (apply print! texts)))
+            _ (title "Delivery")
+            results
+            (la/deliver-all!
+             graph
+             (apply concat order)
+             ;; the checks of the others read the socle published; `bb la` may rebase the monorepo, whose code runs here
+             {:published (set [socle])
+              :lasts #{root-name}}
+             (fn [r shas pushed! stopped?]
+               ;; the socle keeps its pins: without a commit, it has nothing to deliver
+               (if (and (= r socle) (empty? (get-in states [r :work])))
+                 :delivered
+                 (let [told ;; read by the project, from its own directory
+                       (fs/path (fs/canonicalize root) "target" "chantier" (str r ".pushed"))
+                       _ (fs/delete-if-exists told)
+                       pins (mapcat (fn [[u sha]] ["--pin" (str (libs u) "=" sha)]) (sort shas))
+                       ;; the socle runs the auto-build it pins, and nothing waits for its push
+                       args (if (= r socle)
+                              ["--keep"]
+                              (concat ["--keep" "--pins"] pins ["--pushed" (str told)]))
+                       _ (say! normalln r "- being delivered, followed in" (uri-str (log r)))
+                       address (get-in config [:local-addresses r])
+                       result (la/deliver!
+                               {:dir (dirs r)
+                                :env (if (= r socle) {} env)
+                                :args args
+                                :log (log r)
+                                :told told
+                                :trial (when (site? r)
+                                         {:address address
+                                          :tell! #(say! normalln r (la/to-try address))})}
+                               (fn [sha]
+                                 (say! normalln r "- pushed," (subs sha 0 (min 7 (count sha))))
+                                 (when (and (libs r) (< 1 (count (propagate/downstream graph r))))
+                                   (la/fetch-lib! (libs r) sha))
+                                 (pushed! sha))
+                               stopped?)]
+                   (case result
+                     :delivered (say! normalln r "- delivered")
+                     :failed (say! errorln
+                                   r
+                                   "- failed:" (propagate/failure-reason (slurp (log r)))
+                                   "- see" (uri-str (log r)))
+                     (say! errorln r "- stopped, one it depends on failed"))
+                   result))))
+            by-result (update-vals (group-by val results) #(str/join ", " (sort (map key %))))
+            applications (filter #(= :delivered (results %)) (keys (:target-branches config)))
+            sites (filter #(= :delivered (results %)) (:sites config))
+            done? (and (empty? only) (every? #{:delivered} (vals results)) (empty? out))]
         (title "Chantier: what is delivered")
         (when-let [ok (:delivered by-result)] (normalln "Delivered:" ok))
         (when-let [failed (:failed by-result)] (errorln "Failed:" failed))

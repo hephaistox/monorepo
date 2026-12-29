@@ -108,6 +108,8 @@
            "-m"
            "tasks.la-stub"
            args))))
+       ;; who tries a static site presses Enter
+       (alter-var-root (resolve 'la/typed!) (constantly (constantly "")))
        (println :exit (t/run level1-header args)))
      {:keys [out err]} (p/shell {:dir (str root)
                                  :out :string
@@ -367,7 +369,7 @@
         (is (= (remote-sha remotes "core" "main")
                (pin "opti" "deps.edn" 'com.github.hephaistox/core)))
         (testing "REQ-PPG-021: a static site is tried here, at an address told, not put online"
-          (is (str/includes? out "once checked, on http://localhost:1: when tried"))
+          (is (str/includes? out "served on http://localhost:1: try it, then press Enter"))
           (is (str/includes? out "`bb prod` in the directory of each: site"))
           (is (= tool1
                  (get-in (remote-edn remotes "site" "ship/pins" "bb.edn")

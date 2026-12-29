@@ -81,4 +81,11 @@
                    "push" "-q"
                    "origin" (str "HEAD:refs/heads/"
                                  (if (some #{(fs/file-name dir)} sites) "ship/pins" target))))
-      (when-not (= sha (git w "rev-parse" base)) (spit told sha)))))
+      (when-not (= sha (git w "rev-parse" base)) (spit told sha))
+      ;; a static site is served until Enter
+      (when (and (not dry-run?)
+                 (some #{(fs/file-name dir)} sites)
+                 (not= sha (git w "rev-parse" base)))
+        (println "On this computer: bb local")
+        (println "http://localhost:1")
+        (when-not (read-line) (stop! "It could not be tried here"))))))

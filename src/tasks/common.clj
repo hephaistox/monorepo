@@ -3,7 +3,6 @@
   (:require
    [auto-build.project.deps :as    pd
                             :refer [extract-paths-to-deps flatten-deps]]
-   [auto-build.tasks.socle  :as build-socle]
    [babashka.fs             :as fs]
    [clojure.java.io         :as io]
    [clojure.string          :as str]))
@@ -29,47 +28,6 @@
     (when-let [prj-data (retriever prj-dir)]
       (swap! local-deps-repo assoc prj-dir prj-data)
       prj-data)))
-
-(defn- git-lines
-  "The lines, blank ones aside, git prints for `args` in `dir`, `nil` when it fails."
-  [dir args]
-  (some->> (build-socle/git-lines args dir)
-           (remove str/blank?)
-           vec))
-
-(def pin-files
-  "The files the monorepo tasks rewrite themselves: a change there is a pin, not a change of the project."
-  #{"deps.edn" "bb.edn"})
-
-(defn modified?
-  "Has the git repo holding `dir` a change, staged or not, or an untracked file, besides its [[pin-files]]? `true` when
-  it can't be read."
-  [dir]
-  (if-let [lines (git-lines dir ["status" "--porcelain"])]
-    (boolean (some (fn [line]
-                     (let [path (-> (subs line 3)
-                                    (str/split #" -> ")
-                                    last
-                                    (str/replace #"^\"|\"$" ""))]
-                       (not (pin-files (str (fs/file-name path))))))
-                   lines))
-    true))
-
-(defn pushed?
-  "Is the current commit of the git repo holding `dir` on one of its remote branches, as far as the remote refs known
-  locally tell (`git fetch` refreshes them)? `false` when it can't be read."
-  [dir]
-  (boolean
-   (seq (git-lines dir ["for-each-ref" "--contains" "HEAD" "--format=%(refname)" "refs/remotes"]))))
-
-(def missing-dir-msg
-  "Tells how to declare the directory of a dependency."
-  "add its `:hephaistox/dir` in `deps.edn`, e.g. `\"../auto_core\"`")
-
-(defn local-root
-  "The `:local/root` of a dependency of `local-app-dir` whose directory is `dir`, both relative to the monorepo root."
-  [local-app-dir dir]
-  (str (fs/relativize (fs/absolutize local-app-dir) (fs/absolutize dir))))
 
 (defn- repo-root
   "The canonical directory of the git repo holding `dir`: the nearest one, itself or a parent, with a `.git`."

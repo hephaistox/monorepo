@@ -1,18 +1,23 @@
 (ns tasks.la
   "The deliveries of several projects at the same time, each by its own `bb la`: only their order, what stops and what
-  each one becomes are here. Shared by `bb chantier la` and `bb propagate`."
+  each one becomes are here. Shared by `bb chantier la` and `bb propagate`.
+
+  Several static sites may wait to be tried at the same time, and there is one keyboard: it is read here only, and each
+  site is given its Enter when its turn comes, see [[try-site!]]."
   (:require
    [babashka.fs      :as fs]
-   [babashka.process :as p]))
+   [babashka.process :as p]
+   [clojure.string   :as str])
+  (:import (java.util.concurrent LinkedBlockingQueue TimeUnit)))
 
 (defn start-la!
-  "Starts `bb la` with `args` in `dir`, its output in the file `log`."
+  "Starts `bb la` with `args` in `dir`, its output in the file `log`. Nothing it runs reads the keyboard: what it
+  waits for is written in its `:in`."
   [dir env args log]
   (fs/create-dirs (fs/parent log))
   (apply p/process
          {:dir dir
           :extra-env env
-          :in :inherit
           :out (fs/file log)
           :err :out}
          "bb"
@@ -46,6 +51,85 @@
         (not alive?) (if (zero? (:exit @la)) :delivered :failed)
         (stopped?) (do (p/destroy-tree la) @la :skipped)
         :else (do (Thread/sleep poll-ms) (recur (boolean (or told? sha))))))))
+
+(def trial-start
+  "What `bb la` says when it starts a static site on the computer."
+  "On this computer: bb")
+
+(defn- served?
+  "Does the text of the `log` tell that the site is started, at its `address` when it is known?"
+  [log address]
+  (let [text (if (fs/exists? log) (slurp (str log)) "")
+        start (str/index-of text trial-start)]
+    (boolean (and start (or (nil? address) (str/index-of text address start))))))
+
+(defn keyboard
+  "The lines typed in `reader`, read once and for all: `:closed` follows the last one."
+  [reader]
+  (let [typed (LinkedBlockingQueue.)]
+    (doto (Thread. ^Runnable
+                   (fn []
+                     (binding [*in* reader]
+                       (loop []
+                         (if-let [line (read-line)]
+                           (do (.put typed line) (recur))
+                           (.put typed :closed))))))
+      (.setDaemon true)
+      (.start))
+    typed))
+
+(def ^:private the-keyboard "Read only once a site waits for it." (delay (keyboard *in*)))
+
+(defn- forget!
+  "Forgets what was `typed` before it was asked for."
+  [typed]
+  (loop [] (when (string? (.peek typed)) (.poll typed) (recur))))
+
+(defn- typed!
+  "The next line of `typed`, `nil` when the process `la` ends first. `:closed` stays for the next ones."
+  [typed la]
+  (loop []
+    (let [line (.poll typed poll-ms TimeUnit/MILLISECONDS)]
+      (cond
+        (= :closed line) (do (.put typed :closed) :closed)
+        line line
+        (p/alive? la) (recur)))))
+
+(defn to-try
+  "What is asked of who tries a static site served on `address`."
+  [address]
+  (str "- served" (when address (str " on " address)) ": try it, then press Enter"))
+
+(def ^:private one-trial "Held by the site being tried." (Object.))
+
+(defn try-site!
+  "Has the static site that `la` starts tried by hand, one site at a time: once the `log` tells it is served, `(tell!)` is
+  called, and Enter is given to that site alone. Without a keyboard, its input is closed: it can't be tried, and fails."
+  ([la log trial] (try-site! la log trial the-keyboard))
+  ([la log {:keys [address tell!]} typed]
+   (loop [] (when (and (p/alive? la) (not (served? log address))) (Thread/sleep poll-ms) (recur)))
+   (locking one-trial
+     (when (p/alive? la)
+       (forget! (force typed))
+       (tell!)
+       (let [line (typed! (force typed) la)
+             in (:in la)]
+         (try (when (string? line) (.write in (.getBytes "\n")) (.flush in))
+              (.close in)
+              ;; ended meanwhile
+              (catch java.io.IOException _ nil)))
+       ;; the next one is told once this one is over
+       (when (p/alive? la) @la)))))
+
+(defn deliver!
+  "[[start-la!]] then [[follow!]]; `trial`, `{:address :tell!}`, for a static site, tried on the way, see [[try-site!]]."
+  [{:keys [dir env args log told trial]} pushed! stopped?]
+  (let [la (start-la! dir env args log)]
+    (if trial
+      (doto (Thread. ^Runnable (fn [] (try-site! la log trial))) (.setDaemon true) (.start))
+      (some-> (:in la)
+              .close))
+    (follow! la told pushed! stopped?)))
 
 (defn deliver-all!
   "The result of each project of `order`: `:delivered`, `:failed`, or `:skipped` after one it depends on in `graph`. All

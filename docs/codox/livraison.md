@@ -172,7 +172,7 @@ For a change of auto-build:
 | `bb propagate auto_build --only auto_core` | the project you name, refused if one of its dependencies is late |
 
 - **A project has to be adapted**: commit the adaptation on a branch of that project, and add `--branch <name>`.
-- **A static site starts as soon as possible**, like any other project: in the wave after the projects it pins, or copies files from. Its trial environment is your computer: once GitHub has checked it, the site opens there; try it, then press Enter. It is not online until `bb prod`, in its folder.
+- **A static site starts as soon as possible**, like any other project: in the wave after the projects it pins, or copies files from. Its trial environment is your computer: once GitHub has checked it, the command gives its address there, one site at a time; try it, then press Enter. It is not online until `bb prod`, in its folder.
 - **A private repository** is followed by (P) in what the command prints.
 - **auto-build changes again on the way**: the projects already done are late again, and come back in the first wave.
 - **On Mondays at 5:00 UTC**, the automatic update moves every project still late, static sites included.
@@ -243,7 +243,7 @@ When a change touches several projects, develop them together on your computer, 
 - **Everything is committed first**: a single change not committed in a project to deliver, and nothing leaves.
 - **GitHub checks them all at the same time**, and each branch moves once its checks succeeded and the projects it depends on moved, as with `bb propagate`. The socle goes first: the checks of the others read the one online.
 - **During the delivery, change nothing in the folders** of the projects not delivered yet, from another session either.
-- **Each static site opens on your computer** once checked, and only the monorepo waits for you. When all are open, try them, then press Enter once for each. They are not online until `bb chantier prod --go`.
+- **Each static site is served on your computer** once checked, one at a time, and only the monorepo waits for you. The command gives its address: try it, then press Enter. They are not online until `bb chantier prod --go`.
 - **A failure** only holds back the projects that depend on it, stopped if they had started. Fix it and run the same command again: it goes on with what is left.
 - **Once all is delivered**, `chantier.edn` becomes `chantier.closed.edn`, and everything comes from GitHub again. Rename it back to go on.
 

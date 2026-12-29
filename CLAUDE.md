@@ -32,10 +32,9 @@ Si `chantier.edn` existe à la racine, un chantier est en cours (README, « Seve
   d'arrivée si elle manque, et n'en créer aucune autre ; sinon, commiter sur la branche d'arrivée, `la` ou `main`.
 - Commiter en local. Ni `bb la`, ni `bb chantier la --go`, ni `bb chantier prod --go`, ni `bb prod`, ni `bb propagate` sans demande explicite de
   l'utilisateur ; `bb chantier la`, seul, montre ce qui partirait sans rien livrer.
-- Ne rien épingler pour essayer : ni `bb pins-local`, ni `bb pins-latest`.
+- Ne rien épingler pour essayer : le chantier prend déjà les clones locaux.
 - D'autres sessions travaillent dans les mêmes clones : lire `git status` avant de modifier, ne pas toucher au travail
   des autres, ne commiter que ses propres fichiers.
 
 Pièges :
-- `bb pins-local` et `bb pins-latest` réécrivent tout le fichier ; `bb format` dans le projet ramène le diff aux épinglages.
 - zprint échoue dans un dossier sans `.zprintrc` au-dessus de lui.

@@ -135,41 +135,14 @@ product "monorepo" {
     }
   }
 
+  // Retirée le 2026-12-29 (monorepo#32) : gardée sans récit, ses contraintes la citent
   feature FEAT-002 "Bascule des dépendances entre local et publié" {
     summary "Faire pointer les dépendances d'un projet sur les dossiers voisins, ou les épingler sur un commit"
     persona "Mainteneur des projets Hephaistox"
-    value-proposition "Essayer une modification partout sans la commiter, puis revenir à des commits en une commande"
-    priority must
-    status delivered
+    value-proposition "Remplacée par le chantier (FEAT-005), qui prend les clones locaux sans rien écrire dans les projets, comme le veut « Orchestration seulement »"
+    priority wont
+    status rejected
     addresses "Essayer une modification chez ses consommateurs"
-    advances "Projets alignés"
-    non-goals {
-      "Commiter ou pousser — la bascule ne fait qu'écrire deps.edn et bb.edn"
-    }
-    stories {
-      US-002 "En tant que mainteneur, je veux prendre en local les dépendances que je modifie,
-              afin de voir leur effet sans les commiter." {
-        acceptance-criteria {
-          AC-002-01 "Une dépendance modifiée, non poussée, ou qui dépend d'une dépendance locale, est prise en local ; les autres sont épinglées"
-          AC-002-02 "Une option prend toutes les dépendances en local"
-          AC-002-03 "L'outillage auto-build du bb.edn suit les mêmes règles"
-        }
-      }
-      US-003 "En tant que mainteneur, je veux épingler les dépendances sur leur dernier commit,
-              afin de pousser un projet qui se construit partout." {
-        acceptance-criteria {
-          AC-003-01 "Les dépendances sont épinglées sur le commit local, ou sur celui de la branche main distante"
-          AC-003-02 "Un épinglage sur un commit non poussé est signalé"
-          AC-003-03 "Une dépendance dont le commit est introuvable est signalée et laissée telle quelle"
-        }
-      }
-      US-004 "En tant que mainteneur, je veux que le dossier de chaque dépendance soit déclaré,
-              afin que la bascule n'ait rien à deviner." {
-        acceptance-criteria {
-          AC-004-02 "Une dépendance sans dossier déclaré n'est jamais basculée en local"
-        }
-      }
-    }
   }
 
   feature FEAT-003 "Propagation d'une modification" {
@@ -338,9 +311,9 @@ product "monorepo" {
 
   release "Tâches du monorepo" {
     target-date "2026-12-22"
-    theme "Voir, basculer et propager"
+    theme "Voir et propager"
     status shipped
-    includes { "FEAT-001" "FEAT-002" "FEAT-003" "FEAT-004" "FEAT-005" }
+    includes { "FEAT-001" "FEAT-003" "FEAT-004" "FEAT-005" }
     exit-criteria { "bb test réussit" }
   }
 }

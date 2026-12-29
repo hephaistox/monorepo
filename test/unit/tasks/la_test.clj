@@ -89,3 +89,45 @@
         (is (= :failed (follow false "exit 1"))))
       (testing "REQ-PPG-016: it is stopped with the one it depends on"
         (is (= :skipped (follow true "sleep 20")))))))
+
+(deftest try-site-test
+  (with-redefs [sut/poll-ms 10]
+    (let [dir (fs/create-temp-dir)
+          typed (java.util.concurrent.LinkedBlockingQueue.)
+          told (atom [])
+          site (fn [n script]
+                 (let [log (str (fs/path dir n))]
+                   [(p/process {:out (fs/file log)
+                                :err :out}
+                               "sh"
+                               "-c"
+                               script)
+                    log]))
+          serve "echo On this computer: bb local; echo http://a; read -r _ || exit 1; sleep 0.1"
+          try! (fn [n [la log]]
+                 (sut/try-site! la
+                                log
+                                {:address "http://a"
+                                 :tell! #(do (swap! told conj [n (.size typed)]) (.put typed ""))}
+                                typed))]
+      (testing
+        "REQ-PPG-021, REQ-CHA-005: two sites are tried one after the other, an Enter for each"
+        (.put typed "too early")
+        (let [sites {"a" (site "a" serve)
+                     "b" (site "b" serve)}]
+          (run! deref (mapv (fn [[n s]] (future (try! n s))) sites))
+          (is (= #{"a" "b"} (set (map first @told))))
+          (is (= [0 0] (map (fn [[la _]] (:exit @la)) (vals sites))))))
+      (testing "REQ-PPG-021: one that ends before it is served asks for nothing"
+        (reset! told [])
+        (try! "c" (site "c" "echo http://a; exit 1"))
+        (is (empty? @told)))
+      (testing "REQ-PPG-021: without a keyboard, it fails instead of passing for tried"
+        (let [[la log] (site "d" serve)]
+          (sut/try-site! la
+                         log
+                         {:address "http://a"
+                          :tell! (constantly nil)}
+                         (sut/keyboard (java.io.BufferedReader. (java.io.StringReader. ""))))
+          (is (= 1 (:exit @la)))))
+      (fs/delete-tree dir))))

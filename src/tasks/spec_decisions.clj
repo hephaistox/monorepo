@@ -8,9 +8,8 @@
   The hexadecimal is the fingerprint of the decision judged, opinions left out. The elements, what is a choice and the
   opinions are read by auto-build, whose `bb tidy` checks them in each project: both give the same fingerprints."
   (:require
-   [auto-build.tasks.socle-registry :as registry]
-   [auto-build.tasks.spec-choices   :as spec-choices]
-   [clojure.string                  :as str]))
+   [auto-build.tasks.spec-choices :as spec-choices]
+   [clojure.string                :as str]))
 
 (def kinds
   "By extension of the files, the elements that are decisions."
@@ -80,55 +79,20 @@
   "The decisions of the spec `file`, whose text is `text`, in order. `:n` tells apart those of the same kind and name."
   [file text]
   (let [ext (last (str/split file #"\."))]
-    (first
-     (reduce (fn [[found seen]
-                  {:keys [start kind nom titre]
-                   :as heading}]
-               (let [block (spec-choices/element-text ext text heading)
-                     n (get seen [kind nom] 0)]
-                 [(conj found
-                        (merge {:id (registry/fingerprint (pr-str [file kind nom n]))
-                                :f file
-                                :spec ext
-                                :k kind
-                                :nom nom
-                                :n n
-                                :titre titre
-                                :ligne (inc (count (filter #{\newline} (subs text 0 start))))
-                                :texte block
-                                :choix (spec-choices/choice? kind block)
-                                :h (registry/fingerprint block)
-                                :avis (:avis (spec-choices/opinion-above text start))
-                                :start start}
-                               (fields ext block)))
-                  (update seen [kind nom] (fnil inc 0))]))
-             [[] {}]
-             (spec-choices/headings ext text)))))
-
-(defn write-opinions
-  "The `text` of the spec `file` with the opinions `by-id`, and what became of each: `:written`, `:same`, or `:changed`
-  when the decision is no longer the one judged, then left alone."
-  [file text by-id]
-  (let [found (into {} (map (juxt :id identity)) (read-file file text))]
-    ;; From the last one of the file to the first: those still to write stay where they were read
-    (reduce (fn [[text outcomes] [id {:keys [verdict le lu commentaire]}]]
-              (let [{:keys [start h]} (get found id)]
-                (if (not= lu h)
-                  [text (assoc outcomes id :changed)]
-                  (let [{:keys [from to]} (spec-choices/opinion-above text start)
-                        line-start (inc (or (str/last-index-of text "\n" (dec start)) -1))
-                        written (str (subs text 0 (or from line-start))
-                                     (subs text line-start start)
-                                     "// avis : "
-                                     (name verdict)
-                                     " "
-                                     le
-                                     " "
-                                     lu
-                                     (when-not (str/blank? commentaire)
-                                       (str " — " (one-line commentaire)))
-                                     "\n"
-                                     (subs text (or to line-start)))]
-                    [written (assoc outcomes id (if (= written text) :same :written))]))))
-            [text {}]
-            (sort-by (fn [[id]] (- (get-in found [id :start] 0))) by-id))))
+    (mapv (fn [{:keys [id start kind name title n fingerprint]
+                block :text}]
+            (merge {:id id
+                    :f file
+                    :spec ext
+                    :k kind
+                    :nom name
+                    :n n
+                    :titre title
+                    :ligne (inc (count (filter #{\newline} (subs text 0 start))))
+                    :texte block
+                    :choix (spec-choices/choice? kind block)
+                    :h fingerprint
+                    :avis (:avis (spec-choices/opinion-above text start))
+                    :start start}
+                   (fields ext block)))
+          (spec-choices/decisions file text))))

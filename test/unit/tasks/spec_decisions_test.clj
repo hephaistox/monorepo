@@ -1,5 +1,5 @@
 (ns tasks.spec-decisions-test
-  "The decisions of the specs of a project, and the opinions written above them."
+  "The decisions of the specs of a project."
   (:require
    [auto-build.tasks.spec-choices :as spec-choices]
    [babashka.fs                   :as fs]
@@ -55,36 +55,6 @@
       (is (seq found))
       (is (apply distinct? (map :id found)))
       (is (every? :enonce found)))))
-
-(deftest write-opinions-test
-  (let [[c f] (sut/read-file "p.prd" prd)
-        avis {:verdict :refus
-              :le "2026-12-26"
-              :lu (:h f)
-              :commentaire "à\nrevoir"}
-        [text outcomes] (sut/write-opinions "p.prd" prd [[(:id f) avis]])
-        reread (sut/read-file "p.prd" text)]
-    (testing "REQ-DEC-005: the opinion is above the decision, read back, and nothing else changes"
-      (is (= {(:id f) :written} outcomes))
-      (is (= {:verdict "refus"
-              :le "2026-12-26"
-              :lu (:h f)
-              :commentaire "à revoir"}
-             (:avis (second reread))))
-      (is (= (map (juxt :id :h) [c f]) (map (juxt :id :h) reread)))
-      (is (= prd (str/replace text #"(?m)^ *// avis : .*\n" ""))))
-    (testing "REQ-DEC-005: another opinion replaces it"
-      (is (= [text {(:id f) :same}]
-             (sut/write-opinions "p.prd" text [[(:id f) avis]])))
-      (is (= 1
-             (count (re-seq #"// avis"
-                            (first (sut/write-opinions "p.prd"
-                                                       text
-                                                       [[(:id f)
-                                                         (assoc avis :verdict :accord)]])))))))
-    (testing "REQ-DEC-003: a decision that is not the one judged is left alone"
-      (is (= [prd {(:id c) :changed}]
-             (sut/write-opinions "p.prd" prd [[(:id c) (assoc avis :lu "0123456789ab")]]))))))
 
 (deftest choice-test
   (testing "REQ-DEC-006: a constraint, a question, a requirement telling who decided it"

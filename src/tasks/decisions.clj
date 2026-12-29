@@ -1,6 +1,6 @@
 (ns tasks.decisions
   "Every requirement of the socle with how each project applies it, in one file to review them one by one, and the
-  opinions of that review written back in the registries.
+  opinions of that review given back to the projects, that write them.
 
   The specs are the source: the text of a requirement is read in the socle, its status and why in the `specs/socle.edn` of
   each project, both on their published branch, or on a local branch (see [[branch-of]] and [[read-ref]]). An opinion lives there too, in the entry it judges:
@@ -18,7 +18,6 @@
    [cheshire.core                   :as json]
    [clojure.edn                     :as edn]
    [clojure.string                  :as str]
-   [rewrite-clj.zip                 :as z]
    [tasks.spec-decisions            :as spec-decisions])
   (:import (java.time LocalDate)))
 
@@ -347,32 +346,6 @@
               :lu h}
        (not (str/blank? c)) (assoc :commentaire (str/trim c)))]))
 
-(defn write-opinions
-  "The registry `text` with the opinions `by-id` in its entries, and what became of each: `:written`, `:same`, or
-  `:changed` when the entry is no longer the one judged, then left alone. `rules` are the requirements of the socle."
-  [text rules by-id]
-  (reduce (fn [[text outcomes] [id avis]]
-            (let [[file entry] (some (fn [[file entries]] (when-let [e (get entries id)] [file e]))
-                                     (:exigences (edn/read-string text)))
-                  outcome (cond
-                            (or (nil? entry)
-                                (not= (:lu avis)
-                                      (registry/digest (:fingerprint (get rules id)) entry)))
-                            :changed
-                            (= avis (:avis entry)) :same
-                            :else :written)]
-              [(if (= :written outcome)
-                 (-> (z/of-string text)
-                     (z/get :exigences)
-                     (z/get file)
-                     (z/get id)
-                     (z/assoc :avis avis)
-                     z/root-string)
-                 text)
-               (assoc outcomes id outcome)]))
-          [text {}]
-          by-id))
-
 (defn spec-opinions
   "The opinions of `reviews` on the decisions of the projects themselves: `{[project file] [[id avis] …]}`."
   [reviews]
@@ -386,84 +359,63 @@
                :commentaire c}]])
        (reduce (fn [by-file [k opinion]] (update by-file k (fnil conj []) opinion)) (sorted-map))))
 
-(defn- apply-to-specs!
-  "Writes the opinions `by-file` in the specs of the projects, `dirs` giving the directory of each. Returns an exit code."
-  [{:keys [normalln errorln uri-str]} dirs by-file]
-  (reduce (fn [code [[project file] opinions]]
-            (let [f (some-> (get dirs project)
-                            (fs/path file))]
-              (if-not (and f (fs/exists? f))
-                (do (errorln (uri-str project) "has no" (uri-str file) "here") 1)
-                (let [before (slurp (str f))
-                      [after outcomes] (spec-decisions/write-opinions file before opinions)
-                      names (into {} (map (juxt :id :nom)) (spec-decisions/read-file file before))
-                      changed (for [[id outcome] outcomes
-                                    :when (= :changed outcome)]
-                                (get names id "a decision gone"))]
-                  (when (not= before after) (spit (str f) after))
-                  (normalln (uri-str project)
-                            (uri-str file)
-                            (count (filter #{:written} (vals outcomes)))
-                            "written,"
-                            (count (filter #{:same} (vals outcomes)))
-                            "already there")
-                  (if (seq changed)
-                    (do (errorln (uri-str project)
-                                 (uri-str file)
-                                 "not written, the decision here is not the one judged:"
-                                 (str/join ", " (sort changed)))
-                        1)
-                    code)))))
-          0
-          by-file))
+(defn to-write
+  "What each project has to write of the `reviews`, `{project {:rules :specs}}`, as `auto-build.tasks.opinions` reads it."
+  [reviews]
+  (let [rules (update-vals (group-by first (entry-opinions reviews))
+                           (partial mapv (fn [[_ id avis]] [id avis])))]
+    (reduce (fn [by-project [[project file] opinions]]
+              (assoc-in by-project [project :specs file] opinions))
+            (update-vals rules #(hash-map :rules %))
+            (spec-opinions reviews))))
+
+(defn- have-written!
+  "Has the project in `dir` write its `opinions` by its own command, `bb socle --opinions`; returns an exit code."
+  [{:keys [normalln errorln uri-str]} project dir opinions]
+  (let [f (str (fs/create-temp-file {:suffix ".edn"}))]
+    (try (spit f (pr-str opinions))
+         (let [{:keys [exit out err]} (p/shell {:dir dir
+                                                :out :string
+                                                :err :string
+                                                :continue true}
+                                               "bb" "socle"
+                                               "--opinions" f)
+               said (str out err)]
+           (if (str/includes? said "Unknown option: \"--opinions\"")
+             (errorln
+              (uri-str project)
+              "- nothing written: its auto-build does not know `bb socle --opinions`, update it")
+             (do (normalln (uri-str project)) (print said) (flush)))
+           exit)
+         (finally (fs/delete-if-exists f)))))
 
 (defn apply!
-  "Writes the opinions of `file`, the reviews of the page as JSON, `{:id :data}` each, in the registries and the specs of the projects in
-  `root`, in their working copy: nothing is committed. The rules judged are those of the socle at the local branch [[branch-of]] gives for it. Returns an exit code, a failure when an opinion could not be
-  written."
-  [{:keys [title normalln errorln uri-str]
+  "Has the opinions of `file`, the reviews of the page as JSON, `{:id :data}` each, written by the projects in `root` they
+  are about, each by its own command, in its working copy: nothing is committed. The rules judged are those of the socle
+  at the local branch [[branch-of]] gives for it. Returns an exit code, a failure when an opinion could not be written."
+  [{:keys [title errorln uri-str]
     :as printers}
    root
    file
    branch]
   (title "Opinions written in the registries and the specs")
   (let [reviews (flatten (json/parsed-seq (java.io.StringReader. (slurp (str file))) true))
-        by-project (group-by first (entry-opinions reviews))
-        dirs (into {} (map (juxt project-name identity)) (project-dirs root))
-        code
-        (with-socle
-         root
-         (branch-of root branch)
-         (fn [socle-dir]
-           (let [rules (registry/socle-requirements socle-dir [])]
-             (reduce
-              (fn [code [project opinions]]
-                (let [f (some-> (get dirs project)
-                                (fs/path registry/registry-path))]
-                  (if-not (and f (fs/exists? f))
-                    (do (errorln (uri-str project) "has no registry here") 1)
-                    (let [before (slurp (str f))
-                          [after outcomes]
-                          (write-opinions before rules (map (fn [[_ id avis]] [id avis]) opinions))
-                          by-outcome (group-by val outcomes)
-                          changed (sort (keys (:changed by-outcome)))]
-                      (when (not= before after) (spit (str f) after))
-                      (normalln (uri-str project)
-                                (count (:written by-outcome))
-                                "written,"
-                                (count (:same by-outcome))
-                                "already there")
-                      (if (seq changed)
-                        (do (errorln (uri-str project)
-                                     "not written, the entry here is not the one judged:"
-                                     (str/join ", " changed))
-                            1)
-                        code)))))
-              0
-              (sort-by key by-project)))))]
-    (if code
-      (max code (apply-to-specs! printers dirs (spec-opinions reviews)))
-      (do (errorln "Can't read the socle") 1))))
+        dirs (into {} (map (juxt project-name identity)) (project-dirs root))]
+    (or (with-socle root
+                    (branch-of root branch)
+                    (fn [socle-dir]
+                      (reduce (fn [code [project opinions]]
+                                (if-let [dir (get dirs project)]
+                                  (max code
+                                       (have-written!
+                                        printers
+                                        project
+                                        dir
+                                        (assoc opinions :socle (str (fs/canonicalize socle-dir)))))
+                                  (do (errorln (uri-str project) "is not here") (max code 1))))
+                              0
+                              (sort-by key (to-write reviews)))))
+        (do (errorln "Can't read the socle") 1))))
 
 (def usage "bb decisions [--branch <name>] [<file>] | --apply <file> [--branch <name>]")
 

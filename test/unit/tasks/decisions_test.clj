@@ -1,10 +1,12 @@
 (ns tasks.decisions-test
-  "The decisions of the socle put together, and the opinions on them written back."
+  "The decisions of the socle put together, and the opinions on them given to the projects."
   (:require
    [auto-build.tasks.socle-registry :as registry]
    [babashka.fs                     :as fs]
    [babashka.process                :as p]
+   [cheshire.core                   :as json]
    [clojure.edn                     :as edn]
+   [clojure.string                  :as str]
    [clojure.test                    :refer [deftest is testing]]
    [tasks.decisions                 :as sut]))
 
@@ -113,29 +115,6 @@ requirements \"R\" scoped-to R {
       (is (= 2 (count (opinions {:v "refus"}))))
       (is (empty? (opinions {:v ""}))))))
 
-(deftest write-opinions-test
-  (let [avis {:verdict :accord
-              :le "2026-12-26"
-              :lu h}
-        [text outcomes] (sut/write-opinions registry-text rules [["REQ-A-001" avis]])]
-    (testing "REQ-DEC-002: the opinion is in the entry it judges, nothing else changes"
-      (is (= {"REQ-A-001" :written} outcomes))
-      (is (re-find #"^;; kept\n" text))
-      (is (= (assoc-in (edn/read-string registry-text)
-              [:exigences "socle_a.sysreq" "REQ-A-001" :avis]
-              avis)
-             (edn/read-string text)))
-      (is (nil? (registry/malformation #{"REQ-P-001"} (assoc entry :avis avis)))
-          "the check of the registry accepts it")
-      (is (= [text {"REQ-A-001" :same}]
-             (sut/write-opinions text rules [["REQ-A-001" avis]]))))
-    (testing "REQ-DEC-003: an entry that is not the one judged is left alone, and told"
-      (is (= [registry-text {"REQ-A-001" :changed
-                             "REQ-A-002" :changed}]
-             (sut/write-opinions registry-text
-                                 rules
-                                 [["REQ-A-001" (assoc avis :lu "old")] ["REQ-A-002" avis]]))))))
-
 (deftest spec-opinions-test
   (testing "REQ-DEC-005: the opinions on the specs are by file, apart from the ones on the socle"
     (let [reviews [{:id "x"
@@ -157,6 +136,64 @@ requirements \"R\" scoped-to R {
                                      :commentaire ""}]]}
              (sut/spec-opinions reviews)))
       (is (= ["REQ-A-001"] (map second (sut/entry-opinions reviews)))))))
+
+(deftest apply-test
+  (let [root (fs/create-temp-dir)
+        said (atom [])
+        say (fn [& texts] (swap! said conj (str/join " " texts)))
+        printers {:title say
+                  :normalln say
+                  :errorln say
+                  :uri-str str}
+        project!
+        (fn [n task]
+          (fs/create-dirs (fs/path root n))
+          (p/shell {:dir (str (fs/path root n))} "git init -q")
+          (p/shell {:dir (str (fs/path root n))} "git remote add origin" (str "git@h:o/" n ".git"))
+          (spit (str (fs/path root n "bb.edn")) (pr-str {:tasks {'socle task}})))
+        review (fn [projects]
+                 (let [f (str (fs/path root "reviews.json"))]
+                   (spit f
+                         (json/generate-string [{:id "REQ-A-001"
+                                                 :data {:v "accord"
+                                                        :le "2026-12-26"
+                                                        :lu (zipmap projects (repeat "h"))}}
+                                                {:id "x"
+                                                 :data {:v "refus"
+                                                        :c "non"
+                                                        :le "2026-12-26"
+                                                        :lu {"p" "h2"}
+                                                        :d {:p "p"
+                                                            :f "specs/p.prd"
+                                                            :id "x"}}}]))
+                   f))
+        given (str (fs/path root "given.edn"))]
+    (project! "p"
+              (list 'spit
+                    given
+                    '(pr-str [(first *command-line-args*) (slurp (second *command-line-args*))])))
+    (project! "old" '(do (println "Unknown option: \"--opinions\"") (System/exit 2)))
+    (with-redefs [sut/with-socle (fn [_ _ f] (f (str root)))]
+      (testing "REQ-DEC-002, REQ-DEC-005: each project is given its opinions, by its own command"
+        (is (= 0 (sut/apply! printers (str root) (review ["p"]) nil)))
+        (let [[option text] (edn/read-string (slurp given))]
+          (is (= "--opinions" option))
+          (is (= {:rules [["REQ-A-001"
+                           {:verdict :accord
+                            :le "2026-12-26"
+                            :lu "h"}]]
+                  :specs {"specs/p.prd" [["x"
+                                          {:verdict :refus
+                                           :le "2026-12-26"
+                                           :lu "h2"
+                                           :commentaire "non"}]]}
+                  :socle (str (fs/canonicalize root))}
+                 (edn/read-string text)))))
+      (testing "REQ-DEC-003: one that writes nothing, or is not here, is named and fails"
+        (is (pos? (sut/apply! printers (str root) (review ["p" "old" "none"]) nil)))
+        (is (some #(str/starts-with? % "old - nothing written") @said))
+        (is (some #{"none is not here"} @said))))
+    (fs/delete-tree root)))
 
 (deftest own-decisions-test
   (testing "REQ-DEC-006: a requirement setting a rule of the socle aside is judged with that rule"

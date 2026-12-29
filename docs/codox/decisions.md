@@ -8,7 +8,7 @@ The socle sets rules for every project, and each project says how it applies the
 
 1. **Read**: `bb decisions` writes two files in `target/decisions`.
 2. **Judge**: a review page shows them, and exports the opinions as JSON. That page is not in this repository.
-3. **Write back**: `bb decisions --apply <file>` writes each opinion beside the decision it judges.
+3. **Write back**: `bb decisions --apply <file>` has each project write its opinions beside the decisions they judge, by its own `bb socle --opinions`.
 4. **Deliver**: nothing is committed. Look at the changes with git, commit them, then deliver, [as any change](livraison.html#reviewing-the-rules-before-delivering).
 
 > The two files describe private projects. They stay in `target`, ignored by git: never commit nor publish them, nor a page made from them.
