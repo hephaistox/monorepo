@@ -65,14 +65,17 @@ requirements "État des projets" scoped-to EtatDesProjets {
      celles que ces commits terminent, et retirer ces labels des issues fermées."
     priority should
 
-  REQ-VUE-006 "Aucune issue hors des projets" : event-driven
+  REQ-VUE-006 "Toutes les issues dans un seul projet" : event-driven
     depends-on REQ-VUE-005
-    source "AC-001-06 ; monorepo#42 ; demande d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:to-triage"
-    :: "Une issue créée dans un dépôt n'était visible que là : une trentaine n'étaient dans aucun projet. Un projet fermé ne
-        compte pas, on ne le regarde plus. L'ajout automatique de GitHub se règle à la main, un dépôt par règle, et un
-        workflow demanderait un jeton ouvrant les projets de l'organisation : le poste a déjà la connexion"
-    "Quand on demande de mettre à jour les issues, le monorepo doit ajouter au projet « À trier » chaque issue ouverte de ses
-     projets et de lui-même qui n'est dans aucun projet ouvert, et en retirer celles qui sont dans un autre."
+    source "AC-001-06 ; monorepo#42 ; demandes d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:to-triage"
+    :: "Un projet GitHub par travail obligeait à en ouvrir une dizaine pour tout voir, et une issue créée dans un dépôt
+        n'était dans aucun. Un seul les contient toutes, le champ « Projet » les distingue, et une vue par valeur remplace
+        les anciens. GitHub y ajoute de lui-même les sous-issues : une issue déjà là n'est pas une erreur. L'ajout
+        automatique de GitHub se règle à la main, un dépôt par règle, et un workflow demanderait un jeton ouvrant les projets
+        de l'organisation : le poste a déjà la connexion"
+    "Quand on demande de mettre à jour les issues, le monorepo doit ajouter au projet « Toutes les issues » chaque issue
+     ouverte de ses projets et de lui-même qui n'y est pas, et donner la valeur « À trier » au champ « Projet » de celles
+     qui n'en ont pas."
     priority should
 }
 

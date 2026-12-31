@@ -179,7 +179,7 @@ For a change of auto-build:
 
 An application stops on `la`, ready for acceptance testing. A static site stops on your computer, ready for acceptance testing. A library or a tool gets a new release candidate.
 
-**The issues follow by themselves**: when `bb la` pushes, those the commits cite between brackets in their title, `… (#12)`, become « en cours », and those they close (`Closes #12`) « livraison en cours », in their label and in the GitHub projects. `bb prod` cleans up those it closed. For a work still on your computer, during a chantier for example, `bb issues` at the root of the monorepo does the same for every project. It also puts the issues that are in no GitHub project in the one named « À trier », which they leave once in another.
+**The issues follow by themselves**: when `bb la` pushes, those the commits cite between brackets in their title, `… (#12)`, become « en cours », and those they close (`Closes #12`) « livraison en cours », in their label and in the GitHub projects. `bb prod` cleans up those it closed. For a work still on your computer, during a chantier for example, `bb issues` at the root of the monorepo does the same for every project. It also puts every open issue in the GitHub project « Toutes les issues », its field « Projet » at « À trier » until you set it.
 
 ### bb prod: release it
 

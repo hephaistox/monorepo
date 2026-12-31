@@ -2,14 +2,16 @@
   "Shows on GitHub which issues are started or done, for every project here, from the commits not delivered yet: `bb la`
   does it for the work it delivers, but a work kept on the computer is not seen before.
 
-  The issues in no project of the organization go to the one named [[triage]], and leave it once in another. It runs here
-  and not on GitHub: the automatic addition of its projects takes one repository each, set by hand, and a workflow would need
-  one more token, opening the projects of the organization."
+  Every open issue is in one project of the organization, [[board]], its field [[field]] telling which work it belongs to:
+  the missing ones are added, to be sorted by hand. It runs here and not on GitHub: the automatic addition of its projects
+  takes one repository each, set by hand, and a workflow would need one more token, opening the projects of the
+  organization."
   (:require
    [auto-build.tasks.issues :as build-issues]
    [auto-build.tasks.ship   :as ship]
    [babashka.fs             :as fs]
    [cheshire.core           :as json]
+   [clojure.string          :as str]
    [tasks.progress          :as progress]
    [tasks.propagate         :as propagate]))
 
@@ -23,23 +25,29 @@
                [dir (propagate/target-branch config repo)]))
         [(str root) "main"]))
 
-(def triage "The title of the project of the issues that are in no other." "À trier")
+(def board "The title of the project of GitHub where every open issue is." "Toutes les issues")
+
+(def field "The field of the [[board]] telling which work an issue belongs to." "Projet")
+
+(def triage "The value of the [[field]] of the issues nobody has sorted yet." "À trier")
 
 (defn to-triage
-  "What to do for each issue of `issues`, as [[open-issues]] tells it, to be in the project `triage-id` only when it is in no
-  other open one: `{:add [issue] :remove [issue]}`, `:item` being the one of an issue to take out."
-  [triage-id issues]
+  "What to do for each issue of `issues`, as [[open-issues]] tells it, to be in the project `board-id` with a value of its
+  [[field]]: `{:add [issue] :sort [issue]}`, `:item` being the one of an issue there without a value. One already sorted is
+  left as it is."
+  [board-id issues]
   (reduce (fn [todo
                {:keys [projectItems]
                 :as issue}]
-            (let [items (remove #(get-in % [:project :closed]) (:nodes projectItems))
-                  here (first (filter #(= triage-id (get-in % [:project :id])) items))]
+            (let [here (first (filter #(= board-id (get-in % [:project :id]))
+                                      (:nodes projectItems)))]
               (cond
-                (empty? items) (update todo :add conj issue)
-                (and here (next items)) (update todo :remove conj (assoc issue :item (:id here)))
+                (nil? here) (update todo :add conj issue)
+                (nil? (get-in here [:fieldValueByName :name]))
+                (update todo :sort conj (assoc issue :item (:id here)))
                 :else todo)))
           {:add []
-           :remove []}
+           :sort []}
           issues))
 
 (defn- graphql
@@ -67,48 +75,73 @@
         (apply
          graphql
          dir
-         "query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){issues(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id url projectItems(first:20){nodes{id project{id closed}}}}}}}"
+         "query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){issues(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id url projectItems(first:20){nodes{id project{id} fieldValueByName(name:\"Projet\"){...on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}}"
          "owner={owner}"
          "name={repo}" (when after [(str "after=" after)]))
         [:repository :issues])
        found (into found nodes)]
       (if (:hasNextPage pageInfo) (recur (:endCursor pageInfo) found) found))))
 
-(defn- triage-id
-  "The id of the project [[triage]] of the organization of the project in `dir`, `nil` without one."
+(defn- find-board
+  "The project [[board]] of the organization of the project in `dir`: its `:id`, that of its [[field]], `:field`, and that of
+  the value [[triage]], `:option`. `nil` without such a project, throws when it lacks one of them."
   [dir]
-  (->>
+  (when-let
+    [{:keys [id]
+      :as found}
+     (->>
+       (graphql
+        dir
+        "query($owner:String!){organization(login:$owner){projectsV2(first:100){nodes{id title closed fields(first:50){nodes{...on ProjectV2SingleSelectField{id name options{id name}}}}}}}}"
+        "owner={owner}")
+       :organization
+       :projectsV2
+       :nodes
+       (filter #(and (= board (:title %)) (not (:closed %))))
+       first)]
+    (let [;; asked by its name, GitHub refuses the whole question when one project lacks it
+          {:keys [options]
+           field-id :id}
+          (first (filter #(= field (:name %)) (get-in found [:fields :nodes])))
+          option (first (filter #(= triage (:name %)) options))]
+      (when-not option
+        (throw (ex-info (str "the project " board " has no field " field " with the value " triage)
+                        {})))
+      {:id id
+       :field field-id
+       :option (:id option)})))
+
+(defn- add!
+  "Adds the `issue` to the project `id`. GitHub adds the sub-issues of an issue by itself: one there meanwhile is no failure."
+  [dir id issue]
+  (try
     (graphql
      dir
-     "query($owner:String!){organization(login:$owner){projectsV2(first:100){nodes{id title closed}}}}"
-     "owner={owner}")
-    :organization
-    :projectsV2
-    :nodes
-    (filter #(and (= triage (:title %)) (not (:closed %))))
-    first
-    :id))
+     "mutation($project:ID!,$issue:ID!){addProjectV2ItemById(input:{projectId:$project,contentId:$issue}){item{id}}}"
+     (str "project=" id)
+     (str "issue=" issue))
+    (catch clojure.lang.ExceptionInfo e
+      (when-not (str/includes? (str (ex-message e)) "already exists") (throw e)))))
 
 (defn- sort-out!
-  "Puts each open issue of the project in `dir` that is in no project in the one of this `id`, and takes out those in another."
-  [{:keys [normalln]} dir id]
-  (let [{:keys [add remove]} (to-triage id (open-issues dir))]
-    (doseq [{:keys [url]
-             issue :id}
-            add]
+  "Puts each open issue of the project in `dir` in the [[board]], with the value [[triage]] for those without one."
+  [{:keys [normalln]}
+   dir
+   {:keys [id option]
+    field-id :field}]
+  (let [issues (open-issues dir)
+        {:keys [add]} (to-triage id issues)]
+    (doseq [issue add] (add! dir id (:id issue)))
+    ;; read again: the items just added, by us or by GitHub, have no value yet
+    (doseq [{:keys [url item]} (:sort (to-triage id (if (seq add) (open-issues dir) issues)))]
       (graphql
        dir
-       "mutation($project:ID!,$issue:ID!){addProjectV2ItemById(input:{projectId:$project,contentId:$issue}){item{id}}}"
+       "mutation($project:ID!,$item:ID!,$field:ID!,$option:String!){updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,value:{singleSelectOptionId:$option}}){projectV2Item{id}}}"
        (str "project=" id)
-       (str "issue=" issue))
-      (normalln "Issue" url "- to sort"))
-    (doseq [{:keys [url item]} remove]
-      (graphql
-       dir
-       "mutation($project:ID!,$item:ID!){deleteProjectV2Item(input:{projectId:$project,itemId:$item}){deletedItemId}}"
-       (str "project=" id)
-       (str "item=" item))
-      (normalln "Issue" url "- sorted"))))
+       (str "item=" item)
+       (str "field=" field-id)
+       (str "option=" option))
+      (normalln "Issue" url "- to sort"))))
 
 (defn run
   "Updates the issues of each project in `root`, one after the other: GitHub slows down who writes too fast. Returns an exit
@@ -117,10 +150,10 @@
     :as printers}
    root]
   (let [all (projects root (propagate/read-config root))
-        sorted (do (title "Issues in no project")
-                   (try (if-let [id (triage-id root)]
-                          (run! (fn [[dir]] (sort-out! printers dir id)) all)
-                          (normalln "No project named" triage "- nothing is sorted"))
+        sorted (do (title "Issues to sort")
+                   (try (if-let [found (find-board root)]
+                          (run! (fn [[dir]] (sort-out! printers dir found)) all)
+                          (normalln "No project named" board "- nothing is sorted"))
                         0
                         (catch clojure.lang.ExceptionInfo e
                           (errorln "The issues are not sorted:" (ex-message e))

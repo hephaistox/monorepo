@@ -131,7 +131,7 @@ product "monorepo" {
           AC-001-03 "Un projet inconnu est signalé, avec la liste de ceux qui existent"
           AC-001-04 "Pour tous les projets d'un coup : ce qui reste à livrer, ce qui est sur la, ce qui est en production"
           AC-001-05 "Pour tous les projets d'un coup : les issues démarrées, et celles traitées mais pas livrées, se voient dans les projets GitHub"
-          AC-001-06 "Une issue qui n'est dans aucun projet GitHub se trouve dans « À trier », et en sort une fois rangée"
+          AC-001-06 "Toutes les issues ouvertes sont dans un seul projet GitHub ; son champ « Projet » dit de quel travail chacune relève, « À trier » tant que personne ne l'a rangée"
         }
       }
     }
