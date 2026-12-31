@@ -46,7 +46,9 @@ requirements "État des projets" scoped-to EtatDesProjets {
         GitHub, le site d'essai ou de production (même demande) ; une étape échouée mène aux journaux de la tâche GitHub en échec,
         demandés une fois par passage : dans la question commune ils coûteraient quarante fois plus de quota ; l'essai d'un site statique est le serveur local, dit quand il
         répond ; --once l'affiche une fois. Laissé ouvert, il ne doit pas épuiser le quota
-        de GitHub, commun aux livraisons, qui échouent alors (monorepo#38) : une lecture est une seule question, comptée à part"
+        de GitHub, commun aux livraisons, qui échouent alors (monorepo#38) : une lecture est une seule question, comptée à part.
+        Une connexion coupée par la veille du poste ne répond jamais : le tableau restait figé, sans le dire (monorepo#43).
+        Un appel est donc abandonné après 30 s, le dernier tableau reste, avec l'heure où il a été lu, et la question est reposée"
     "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet dans l'ordre de livraison et pour lui-même, son commit, puis où il
      en est de chaque étape : poussé sur GitHub, contrôles attendus, branche d'arrivée, autres actions, déploiement de la
      commencé puis fini, déploiement de production commencé puis fini, ou la version d'une bibliothèque, et ce que la

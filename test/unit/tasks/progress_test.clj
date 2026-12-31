@@ -294,6 +294,27 @@
                                                            :ahead 100)))
                                    sut/columns])))))))
 
+(deftest late-test
+  (testing "REQ-VUE-004 a command that never answers is stopped, and told apart from one that fails"
+    (let [start (System/currentTimeMillis)
+          e (try (sut/call "." 200 ["sleep" "20"]) (catch Exception e e))]
+      (is (sut/late? e))
+      (is (= "sleep does not answer" (ex-message e)))
+      (is (> 10000 (- (System/currentTimeMillis) start)))
+      (is (sut/late? (java.util.concurrent.ExecutionException. e)) "asked in another thread"))
+    (is (not (sut/late? (ex-info "no" {})))))
+  (testing "REQ-VUE-004 one that answers in time gives its answer, a failure included"
+    (is (= {:exit 3
+            :out "a"
+            :err "b"}
+           (select-keys (sut/call "." 10000 ["sh" "-c" "printf a; printf b >&2; exit 3"])
+                        [:exit :out :err]))))
+  (testing "REQ-VUE-004 the table that stays tells since when"
+    (is (=
+         "gh does not answer since 17:04:09, the table is the one read then, asked again every 10 s"
+         (sut/stale "gh does not answer" (java.time.LocalTime/of 17 4 9))))
+    (is (= "gh does not answer, asked again every 10 s" (sut/stale "gh does not answer" nil)))))
+
 (deftest ordered-test
   (testing "REQ-VUE-004 the projects are in the order of a delivery, to be read downwards"
     (is (= ["auto-socle" "z-build" "core" "app"]

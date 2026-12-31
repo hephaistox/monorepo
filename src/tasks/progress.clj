@@ -233,14 +233,34 @@
                                 widths
                                 (concat row-urls (repeat nil))))))))
 
+(def answer-ms
+  "How long a command is waited for: a connection cut while the computer slept never answers, and the table would stay as it
+  was, without a word, until Ctrl-C."
+  30000)
+
+(defn call
+  "What the command `args`, run in `dir`, answers: `{:exit :out :err}`. Not over after `ms`, it is stopped, and the
+  exception thrown is [[late?]]."
+  [dir ms args]
+  (let [running (p/process {:dir dir
+                            :in :inherit
+                            :out :string
+                            :err :string
+                            :cmd args})
+        answer (deref running ms nil)]
+    (when-not answer
+      (p/destroy-tree running)
+      (throw (ex-info (str (first args) " does not answer") {:late? true})))
+    answer))
+
+(defn late?
+  "Does the exception `e`, or one that caused it, tell a command that did not answer in time?"
+  [e]
+  (boolean (some (comp :late? ex-data) (take-while some? (iterate ex-cause e)))))
+
 (defn- sh
   [dir & args]
-  (let [{:keys [exit out err]} (apply p/shell
-                                      {:dir dir
-                                       :continue true
-                                       :out :string
-                                       :err :string}
-                                      args)]
+  (let [{:keys [exit out err]} (call dir answer-ms args)]
     (when-not (zero? exit) (throw (ex-info (str/trim (str err)) {:args args})))
     (str/trim out)))
 
@@ -250,12 +270,12 @@
   (atom {}))
 
 (defn- once
-  "`(read!)`, called once for the key `k`."
+  "`(read!)`, called once for the key `k`; again the next time when it gives `nil`, an answer that did not come."
   [k read!]
   (if (contains? @known k)
     (get @known k)
     (let [v (read!)]
-      (swap! known assoc k v)
+      (when (some? v) (swap! known assoc k v))
       v)))
 
 (defn- ahead-of
@@ -351,13 +371,8 @@
 (defn- ask
   "The [[answers]] of GitHub on `projects`."
   [root projects]
-  (let [{:keys [out err]} (p/shell {:dir root
-                                    :continue true
-                                    :out :string
-                                    :err :string}
-                                   "gh"
-                                   "api" "graphql"
-                                   "-f" (str "query=" (question projects)))]
+  (let [{:keys [out err]}
+        (call root answer-ms ["gh" "api" "graphql" "-f" (str "query=" (question projects))])]
     ;; it fails as soon as one project is not found, the others are answered all the same
     (answers projects
              (or (try (json/parse-string out true) (catch Exception _ nil))
@@ -400,20 +415,20 @@
   "The Clever applications of the project in `dir`, `{:la :prod}` their ids and `:address` the one of the trial one: the trial one by its address, in its
   `bb.edn` or on GitHub, production by its name. No id is written in a repository."
   [dir]
-  (once [:apps dir]
-        #(let [address (or (re-find #"https://app-[0-9a-f-]+\.cleverapps\.io"
+  (let [address (once [:la-address dir]
+                      #(or (re-find #"https://app-[0-9a-f-]+\.cleverapps\.io"
                                     (slurp (str (fs/path dir "bb.edn"))))
-                           (try (sh dir "gh" "variable" "get" "LA_URL") (catch Exception _ nil)))
-               la (some-> address
-                          (str/replace #"/+$" "")
-                          ship/clever-app)
-               apps (once :clever-apps
-                          (fn [] (mapcat :applications (clever dir "applications" "list"))))
-               by-id (into {} (map (juxt :app_id :name)) apps)
-               by-name (into {} (map (juxt :name :app_id)) apps)]
-           {:address address
-            :la la
-            :prod (by-name (production-name (by-id la)))})))
+                           (try (sh dir "gh" "variable" "get" "LA_URL") (catch Exception _ nil))))
+        la (some-> address
+                   (str/replace #"/+$" "")
+                   ship/clever-app)
+        apps (once :clever-apps
+                   #(not-empty (vec (mapcat :applications (clever dir "applications" "list")))))
+        by-id (into {} (map (juxt :app_id :name)) apps)
+        by-name (into {} (map (juxt :name :app_id)) apps)]
+    {:address address
+     :la la
+     :prod (by-name (production-name (by-id la)))}))
 
 (def ^:private seen-running
   "The deployments seen running, then the time they were seen over."
@@ -510,6 +525,8 @@
                                   (= "success" (:conclusion deploy)) :ok
                                   :else :failed)})})))
     (catch Exception e
+      ;; nothing is wrong with the project: the whole reading is done again
+      (when (late? e) (throw e))
       {:name name
        :error (ex-message e)})))
 
@@ -564,33 +581,61 @@
                projects)
          doall)))
 
+(defn- time-of-day [at] (.format at (java.time.format.DateTimeFormatter/ofPattern "HH:mm:ss")))
+
+(defn stale
+  "What tells that the table is not up to date: `reason`, and the time `since` when it was last read, `nil` when never."
+  [reason since]
+  (str reason
+       (when since (str " since " (time-of-day since) ", the table is the one read then"))
+       ", asked again every "
+       (quot refresh-ms 1000)
+       " s"))
+
+(defn- show!
+  "Prints the `states` of the projects read `at` this time; `live?` in a terminal, `reason` why they are not up to date."
+  [{:keys [title errorln]} live? {:keys [at states]} reason]
+  (let [rows (cons columns (map (fn [[repo state]] (into [repo] (cells state))) states))
+        urls (when live? (cons nil (map (comp links second) states)))]
+    ;; the screen is cleared once all is read: the former table stays meanwhile
+    (when live? (print "\u001b[2J\u001b[H"))
+    (title "Where the projects are, at" (time-of-day at))
+    (run! println (map (if live? colored identity) (table rows urls)))
+    (println (str "\n" (if live? (colored legend) legend)))
+    (doseq [[repo state] states
+            :let [told (notes state)]
+            :when (seq told)]
+      (println (str repo " - " (str/join "; " told))))
+    (when live? (println (str "\nUpdated every " (quot refresh-ms 1000) " s, Ctrl-C to stop")))
+    (when reason (errorln (stale reason at)))))
+
 (defn run
   "Tells where each project of the monorepo in `root` is, itself included, in the order they are delivered: in a terminal, the same table is updated until
-  Ctrl-C; else, or with `--once`, it is printed once. Returns an exit code, a failure when a project can't be read."
-  [{:keys [title normalln]
+  Ctrl-C; else, or with `--once`, it is printed once. When GitHub does not answer, the last table stays, with the time since
+  when, and it is asked again. Returns an exit code, a failure when a project can't be read."
+  [{:keys [errorln normalln]
     :as printers}
    root
    &
    args]
   (let [live? (and (not (some #{"--once"} args)) (terminal?))]
     (when live? (normalln "Reading GitHub…"))
-    (loop []
-      (let [states (read-all root #(ordered (dependencies printers root %) %))
-            rows (cons columns (map (fn [[repo state]] (into [repo] (cells state))) states))
-            urls (when live? (cons nil (map (comp links second) states)))]
-        ;; the screen is cleared once all is read: the former table stays meanwhile
-        (when live? (print "\u001b[2J\u001b[H"))
-        (title "Where the projects are, at"
-               (.format (java.time.LocalTime/now)
-                        (java.time.format.DateTimeFormatter/ofPattern "HH:mm:ss")))
-        (run! println (map (if live? colored identity) (table rows urls)))
-        (println (str "\n" (if live? (colored legend) legend)))
-        (doseq [[repo state] states
-                :let [told (notes state)]
-                :when (seq told)]
-          (println (str repo " - " (str/join "; " told))))
-        (when live? (println (str "\nUpdated every " (quot refresh-ms 1000) " s, Ctrl-C to stop")))
+    (loop [former nil]
+      (let [{:keys [states reason]
+             :as reading}
+            (try {:at (java.time.LocalTime/now)
+                  :states (read-all root #(ordered (dependencies printers root %) %))}
+                 (catch Exception e
+                   (if (late? e)
+                     {:reason (ex-message (last (take-while some? (iterate ex-cause e))))}
+                     (throw e))))
+            shown (if reason former reading)]
+        (cond
+          shown (show! printers live? shown reason)
+          live? (errorln (stale reason nil))
+          :else (errorln reason))
         (flush)
-        (if live?
-          (do (Thread/sleep refresh-ms) (recur))
-          (if (some (comp :error second) states) 1 0))))))
+        (cond
+          live? (do (Thread/sleep refresh-ms) (recur shown))
+          (or reason (some (comp :error second) states)) 1
+          :else 0)))))
