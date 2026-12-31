@@ -63,7 +63,7 @@ The longest path is a change of auto-build: every project uses it.
 | **At best**, with `--sequence`: nothing fails, no project to adapt | 8 to 10 min |
 | **Wave by wave**, by default | the same steps, plus your acceptance testing after each wave |
 | **A project has to be adapted**: `--branch` | about the same: GitHub tests the adaptation on its branch (not timed yet) |
-| **Something fails** | the time of a new `bb propagate`, about 5 min (estimated) |
+| **Something fails** | the time to run the command again, about 5 min: 4 min 44 on 31 December 2026, with `bb chantier la --go` |
 
 The case at best:
 
@@ -277,6 +277,28 @@ Each project is now pushed as soon as the ones it depends on are pushed. The sam
 | 2 min 27 | auto-core and auto-opti are on `main`, the two static sites open for your acceptance testing |
 | 4 min 55 | the other libraries are on `main`, box63 and agora run on `la` |
 | 6 min 22 | landing, the last one, runs on `la` |
+
+The delivery of 31 December 2026, eleven projects, landing left out, confirms the order and the durations. It took two runs: a Chrome froze in the tests of auto-core, and GitHub refused it. **6 min 39** until the monorepo was on `main`, then **4 min 44** for what auto-core held back:
+
+| Since the start of the first run | What happened |
+| --- | --- |
+| 1 min 32 | auto-build is on `main` |
+| 1 min 42 | auto-socle is on `main` |
+| 2 min 19 | the ten projects before the monorepo are on GitHub, agora the last one |
+| 2 min 44 | auto-core is refused: the five projects that depend on it are stopped, the others go on |
+| 3 min 13, 3 min 27 | escaliers-blues, then himalaya, are on `la`, ready for your acceptance testing |
+| 6 min 39 | the monorepo is on `main`: 1 min 14 to test it on the computer, 2 min for GitHub |
+
+| Since the start of the second run | What happened |
+| --- | --- |
+| 1 min 52 | the projects left are on GitHub again |
+| 2 min 59 | auto-core is on `main` |
+| 3 min 09, 3 min 34, 3 min 57 | auto-opti, auto-sim, then auto-network-design are on `main` |
+| 4 min 02 | agora is refused by its audit, for a real defect |
+| 4 min 40 | box63 runs on `la` |
+
+- **The longest checks on GitHub**: auto-sim 2 min 55, himalaya 2 min 39, escaliers-blues 2 min 10, auto-core, auto-network-design and the monorepo about 2 min, agora 1 min 47, auto-build 48 s.
+- **Run without a terminal**, by an assistant for example, the command cannot wait for your Enter: it says that the static sites failed, though `la` has them. Try them by `bb local`, in their folder.
 
 <br>
 
