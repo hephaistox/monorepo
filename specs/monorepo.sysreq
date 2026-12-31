@@ -52,6 +52,16 @@ requirements "État des projets" scoped-to EtatDesProjets {
      commencé puis fini, déploiement de production commencé puis fini, ou la version d'une bibliothèque, et ce que la
      production attend, sans rien modifier ni écrire dans un fichier."
     priority should
+
+  REQ-VUE-005 "Issues du travail local visibles sur GitHub" : event-driven
+    source "AC-001-05 ; auto-build#116 ; décision d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:run"
+    :: "bb la le fait pour ce qu'il livre (auto-build:REQ-SHP-024). Dans un chantier, le travail reste des heures ou des
+        jours sur le poste : les issues traitées n'y étaient visibles nulle part. Une branche liée à une issue sur GitHub la
+        démarre aussi. Une issue fermée depuis GitHub, ou par une mise en production depuis la vigie, perd son label ici"
+    "Quand on le demande, le monorepo doit donner, dans chaque projet cloné et dans lui-même, le label et le statut « en
+     cours » aux issues que citent, entre parenthèses dans leur titre, les commits pas encore livrés ou auxquelles une branche est liée, « livraison en cours » à
+     celles que ces commits terminent, et retirer ces labels des issues fermées."
+    priority should
 }
 
 requirements "Chantier" scoped-to Chantier {

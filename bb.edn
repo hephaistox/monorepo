@@ -68,6 +68,10 @@
                                     "bb resources"
                                     "bb vulns"
                                     "bb docs"]))}
+  issues {:doc
+          "Show on GitHub the issues started, and those done but not delivered, in every project"
+          :requires [[auto-build.echo :refer [level1-header]] [tasks.issues :as ti]]
+          :task (System/exit (ti/run level1-header "."))}
   la
   {:doc
    "Deliver the work: one commit, tested, validated on a branch, then main moved to that very commit"
@@ -119,6 +123,7 @@
                    [tasks.decisions-test]
                    [tasks.delivery-test]
                    [tasks.docs-test]
+                   [tasks.issues-test]
                    [tasks.la-test]
                    [tasks.progress-test]
                    [tasks.propagate-test]
@@ -130,6 +135,7 @@
                                                       'tasks.decisions-test
                                                       'tasks.delivery-test
                                                       'tasks.docs-test
+                                                      'tasks.issues-test
                                                       'tasks.la-test
                                                       'tasks.progress-test
                                                       'tasks.propagate-test

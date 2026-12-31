@@ -179,6 +179,8 @@ For a change of auto-build:
 
 An application stops on `la`, ready for acceptance testing. A static site stops on your computer, ready for acceptance testing. A library or a tool gets a new release candidate.
 
+**The issues follow by themselves**: when `bb la` pushes, those the commits cite between brackets in their title, `… (#12)`, become « en cours », and those they close (`Closes #12`) « livraison en cours », in their label and in the GitHub projects. `bb prod` cleans up those it closed. For a work still on your computer, during a chantier for example, `bb issues` at the root of the monorepo does the same for every project.
+
 ### bb prod: release it
 
 Run it once your acceptance testing is done. It is your approval, and nothing is tested again.
