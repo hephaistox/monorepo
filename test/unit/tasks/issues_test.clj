@@ -16,6 +16,9 @@
       (with-redefs [propagate/read-config (constantly {:projects ["lib" "site" "absent"]
                                                        :sites ["site"]})
                     propagate/target-branch (fn [_ repo] (if (= "site" repo) "la" "main"))
+                    ;; no project to sort in
+                    ship/gh (constantly {:ok? true
+                                         :out "{}"})
                     ship/sh (constantly {:ok? true
                                          :out ""})
                     build-issues/refresh! (fn [_ _ _ base] (swap! asked conj base))]
@@ -24,6 +27,30 @@
                 (str (fs/path root "auto-socle"))
                 root]
                (map first (sut/projects root (propagate/read-config root)))))
-        (is (= 0 (sut/run {:title (fn [& _])} root)))
+        (is (= 0
+               (sut/run {:title (fn [& _])
+                         :normalln (fn [& _])}
+                        root)))
         (is (= ["origin/main" "origin/la" "origin/main" "origin/main"] @asked)))
       (fs/delete-tree root))))
+
+(deftest to-triage-test
+  (testing
+    "REQ-VUE-006: an open issue is to be sorted when it is in no open project, and leaves once in another"
+    (let [issue (fn [id & projects]
+                  {:id id
+                   :projectItems {:nodes (for [[project closed] projects]
+                                           {:id (str id project)
+                                            :project {:id project
+                                                      :closed (boolean closed)}})}})]
+      (is (= {:add ["none" "closed"]
+              :remove [["both" "bothT"]]}
+             (-> (sut/to-triage "T"
+                                [(issue "none")
+                                 (issue "closed" ["old" true])
+                                 (issue "here" ["T"])
+                                 (issue "here-closed" ["T"] ["old" true])
+                                 (issue "both" ["T"] ["P"])
+                                 (issue "other" ["P"])])
+                 (update :add (partial map :id))
+                 (update :remove (partial map (juxt :id :item)))))))))

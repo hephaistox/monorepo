@@ -62,6 +62,16 @@ requirements "État des projets" scoped-to EtatDesProjets {
      cours » aux issues que citent, entre parenthèses dans leur titre, les commits pas encore livrés ou auxquelles une branche est liée, « livraison en cours » à
      celles que ces commits terminent, et retirer ces labels des issues fermées."
     priority should
+
+  REQ-VUE-006 "Aucune issue hors des projets" : event-driven
+    depends-on REQ-VUE-005
+    source "AC-001-06 ; monorepo#42 ; demande d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:to-triage"
+    :: "Une issue créée dans un dépôt n'était visible que là : une trentaine n'étaient dans aucun projet. Un projet fermé ne
+        compte pas, on ne le regarde plus. L'ajout automatique de GitHub se règle à la main, un dépôt par règle, et un
+        workflow demanderait un jeton ouvrant les projets de l'organisation : le poste a déjà la connexion"
+    "Quand on demande de mettre à jour les issues, le monorepo doit ajouter au projet « À trier » chaque issue ouverte de ses
+     projets et de lui-même qui n'est dans aucun projet ouvert, et en retirer celles qui sont dans un autre."
+    priority should
 }
 
 requirements "Chantier" scoped-to Chantier {
