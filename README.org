@@ -94,9 +94,9 @@ A project that can't be pushed keeps its pins and still works; those depending o
 | =bb test=          | Tests of the tasks                                                  |
 | =bb format=, =bb lint= | Format and lint                                                 |
 | =bb delivery-check= | Every rule of the page on delivery is held by a requirement, that exists, and every requirement on delivery is told by the page or listed as a detail |
-| =bb deps=          | Pins =auto_build= on the last commit of its =main=, upgrades the tools of the chain |
+| =bb deps=          | Pins =auto_build= on the last commit of its =main=, upgrades the tools of the chain to their version published for 7 days; =--security= takes at once the one fixing a vulnerability |
 | =bb copy=          | Copies the files the projects share, listed in [[file:ext_src.edn][ext_src.edn]], from the commit of =auto_build= pinned |
-| =bb deps-check=    | =auto_build= up to date, refused towards =main= after 7 days or without an imposed commit, and conformity to the socle: every requirement treated; =bb socle= gives the entries to write |
+| =bb deps-check=    | =auto_build= up to date, refused towards =main= after 7 days or without an imposed commit, and conformity to the socle: the references of the specs to it exist, every requirement is treated; =bb socle= gives the entries to write |
 | =bb tidy=          | Nothing left behind once a work is over                             |
 | =bb vulns=         | Published vulnerabilities of the tools, of =auto_build= and of the third-party steps of the chain |
 | =bb resources=     | Every image is listed below, with its licence                       |
