@@ -88,7 +88,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | The promotion refuses a commit that is not validated or not healthy on `la`, and checks the production settings | `socle:REQ-CHD-002`, `socle:REQ-CHD-013`, `socle:REQ-TST-007`, `auto-build:REQ-SHP-006` |
 | The commands in detail | A test checks that production has the right version | `socle:REQ-CHD-017` |
 | The commands in detail | `la` is switched off once production is healthy on its commit, and tried only once it is healthy | `socle:REQ-CHD-020`, `auto-build:REQ-SHP-015`, `auto-build:REQ-SHP-016` |
-| Reviewing the rules before delivering | Every rule, and how each project applies it, is gathered to be reviewed, what is not delivered yet included | `REQ-DEC-001`, `REQ-DEC-004`, `REQ-DEC-007`, `REQ-DEC-008` |
+| Reviewing the rules before delivering | Every rule, and how each project applies it, is gathered to be reviewed, what is not delivered yet included | `REQ-DEC-001`, `REQ-DEC-004`, `REQ-DEC-008` |
 | Reviewing the rules before delivering | An opinion is written beside its rule, and refused when the text changed since | `REQ-DEC-002`, `REQ-DEC-003`, `REQ-DEC-005` |
 | Several projects at once: the chantier | The projects of `chantier.edn` take each other, and the socle, from their folder; nothing is changed in their files | `auto-build:REQ-DEV-011`, `auto-build:REQ-DEV-013`, `auto-build:REQ-DEV-015` |
 | Several projects at once: the chantier | A task runs in every project, each one after those it depends on | `REQ-CHA-001`, `REQ-CHA-002` |

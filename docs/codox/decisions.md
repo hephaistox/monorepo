@@ -19,16 +19,24 @@ The projects are the monorepo itself and every git repository in its directory t
 
 | What | Read in |
 |---|---|
-| The rules: subject, statement, reason | the `main` branch of the socle on GitHub, by default |
+| The rules: subject, statement, reason | the socle in the directory of the monorepo, or its `main` branch on GitHub when it is not there |
 | How a project applies a rule: status, reason, proof | its `specs/socle.edn` |
 | The issue following a gap | GitHub |
 | The decisions of the project itself | its `.sysreq`, `.prd`, `.arch` and `.domain` files |
 
-**By default, only published work is read**: for each project, `main` on GitHub, or `la` when it has everything `main` has. A commit not pushed, or on another branch, is not seen.
+**Each project is read as it is in its directory**, committed or not, on the branch checked out there. Nothing is to be named, and nothing is changed. A branch that is not checked out is not seen.
 
-**During a chantier**, when `chantier.edn` is at the root, its projects and its socle are read on the branch checked out in their directory, where it holds commits not published yet: what is in progress is reviewed before it is delivered. The other projects are read as published. The command names both, and `decisions.json` marks the first ones with `local?`. A change not committed is not seen.
+The command tells the branch of each project, and the state of its specs, also in `etats` in `decisions.json`:
 
-**To review texts before delivering them**, `bb decisions --branch <name>` reads that local branch, in the socle and in each project where it holds work not published yet. The others are read as published: the branch was never there, or it was delivered. The command names both, and tells when the branch lacks commits published since.
+| State | In the file | Meaning |
+|---|---|---|
+| not committed | `non` | some specs, or the registry, are changed or new in the directory |
+| not pushed | `commit` | commits change them that the published branch does not have |
+| pushed | `pousse` | they are as published, in `la` when it has everything `main` has, else in `main` |
+
+It also names the projects that lack commits published since: rebase them to read those.
+
+**What is in progress is marked to be agreed on**: each element the work adds or changes, until there is an agreement on that very text, and each one it removes, shown with its former text. An agreement on a removal is told by a line in the message of a commit, which the element shows: `Retrait accepté : REQ-VUE-003 2027-01-01 0123456789ab`. `--apply` has nowhere to write that agreement: do not give it that opinion.
 
 | File written | Content |
 |---|---|
@@ -46,7 +54,7 @@ An opinion is an agreement or a refusal, with its date and a comment if any.
 | A rule of the socle | `:avis`, in the entry of the rule in `specs/socle.edn`. An agreement goes in every project judged; a refusal in those it names, or in all of them when it names none |
 | A decision of a project | a comment just above it, in its own file: `// avis : accord 2026-12-26 0123456789ab — comment` |
 
-Opinions are written in the files as they are on your computer, on the branch checked out: after a review made with `--branch`, check that branch out first, and give the same `--branch` to `--apply`. During a chantier, without `--branch`, there is nothing to do: the branch read is the one checked out. Commit the opinions for the next `bb decisions` to see them. A new opinion replaces the former one.
+Opinions are written in the files as they are on your computer, on the branch checked out, the one that was read. A new opinion replaces the former one.
 
 The file given to `--apply` holds one object per opinion:
 
@@ -73,4 +81,4 @@ A rule that is held is judged on its reason. When only its proof changes, the op
 
 ## What holds these rules
 
-The requirements REQ-DEC-001 to REQ-DEC-008, in the system requirements of the monorepo.
+The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008, in the system requirements of the monorepo.

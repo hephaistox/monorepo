@@ -8,7 +8,8 @@
    [clojure.edn                     :as edn]
    [clojure.string                  :as str]
    [clojure.test                    :refer [deftest is testing]]
-   [tasks.decisions                 :as sut]))
+   [tasks.decisions                 :as sut]
+   [tasks.spec-decisions            :as spec-decisions]))
 
 (def ^:private socle
   "// Inclut : aucun autre fichier
@@ -173,9 +174,9 @@ requirements \"R\" scoped-to R {
                     given
                     '(pr-str [(first *command-line-args*) (slurp (second *command-line-args*))])))
     (project! "old" '(do (println "Unknown option: \"--opinions\"") (System/exit 2)))
-    (with-redefs [sut/with-socle (fn [_ _ f] (f (str root)))]
+    (with-redefs [sut/with-socle (fn [_ f] (f (str root)))]
       (testing "REQ-DEC-002, REQ-DEC-005: each project is given its opinions, by its own command"
-        (is (= 0 (sut/apply! printers (str root) (review ["p"]) nil)))
+        (is (= 0 (sut/apply! printers (str root) (review ["p"]))))
         (let [[option text] (edn/read-string (slurp given))]
           (is (= "--opinions" option))
           (is (= {:rules [["REQ-A-001"
@@ -190,7 +191,7 @@ requirements \"R\" scoped-to R {
                   :socle (str (fs/canonicalize root))}
                  (edn/read-string text)))))
       (testing "REQ-DEC-003: one that writes nothing, or is not here, is named and fails"
-        (is (pos? (sut/apply! printers (str root) (review ["p" "old" "none"]) nil)))
+        (is (pos? (sut/apply! printers (str root) (review ["p" "old" "none"]))))
         (is (some #(str/starts-with? % "old - nothing written") @said))
         (is (some #{"none is not here"} @said))))
     (fs/delete-tree root)))
@@ -216,9 +217,55 @@ requirements \"R\" scoped-to R {
       (sut/subjects
        "requirements \"Un\" scoped-to U {\n  REQ-A-001 \"a\" : x\n}\nrequirements \"Deux\" scoped-to D {\n  REQ-B-001 \"b\" : x\n}\n")))))
 
-(deftest read-ref-test
+(defn- spec
+  "A sysreq of the requirements `{id statement}`, each under its opinion, if any."
+  [requirements]
+  (str "requirements \"R\" scoped-to R {\n"
+       (str/join "\n"
+                 (for [[id text opinion] requirements]
+                   (str (when opinion (str "  // avis : accord 2027-01-01 " opinion "\n"))
+                        "  "
+                        id
+                        " \"T\" : ubiquitous\n    \""
+                        text
+                        "\"\n    priority must\n")))
+       "}\n"))
+
+(defn- read-spec [requirements] (spec-decisions/read-file "specs/p.sysreq" (spec requirements)))
+
+(deftest in-progress-test
+  (let [one ["REQ-P-001" "Un."]
+        two ["REQ-P-002" "Deux."]
+        two' ["REQ-P-002" "Deux bis."]
+        h #(:h (first (read-spec [%])))
+        marked (fn [before now & messages]
+                 (for [{:keys [nom titre champs choix en-cours]}
+                       (sut/in-progress (read-spec before) (read-spec now) (str/join messages))
+                       :when en-cours]
+                   [nom choix titre (first (str/split (second (last champs)) #" "))]))]
+    (testing "REQ-DEC-008: what is added or changed is to agree on, until it is on that very text"
+      (is (= [["REQ-P-002" true "T" "Ajouté"]] (marked [one] [one two])))
+      (is (= [["REQ-P-002" true "T" "Modifié"]] (marked [one two] [one two'])))
+      (is (= 1 (count (marked [one] [one (conj two' (h two))]))) "agreed on another text")
+      (is (empty? (marked [one] [one (conj two (h two))])))
+      (is (empty? (marked [one two] [two one])) "moved"))
+    (testing "REQ-DEC-008: what is removed is shown, until a commit agrees on it"
+      (let [line #(str "M\n\nRetrait accepté : REQ-P-002 2027-01-01 " % "\n")]
+        (is (= [["REQ-P-002" true "À retirer : T" "Retiré"]]
+               (marked [one two] [one])
+               (marked [one two] [one] (line "0123456789ab"))))
+        (is (empty? (marked [one two] [one] (line (h two)))))))
+    (testing "REQ-DEC-008: an agreement on the text removed is not one on its removal"
+      (is (not= (h two) (:h (last (sut/in-progress (read-spec [one two]) (read-spec [one]) ""))))))
+    (testing "REQ-DEC-008: a requirement setting a rule aside is shown too while it is in progress"
+      (is (= [true]
+             (map :choix
+                  (sut/own-decisions {:registry (edn/read-string registry-text)
+                                      :propres (sut/in-progress [] (read-spec [one]) "")})))))))
+
+(deftest read-project-test
   (let [tmp (fs/create-temp-dir)
-        remote (str (fs/path tmp "remote.git"))
+        remote (str (fs/path tmp "p.git"))
         dir (str (fs/path tmp "project"))
         git #(apply p/shell
                     {:dir dir
@@ -227,81 +274,52 @@ requirements \"R\" scoped-to R {
                     "git" "-c"
                     "user.name=t" "-c"
                     "user.email=t@t" %&)
-        commit! #(git "commit" "-q" "--allow-empty" "-m" %)]
+        write!
+        (fn [f text] (fs/create-dirs (fs/parent (fs/path dir f))) (spit (str (fs/path dir f)) text))
+        commit! (fn [] (git "add" "-A") (git "commit" "-q" "-m" "m"))
+        facts #(let [{:keys [branch state behind propres]} (sut/read-project dir)]
+                 [branch state behind (map :nom (filter :en-cours propres))])]
     (try (fs/create-dirs dir)
          (p/shell "git" "init" "-q" "--bare" remote)
          (git "init" "-q" "-b" "main")
          (git "remote" "add" "origin" remote)
-         (commit! "one")
+         (testing "REQ-DEC-001: without a registry, it is no project of the socle"
+           (is (nil? (sut/read-project dir))))
+         (write! "specs/socle.edn" registry-text)
+         (write! "specs/p.sysreq" (spec [["REQ-P-001" "Un."]]))
+         (commit!)
          (git "push" "-q" "origin" "main")
-         (testing
-           "REQ-DEC-007: without the branch, or without asking for one, what is published is read"
-           (is (= "origin/main" (sut/read-ref dir nil)))
-           (is (= "origin/main" (sut/read-ref dir "work"))))
-         (testing "REQ-DEC-007: a tag of that name is not the branch"
-           (git "tag" "work")
-           (is (= "origin/main" (sut/read-ref dir "work")))
-           (git "tag" "-d" "work"))
-         (testing "REQ-DEC-007: the local branch is read while it holds work not published"
+         (testing "REQ-DEC-008: what is pushed has nothing to agree on, whatever the other files"
+           (write! "code" "x")
+           (is (= ["main" "pousse" 0 []] (facts))))
+         (testing "REQ-DEC-008: read as it is in its directory, not committed, and left as it is"
+           (write! "specs/p.sysreq" (spec [["REQ-P-001" "Un."] ["REQ-P-002" "Deux."]]))
+           (write! "specs/p.domain" "domain")
+           (let [before (:out (git "status" "--porcelain"))]
+             (is (= ["main" "non" 0 ["REQ-P-002"]] (facts)))
+             (is (= before (:out (git "status" "--porcelain")))))
+           (is (contains? (:own (sut/read-project dir)) "REQ-P-002")))
+         (testing "REQ-DEC-008: committed on a branch, then pushed"
            (git "switch" "-q" "-c" "work")
-           (is (= "origin/main" (sut/read-ref dir "work")) "nothing on it yet")
-           (commit! "two")
-           (is (= "refs/heads/work" (sut/read-ref dir "work")))
-           (is (= "origin/main" (sut/read-ref dir nil))))
-         (testing "REQ-DEC-007: once delivered, then deleted, what is published is read"
+           (commit!)
+           (is (= ["work" "commit" 0 ["REQ-P-002"]] (facts)))
            (git "push" "-q" "origin" "work:main")
-           (is (= "origin/main" (sut/read-ref dir "work")))
-           (git "switch" "-q" "main")
-           (git "branch" "-q" "-D" "work")
-           (is (= "origin/main" (sut/read-ref dir "work"))))
-         (testing "REQ-DEC-007: an application falls back on la, when it has all of main"
-           (git "push" "-q" "origin" "origin/main:refs/heads/la")
-           (git "fetch" "-q" "origin")
-           (is (= "origin/la" (sut/read-ref dir "work"))))
+           (is (= ["work" "pousse" 0 []] (facts))))
+         (testing "REQ-DEC-008: an application is compared with la"
+           (write! "specs/p.sysreq" (spec [["REQ-P-001" "Un."]]))
+           (commit!)
+           (git "push" "-q" "origin" "work:la")
+           (is (= ["work" "pousse" 0 []] (facts))))
+         (testing "REQ-DEC-008: one that lacks published commits is told"
+           (git "reset" "-q" "--hard" "HEAD~1")
+           (is (= 1 (nth (facts) 2))))
          (finally (fs/delete-tree tmp)))))
 
-(deftest branch-of-test
-  (let [root (fs/create-temp-dir)
-        dir #(str (fs/path root %))
-        repo! (fn [d branch]
-                (fs/create-dirs (dir d))
-                (p/shell {:dir (dir d)} "git" "init" "-q" "-b" branch))
-        branches #(map (sut/branch-of (str root) %) (map dir ["a" "b" "socle" "other"]))]
-    (try (repo! "a" "work")
-         (repo! "b" "main")
-         (repo! "socle" "rules")
-         (repo! "other" "work")
-         (testing "REQ-DEC-001: out of a chantier, no local branch is read"
-           (is (= [nil nil nil nil] (branches nil))))
-         (spit (dir "chantier.edn")
-               (pr-str {:projects {'x/a "a"
-                                   'x/b "b"}
-                        :socle "socle"}))
-         (testing
-           "REQ-DEC-008: each project of the chantier, and its socle, on its own branch, no other"
-           (is (= ["work" "main" "rules" nil] (branches nil))))
-         (testing "REQ-DEC-008: the branch given wins" (is (= ["b" "b" "b" "b"] (branches "b"))))
-         (testing "REQ-DEC-008: without a branch checked out, what is published is read"
-           (p/shell {:dir (dir "a")}
-                    "git" "-c"
-                    "user.name=t" "-c"
-                    "user.email=t@t" "commit"
-                    "-q" "--allow-empty"
-                    "-m" "one")
-           (p/shell {:dir (dir "a")} "git" "checkout" "-q" "--detach")
-           (is (nil? (first (branches nil)))))
-         (finally (fs/delete-tree root)))))
-
 (deftest parse-args-test
-  (testing "REQ-DEC-007: the branch goes with both uses of the command"
+  (testing "REQ-DEC-002: the two uses of the command"
     (is (= {} (sut/parse-args nil)))
-    (is (= {:branch "b"
-            :file "f"}
-           (sut/parse-args ["--branch" "b" "f"])
-           (sut/parse-args ["f" "--branch" "b"])))
-    (is (= {:apply "f"
-            :branch "b"}
-           (sut/parse-args ["--apply" "f" "--branch" "b"]))))
-  (testing "A wrong use is told, not taken for a file"
-    (doseq [args [["--branch"] ["--apply"] ["--branch" "--apply" "f"] ["--brnch" "b"] ["a" "b"]]]
+    (is (= {:file "f"} (sut/parse-args ["f"])))
+    (is (= {:apply "f"} (sut/parse-args ["--apply" "f"]))))
+  (testing "REQ-DEC-008: a wrong use is told, not taken for a file; no branch is to be named"
+    (doseq [args [["--apply"] ["--apply" "--x"] ["--branch" "b"] ["a" "b"]]]
       (is (:error (sut/parse-args args)) args))))

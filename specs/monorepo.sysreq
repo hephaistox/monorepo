@@ -564,6 +564,7 @@ requirements "Documentation" scoped-to Documentation {
 requirements "Décisions" scoped-to Decisions {
   prd-source "monorepo.prd"
 
+  // avis : accord 2027-01-01 665c69506a9f
   REQ-DEC-001 "Chaque décision du socle en entier" : event-driven
     source "AC-008-01"
     :: "Une décision se juge avec tout ce qu'elle entraîne : lue projet par projet, ou sans ses raisons, elle ne se juge
@@ -593,6 +594,7 @@ requirements "Décisions" scoped-to Decisions {
      projet n'a pas écrite, nommer ce projet, et rendre un code d'échec."
     priority must
 
+  // avis : accord 2027-01-01 4e56c6734087
   REQ-DEC-004 "Décisions propres à chaque projet" : event-driven
     depends-on REQ-DEC-001
     source "AC-008-04"
@@ -623,6 +625,7 @@ requirements "Décisions" scoped-to Decisions {
      choix, sauf celles qui écartent une règle du socle."
     priority must
 
+  // avis : accord 2027-01-01 028960b1a266
   REQ-DEC-008 "Projets lus tels qu'ils sont dans leur dossier" : event-driven
     depends-on REQ-DEC-001, REQ-DEC-004
     source "AC-008-07 ; décision d'Anthony Caumond du 2027-01-01 ; code : src/tasks/decisions.clj"

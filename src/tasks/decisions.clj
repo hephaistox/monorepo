@@ -3,14 +3,14 @@
   opinions of that review given back to the projects, that write them.
 
   The specs are the source: the text of a requirement is read in the socle, its status and why in the `specs/socle.edn` of
-  each project, both on their published branch, or on a local branch (see [[branch-of]] and [[read-ref]]). An opinion lives there too, in the entry it judges:
+  each project, both as they are in their directory, committed or not (see [[read-project]]). An opinion lives there too, in
+  the entry it judges:
   `:avis {:verdict :accord :le \"2026-12-26\" :lu \"…\"}`, `:refus` with its `:commentaire`. Its `:lu` is the
   `auto-build.tasks.socle-registry/digest` of what was read: an opinion on something changed since is no longer one.
 
   The decisions a project takes in its own specs are apart, by project, with their opinions above each of them
   (see `tasks.spec-decisions`)."
   (:require
-   [auto-build.project.chantier     :as build-chantier]
    [auto-build.tasks.socle          :as build-socle]
    [auto-build.tasks.socle-registry :as registry]
    [babashka.fs                     :as fs]
@@ -76,43 +76,22 @@
   [dir]
   (if (git dir "merge-base" "--is-ancestor" "origin/main" "origin/la") "origin/la" "origin/main"))
 
-(defn read-ref
-  "Where the project in `dir` is read: its local `branch`, when it is asked for and holds work not published yet, else
-  its [[published-ref]]: a branch once delivered is deleted, or has nothing more."
-  [dir branch]
-  (let [published (published-ref dir)
-        local (str "refs/heads/" branch)]
-    (if (and branch
-             (git dir "rev-parse" "--verify" "-q" local)
-             (not (git dir "merge-base" "--is-ancestor" local published)))
-      local
-      published)))
+(defn- lines [s] (remove str/blank? (str/split-lines (str s))))
 
 (defn- current-branch
-  "The branch checked out in `dir`, `nil` when there is none."
+  "The branch checked out in `dir`, its commit when there is none."
   [dir]
-  (some-> (git dir "symbolic-ref" "--short" "-q" "HEAD")
-          str/trim
-          not-empty))
+  (str/trim
+   (or (git dir "symbolic-ref" "--short" "-q" "HEAD") (git dir "rev-parse" "--short" "HEAD") "")))
 
-(defn branch-of
-  "The local branch to ask [[read-ref]] for, as a function of the directory of a project of `root`: `branch` for every
-  one when it is given; else, during a chantier, the one checked out in each of its projects and its socle, and `nil`
-  for the others."
-  [root branch]
-  (let [file (fs/path root build-chantier/filename)]
-    (cond
-      branch (constantly branch)
-      (fs/exists? file) (let [{:keys [projects socle]} (build-chantier/read-file
-                                                        (str (fs/canonicalize file)))
-                              dirs (into #{} (remove nil?) (cons socle (vals projects)))]
-                          (fn [dir] (when (dirs (str (fs/canonicalize dir))) (current-branch dir))))
-      :else (constantly nil))))
-
-(defn- short-ref
-  "The name of the branch `ref`."
-  [ref]
-  (str/replace ref #"^(?:origin|refs/heads)/" ""))
+(defn state
+  "How far what is read in `dir`, its `files`, is from GitHub: \"non\" when not all committed, \"commit\" when commits the branch
+  `published` lacks change them, else \"pousse\"."
+  [dir published files]
+  (cond
+    (seq (lines (apply git dir "status" "--porcelain" "--untracked-files=all" "--" files))) "non"
+    (seq (lines (apply git dir "log" "--format=%h" (str published "..HEAD") "--" files))) "commit"
+    :else "pousse"))
 
 (defn- project-name
   "The name on GitHub of the project in `dir`."
@@ -141,40 +120,101 @@
   "propres.json")
 
 (defn- spec-files
-  "The specs of the project in `dir` at `ref`, the files of the socle left out: they are read as such."
-  [dir ref]
-  (->> (str/split-lines (or (git dir "ls-tree" "-r" "--name-only" ref) ""))
+  "The specs among the paths `listed`, one a line, the files of the socle left out: they are read as such."
+  [listed]
+  (->> (lines listed)
        (filter #(re-matches #"(?:specs/)?[^/]+\.(?:prd|sysreq|arch|domain)" %))
        (remove #(re-find #"^socle_" %))
+       distinct
        (sort-by #(.indexOf ["sysreq" "prd" "arch" "domain"] (fs/extension %)))))
 
+(defn- read-specs
+  "The decisions of the spec `files`, whose text `text-of` gives."
+  [files text-of]
+  (vec (for [f files decision (spec-decisions/read-file f (text-of f))] (dissoc decision :start))))
+
+(defn- to-agree
+  "The `decision` shown as a choice to agree on, for what `why` tells."
+  [decision why]
+  (assoc decision
+         :choix true
+         :en-cours true
+         :champs (concat (:champs decision) [["En cours" why]])))
+
+(defn in-progress
+  "The decisions `now`, those that are not in `before` marked to be agreed on, unless they are on that very text, followed by
+  those removed, unless one of the `messages` of the commits agrees on it. Moved or laid out otherwise, one is the same."
+  [before now messages]
+  (let [texts #(into #{} (map :h) %)
+        ids #(into #{} (map :id) %)
+        [known kept] (map texts [before now])
+        [former present] (map ids [before now])
+        agreed? (fn [{:keys [h avis]}]
+                  (and (= "accord"
+                          (some-> (:verdict avis)
+                                  name))
+                       (= h (:lu avis))))
+        removal (fn [{:keys [nom h]} date] (str "Retrait accepté : " nom " " date " " h))
+        agreed-removals (into #{}
+                              (map (fn [[_ nom h]] [nom h]))
+                              (re-seq
+                               #"(?m)^Retrait accepté : (.+) \d{4}-\d{2}-\d{2} ([0-9a-f]{12})\s*$"
+                               (str messages)))]
+    (concat
+     (for [d now]
+       (if (or (known (:h d)) (agreed? d))
+         d
+         (to-agree d
+                   (if (former (:id d))
+                     "Modifié dans le dossier, à accepter avant d'être livré."
+                     "Ajouté dans le dossier, à accepter avant d'être livré."))))
+     (for [d before
+           :when (not (or (present (:id d)) (kept (:h d)) (agreed-removals [(:nom d) (:h d)])))]
+       (->
+         d
+         (to-agree
+          (str
+           "Retiré dans le dossier, ce texte est l'ancien. Accepter, c'est accepter qu'il disparaisse ; un commit le dit : « "
+           (removal d "<date>")
+           " »"))
+         (assoc :titre (str "À retirer : " (:titre d))
+                :avis nil
+                ;; an agreement on the text is not one on its removal
+                :h (registry/fingerprint (str "retrait " (:h d)))))))))
+
 (defn read-project
-  "The project in `dir` at its [[read-ref]] for `branch`, `nil` when it has no registry there."
-  [dir branch]
+  "The project in `dir` as it is there, committed or not, `nil` when it has no registry. What its specs change since the
+  work left its [[published-ref]] is marked, see [[in-progress]]."
+  [dir]
   (git dir "fetch" "-q" "origin")
-  (let [ref (read-ref dir branch)]
-    (when-let [text (git dir "show" (str ref ":" registry/registry-path))]
-      (let [reg (edn/read-string text)
-            project (project-name dir)
-            entries (registry/entries reg)]
-        {:project project
+  (let [registry-file (fs/path dir registry/registry-path)]
+    (when (fs/exists? registry-file)
+      (let [reg (edn/read-string (slurp (str registry-file)))
+            published (published-ref dir)
+            start (str/trim (or (git dir "merge-base" "HEAD" published) published))
+            text-now #(slurp (str (fs/path dir %)))
+            text-before #(git dir "show" (str start ":" %))
+            files-before (spec-files (git dir "ls-tree" "-r" "--name-only" start))
+            files (filter #(fs/exists? (fs/path dir %))
+                          (spec-files
+                           (git dir "ls-files" "--cached" "--others" "--exclude-standard")))]
+        {:project (project-name dir)
          :dir (str dir)
-         :branch (short-ref ref)
-         :local? (str/starts-with? ref "refs/heads/")
-         :behind (parse-long (str/trim
-                              (git dir "rev-list" "--count" (str ref ".." (published-ref dir)))))
-         :sha (str/trim (git dir "rev-parse" ref))
+         :branch (current-branch dir)
+         :state
+         (state dir published (distinct (concat files files-before [registry/registry-path])))
+         :behind (count (lines (git dir "rev-list" (str "HEAD.." published))))
+         :sha (str/trim (str (git dir "rev-parse" published)))
          :registry reg
-         :propres (doall (mapcat (fn [f]
-                                   (map
-                                    #(dissoc % :start)
-                                    (spec-decisions/read-file f (git dir "show" (str ref ":" f)))))
-                          (spec-files dir ref)))
-         :own (->> (str/split-lines (or (git dir "ls-tree" "-r" "--name-only" ref "specs") ""))
-                   (filter #(str/ends-with? % ".sysreq"))
-                   (map #(registry/requirements (git dir "show" (str ref ":" %))))
-                   (into {}))
-         :issues (if (some :issue (vals entries)) (issues project) {})}))))
+         :propres (doall (in-progress (read-specs files-before text-before)
+                                      (read-specs files text-now)
+                                      (git dir "log" "--format=%B" (str start "..HEAD"))))
+         :own (into {}
+                    (comp (filter #(str/ends-with? % ".sysreq"))
+                          (map (comp registry/requirements text-now)))
+                    files)
+         :issues
+         (if (some :issue (vals (registry/entries reg))) (issues (project-name dir)) {})}))))
 
 (defn project-dirs
   "The monorepo in `root` and the git repositories in it."
@@ -241,76 +281,60 @@
 
 (defn own-decisions
   "The decisions of the specs of a project. The requirements setting a rule of the socle aside are no `:choix` there: they
-  are judged with that rule."
+  are judged with that rule, once they are agreed."
   [{:keys [propres]
     reg :registry}]
   (let [judged (into #{} (keep :par) (vals (registry/entries reg)))]
     (map #(cond-> %
-            (judged (:nom %)) (assoc :choix false))
+            (and (judged (:nom %)) (not (:en-cours %))) (assoc :choix false))
          propres)))
 
-(defn- local-socle!
-  "Copies in `tmp` the socle of `root` at the local branch `branches` gives for it, when [[read-ref]] tells to read it
-  there; returns its directory, else `nil`."
-  [root branches tmp]
-  (when-let [dir (first (filter #(= "auto-socle" (project-name %)) (project-dirs root)))]
-    (when-let [branch (branches dir)]
-      (git dir "fetch" "-q" "origin")
-      (when (str/starts-with? (read-ref dir branch) "refs/heads/")
-        (let [to (str (fs/path tmp "socle"))]
-          (when (git dir "clone" "-q" "--branch" branch (str (fs/absolutize dir)) to) to))))))
-
 (defn- with-socle
-  "Calls `f` with a directory holding the socle, at the local branch `branches` gives for it or its main; `nil` when it
-  can't be read."
-  [root branches f]
-  (let [tmp (fs/create-temp-dir)]
-    (try (when-let [dir (or (local-socle! root branches tmp)
-                            (:dir (build-socle/clone! build-socle/socle-url tmp root)))]
-           (f dir))
-         (finally (fs/delete-tree tmp)))))
+  "Calls `f` with the directory of the socle in `root`, as it is there, or a copy of its main when it is not here; `nil`
+  when it can't be read."
+  [root f]
+  (if-let [dir (first (filter #(= "auto-socle" (project-name %)) (project-dirs root)))]
+    (f dir)
+    (let [tmp (fs/create-temp-dir)]
+      (try (when-let [dir (:dir (build-socle/clone! build-socle/socle-url tmp root))] (f dir))
+           (finally (fs/delete-tree tmp))))))
 
-(defn- tell-branches
-  "Tells which `projects` were read on a local branch, and which, and those of them late on what is published."
+(def ^:private states
+  {"non" "not committed"
+   "commit" "not pushed"
+   "pousse" "pushed"})
+
+(defn- tell-states
+  "Tells the branch each of `projects` is on, how far its specs are from GitHub, and those that lack published commits."
   [{:keys [normalln errorln]} projects]
-  (let [names #(str/join ", " (map :project %))
-        {on-branch true
-         published false}
-        (group-by :local? projects)]
-    (normalln
-     "Read on their local branch, not published yet:"
-     (if on-branch (str/join ", " (map #(str (:project %) " (" (:branch %) ")") on-branch)) "none"))
-    (when published
-      (normalln "Read as published, nothing committed on a local branch to read:"
-                (names published)))
-    (when-let [late (seq (filter (comp pos? :behind) on-branch))]
-      (errorln "Their local branch lacks commits published since, rebase it to read them:"
-               (names late)))))
+  (doseq [{:keys [project branch state]} projects] (normalln project "-" branch "-" (states state)))
+  (when-let [late (seq (filter (comp pos? :behind) projects))]
+    (errorln "They lack commits published since, rebase them to read those:"
+             (str/join ", " (map :project late)))))
 
 (defn write!
-  "Writes in `file` the decisions of the projects in `root`, read on the local branch [[branch-of]] gives for each when it
-  holds work not published. Returns an exit code."
+  "Writes in `file` the decisions of the projects in `root`, read as they are there. Returns an exit code."
   [{:keys [title normalln errorln uri-str]
     :as printers}
    root
-   file
-   branch]
+   file]
   (title "Decisions of the socle, and how each project applies them")
-  (if-let [data (with-socle
-                 root
-                 (branch-of root branch)
-                 (fn [dir]
-                   (let [branches (branch-of root branch)
-                         projects (->> (project-dirs root)
-                                       (pmap #(read-project % (branches %)))
-                                       (remove nil?)
-                                       doall)]
-                     (when (or branch (fs/exists? (fs/path root build-chantier/filename)))
-                       (tell-branches printers projects))
-                     {:propres (into {} (map (juxt :project own-decisions)) projects)
-                      :etat (str (LocalDate/now))
-                      :projets (map #(select-keys % [:project :branch :local? :sha]) projects)
-                      :regles (doall (decisions dir projects))})))]
+  (if-let [data (with-socle root
+                            (fn [dir]
+                              (let [projects (->> (project-dirs root)
+                                                  (pmap read-project)
+                                                  (remove nil?)
+                                                  doall)]
+                                (tell-states printers projects)
+                                {:propres (into {} (map (juxt :project own-decisions)) projects)
+                                 :etat (str (LocalDate/now))
+                                 :projets (for [{:keys [project branch state sha]} projects]
+                                            {:project project
+                                             :branch branch
+                                             :sha sha
+                                             :etats [{:b branch
+                                                      :s state}]})
+                                 :regles (doall (decisions dir projects))})))]
     (do (fs/create-dirs (fs/parent (fs/absolutize file)))
         (spit (str file) (json/generate-string (dissoc data :propres)))
         (spit (str (fs/path (fs/parent (fs/absolutize file)) own-file))
@@ -392,17 +416,15 @@
 (defn apply!
   "Has the opinions of `file`, the reviews of the page as JSON, `{:id :data}` each, written by the projects in `root` they
   are about, each by its own command, in its working copy: nothing is committed. The rules judged are those of the socle
-  at the local branch [[branch-of]] gives for it. Returns an exit code, a failure when an opinion could not be written."
+  as it is in `root`. Returns an exit code, a failure when an opinion could not be written."
   [{:keys [title errorln uri-str]
     :as printers}
    root
-   file
-   branch]
+   file]
   (title "Opinions written in the registries and the specs")
   (let [reviews (flatten (json/parsed-seq (java.io.StringReader. (slurp (str file))) true))
         dirs (into {} (map (juxt project-name identity)) (project-dirs root))]
     (or (with-socle root
-                    (branch-of root branch)
                     (fn [socle-dir]
                       (reduce (fn [code [project opinions]]
                                 (if-let [dir (get dirs project)]
@@ -417,35 +439,34 @@
                               (sort-by key (to-write reviews)))))
         (do (errorln "Can't read the socle") 1))))
 
-(def usage "bb decisions [--branch <name>] [<file>] | --apply <file> [--branch <name>]")
+(def usage "bb decisions [<file>] | --apply <file>")
 
 (defn parse-args
-  "The options of the command line `args`: `{:apply :branch :file}`, or `{:error}`."
+  "The options of the command line `args`: `{:apply :file}`, or `{:error}`."
   [args]
   (loop [[arg value :as args] args
          opts {}]
     (cond
       (empty? args) opts
-      (#{"--apply" "--branch"} arg) (if (or (nil? value) (str/starts-with? value "--"))
-                                      {:error (str arg " needs a value")}
-                                      (recur (drop 2 args)
-                                             (assoc opts (keyword (subs arg 2)) value)))
+      (= "--apply" arg) (if (or (nil? value) (str/starts-with? value "--"))
+                          {:error "--apply needs a value"}
+                          (recur (drop 2 args) (assoc opts :apply value)))
       (or (str/starts-with? arg "-") (:file opts)) {:error (str "Unexpected " arg)}
       :else (recur (rest args) (assoc opts :file arg)))))
 
 (defn run
   "`bb decisions [<file>]` writes the decisions, the ones of the projects themselves in [[own-file]] beside them,
-  `bb decisions --apply <file>` writes back the opinions. With `--branch <name>`, the projects and the socle having that
-  local branch are read there; without it, those of a chantier are on the branch checked out. Returns an exit code."
+  `bb decisions --apply <file>` writes back the opinions. The projects and the socle are read as they are in `root`.
+  Returns an exit code."
   [{:keys [errorln normalln]
     :as printers}
    root
    args]
-  (let [{:keys [error file branch]
+  (let [{:keys [error file]
          reviews :apply}
         (parse-args args)
         error (or error (when (and reviews file) (str "Unexpected " file)))]
     (cond
       error (do (errorln error) (normalln "Usage:" usage) 1)
-      reviews (apply! printers root reviews branch)
-      :else (write! printers root (or file default-file) branch))))
+      reviews (apply! printers root reviews)
+      :else (write! printers root (or file default-file)))))
