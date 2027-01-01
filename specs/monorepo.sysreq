@@ -373,17 +373,17 @@ requirements "Propagation" scoped-to Propagation {
   REQ-PPG-003 "Travail en cours intact" : ubiquitous
     source "AC-005-02"
     :: "La propagation se lance pendant qu'on travaille ailleurs : tout se fait dans des copies de travail temporaires,
-        tirées des branches distantes"
+        tirées des branches distantes. Seule la racine bouge, à la fin, si rien n'y est en cours (REQ-PPG-024)"
     "Le monorepo ne doit modifier, pendant une propagation, ni les fichiers, ni la branche courante, ni les branches
-     locales d'aucun projet."
+     locales d'aucun projet, la racine exceptée."
     priority must
 
   // avis : accord 2027-01-01 5edf168944be
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
-    source "AC-005-03"
-    :: "Tout projet qui dépend d'un autre y est, applications, sites et vigie compris : un seul oublié se met à jour à la
-        main, et prend du retard. auto-js est mis de côté pour l'instant. auto-socle et le monorepo n'y sont pas : ils
-        n'ont auto-build que pour outillage, et tiennent eux-mêmes son épinglage à jour. La vigie épingle auto-build dans le bb.edn d'un sous-dossier"
+    source "AC-005-03 ; monorepo#55"
+    :: "Tout projet qui dépend d'un autre y est, applications, sites, vigie, auto-socle et monorepo compris : un seul oublié
+        se met à jour à la main, et prend du retard. auto-js est mis de côté pour l'instant. N'avoir auto-build que pour
+        outillage n'écarte personne : c'est aussi le cas d'auto-core et de la vigie. La vigie épingle auto-build dans le bb.edn d'un sous-dossier"
     "Le monorepo ne doit pousser que des projets listés dans projects.edn."
     priority must
 
@@ -542,6 +542,16 @@ requirements "Propagation" scoped-to Propagation {
     "Quand les projets dont un site statique dépend, ou dont il copie des fichiers, sont à jour, le monorepo doit le
      livrer comme les autres jusqu'à son essai sur le poste, un site à la fois, dont il donne l'adresse, laisser main telle quelle, et nommer à la fin de la
      propagation les sites qui attendent leur mise en ligne."
+    priority must
+
+  REQ-PPG-024 "Racine mise sur le commit propagé" : event-driven
+    depends-on REQ-PPG-003, REQ-PPG-004
+    source "AC-005-01 ; monorepo#55"
+    :: "La racine lance les commandes : restée en arrière, elle garderait l'ancien auto-build. Personne n'y travaille, mais
+        une modification ou une autre branche y est possible : elle n'est alors pas touchée, et la propagation le dit.
+        Comme à la livraison d'un chantier (REQ-CHA-009)"
+    "Quand une propagation a avancé la branche main du monorepo, le monorepo doit mettre la racine sur ce commit si elle est
+     sur main sans modification ni commit à elle, et sinon la laisser telle quelle en le disant."
     priority must
 }
 
