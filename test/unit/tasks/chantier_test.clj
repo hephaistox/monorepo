@@ -89,7 +89,7 @@
              [2 "Which task?" content []]
              [2 "Not in the chantier: agora" content ["hello" "--only" "agora"]]
              [2 "publishes a version" content ["deploy"]]
-             [2 "bb chantier la" content ["propagate"]]
+             [2 "at the root of the monorepo" content ["propagate" "lib" "--only" "site"]]
              [2 "--go" content ["prod" "1.0.0"]]
              [2 "--go" content ["la" "-m" "M"]]]
             :let [res (apply run (monorepo false content) args)]]

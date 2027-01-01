@@ -30,7 +30,7 @@
   [[promote-chantier]]."
   {"deploy" "publishes a version: `bb prod <version>` in the directory of the project"
    "propagate"
-   "is done by `bb chantier la --go`: each project takes the last versions of the others"})
+   "is not for a chantier: `bb la --go` there gives each of its projects the last versions of the others; for the projects out of it, run `bb propagate <project>` at the root of the monorepo"})
 
 (defn parse-args
   "`<task> <name>`, the name of a chantier, then `--only <project>`, given any number of times, then the arguments of the task:

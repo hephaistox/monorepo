@@ -202,6 +202,7 @@
    "la" "Show what each project would deliver; --go delivers them"
    "lint" "Run bb lint in every project, or those of --only"
    "prod" "Show what production would get; --go puts it there"
+   "propagate" "Not for a chantier: tells what to run instead"
    "status" "Tell what is not committed, and the pins that are not the commits here"
    "test" "Run bb test in every project, or those of --only"})
 

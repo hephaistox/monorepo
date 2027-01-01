@@ -184,7 +184,9 @@
               (pr-str {:tasks {'chantier
                                '(do (println (vec *command-line-args*)) (System/exit 3))}}))
         (doseq [[args told] {["la" "--only" "agora" "--go"] "[la file --only agora --go]"
-                             ["add" "landing"] "[add file landing]"}
+                             ["add" "landing"] "[add file landing]"
+                             ;; REQ-CHA-003: refused by the monorepo, not by bb
+                             ["propagate" "lib"] "[propagate file lib]"}
                 :let [{:keys [exit out]} (apply p/shell
                                                 {:dir (clone monorepo "file")
                                                  :out :string
