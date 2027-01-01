@@ -33,6 +33,9 @@ Règles :
 
 Tout travail se fait dans un chantier, `chantiers/<nom>` (README, « Several projects developed together »), celui sur le
 monorepo aussi ; la racine ne sert qu'à lancer les commandes. Dans un chantier :
+- Ne pas en sortir : ne rien modifier, commiter, livrer ni supprimer dans un autre chantier, à la racine ou dans un autre
+  dossier. Lire ailleurs reste permis. Un travail qui relève d'un autre chantier, ou qui n'en a pas : le dire à
+  l'utilisateur, sans le faire.
 - Travailler seulement dans ses clones, et y commiter sur sa branche, qui porte son nom ; n'en créer aucune autre.
 - Lancer `bb status`, `bb test`, `bb deps-check`, `bb la` depuis son dossier : elles portent sur tous ses projets, ou sur
   ceux de `--only <projet>`. La ligne « Chantier mode » dit ce qui est pris en local.
