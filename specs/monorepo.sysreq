@@ -183,6 +183,7 @@ requirements "Chantier" scoped-to Chantier {
      l'un d'eux échoue."
     priority must
 
+  // avis : accord 2027-01-01 4da864057add
   REQ-CHA-022 "Socle livré une fois ses règles classées" : unwanted
     depends-on REQ-CHA-005, REQ-CHA-020
     source "AC-009-17 ; auto-socle#58 ; socle:REQ-DPT-017 ; auto-build:REQ-MNT-017 ; décision d'Anthony Caumond du 2027-01-01"

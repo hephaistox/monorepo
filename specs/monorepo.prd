@@ -220,7 +220,7 @@ product "monorepo" {
     }
   }
 
-  // avis : accord 2027-01-01 58f5b08d9a10
+  // avis : accord 2027-01-01 7995d0ae93ac
   feature FEAT-005 "Chantier" {
     summary "Développer plusieurs projets ensemble, chaque chantier dans son dossier, avec ses clones et sa branche, et y lancer une tâche d'un coup"
     persona "Mainteneur des projets Hephaistox"

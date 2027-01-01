@@ -634,6 +634,9 @@
    "REQ-SEC-025"
    {:titre "Réglages d'un poste gardés hors du clone"
     :statut :sans-objet
+    :avis {:verdict :accord
+           :le "2027-01-01"
+           :lu "ee22ecd8fbff"}
     :raison
     "Les tâches du monorepo ne lisent ni secret ni réglage propre à un poste ; secrets/ garde ceux des projets, qu'il lie dans leurs clones sans les lire (REQ-CHA-018)"
     :le "2027-01-01"
