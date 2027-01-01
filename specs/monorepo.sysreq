@@ -193,15 +193,16 @@ requirements "Chantier" scoped-to Chantier {
      si elle y est, puis nommer les projets qu'il contenait."
     priority must
 
-  // avis : accord 2027-01-01 c93f0cb82b54
   REQ-CHA-014 "Fermeture refusée s'il reste du travail" : unwanted
-    depends-on REQ-CHA-006
-    source "AC-009-07 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    depends-on REQ-CHA-006, REQ-CHA-018
+    source "AC-009-07, AC-009-16 ; monorepo#44, monorepo#50, auto-socle#56 ; décision d'Anthony Caumond du 2027-01-01"
     :: "Une fois le dossier supprimé, ce qui n'était que là est perdu. Aucune option ne force : on livre, on commite ou on
-        supprime soi-même d'abord"
+        supprime soi-même d'abord. Un fichier de réglages écrit dans le clone est ignoré par git, et n'est pourtant que là :
+        on le range d'abord dans secrets/. Un lien vers secrets/ ne perd rien. Ce que les outils refont non plus : le
+        monorepo en tient la liste, comme target, ou .dev-db, la base de développement d'agora, avec ses comptes d'essai"
     "Si un clone du chantier a un commit qui n'est pas sur sa branche d'arrivée, une modification non commitée, un fichier
-     non suivi ou une remise de côté, ou si GitHub ne répond pas, alors le monorepo doit le nommer avec ce qui reste, et ne
-     rien supprimer."
+     non suivi, un fichier ignoré par git qui n'est ni refait par les outils ni un lien vers secrets/, ou une remise de côté,
+     ou si GitHub ne répond pas, alors le monorepo doit le nommer avec ce qui reste, et ne rien supprimer."
     priority must
 
   // avis : accord 2027-01-01 7ade7914d892
@@ -260,6 +261,18 @@ requirements "Chantier" scoped-to Chantier {
     :: "On découvre en route qu'un autre projet est touché"
     "Quand on ajoute un projet à un chantier ouvert, le monorepo doit le cloner comme à la création et le déclarer dans le
      chantier.edn, sans toucher aux autres clones."
+    priority must
+
+  REQ-CHA-018 "Réglages du poste dans chaque clone" : event-driven
+    depends-on REQ-CHA-010, REQ-CHA-011
+    source "AC-009-16 ; monorepo#48, auto-socle#56 ; socle:REQ-SEC-025"
+    :: "Un fichier comme .env n'est pas dans git : chaque clone neuf en manquait, et supprimer un clone pouvait perdre le seul
+        exemplaire. L'original est dans secrets/<projet>/, à la racine, ignoré par git, lu par son seul propriétaire, au même chemin que dans le projet.
+        Un lien plutôt qu'une copie : une valeur changée dans un chantier l'est pour tous, et supprimer le clone ne
+        supprime que le lien. Un fichier que le projet n'ignore pas pourrait être commité avec ses secrets : il n'est pas lié.
+        Seuls les noms s'affichent, jamais le contenu. La sauvegarde de secrets/ relève du poste"
+    "Quand il clone un projet dans un chantier, le monorepo doit y mettre, pour chaque fichier de secrets/<projet>/, un lien
+     vers ce fichier, au même chemin, si git l'y ignore, et sinon le nommer sans le lier."
     priority must
 
   // avis : accord 2027-01-01 5e8c1ea5ad07

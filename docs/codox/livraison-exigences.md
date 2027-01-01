@@ -137,6 +137,7 @@ These requirements are about delivery, but change nothing in what the page says 
 | `REQ-PPG-014` | how the shared files are copied |
 | `REQ-PPG-015` | an option to leave a project aside, as if it were not in the list |
 | `REQ-CHA-013` | what the command refuses, leaving everything as it was |
+| `REQ-CHA-018` | how a clone of a chantier gets the settings of the computer |
 | `REQ-PPG-017` | speed only: the projects are read at the same time |
 | `auto-build:REQ-SHP-009` | a protection of every push, that asks for nothing when no secret is there |
 | `auto-build:REQ-SHP-010` | what the command tells when GitHub refuses |

@@ -239,6 +239,7 @@ product "monorepo" {
           AC-009-13 "Une commande dit quels projets chaque chantier concerne et où ils en sont"
           AC-009-14 "Un projet présent dans deux chantiers est signalé"
           AC-009-15 "Depuis le dossier d'un chantier, les commandes portent sur lui, sans le nommer"
+          AC-009-16 "Les réglages de mon poste, comme .env, sont dans chaque nouveau clone sans les recopier, et fermer un chantier ne les perd pas"
         }
       }
       US-009 "En tant que mainteneur, je veux lancer une tâche dans tous les projets d'un chantier,
