@@ -55,13 +55,13 @@
 ;; ********************************************************************************
 
 (def config-file
-  "The projects `bb propagate` may push to, `:projects`, and the branch
+  "The projects, at the root of the monorepo: those `bb propagate` may push to, `:projects`, and the branch
   each one receives its commits on, `:target-branches`, `main` for a project not listed. `:sites` are the projects
   delivered from their directory only."
-  "resources/propagate.edn")
+  "projects.edn")
 
 (defn read-config
-  "The configuration of `bb propagate` in the monorepo at `root`, see [[config-file]]."
+  "The projects of the monorepo at `root`, see [[config-file]]."
   [root]
   (let [f (fs/path root config-file)] (if (fs/exists? f) (edn/read-string (slurp (str f))) {})))
 
@@ -364,6 +364,24 @@
           [r
            (cond-> (upstreams printers projects r)
              site? (into (map :repo) (shared-files projects r)))])))
+
+(defn dependents
+  "The projects among `repos` depending on one of `sources`, directly or not, as published on GitHub: by their pins, by the files
+  they copy, or by the rules of the `socle`, that all follow. `{:repos :unread}`, those GitHub did not give being in `:unread`."
+  [printers root config repos socle sources]
+  (if (some #{socle} sources)
+    {:repos (set (remove (set sources) repos))
+     :unread []}
+    (let [{:keys [dir projects]} (make-tree printers root config repos)]
+      (try (let [graph (into {}
+                             (for [r (keys projects)]
+                               [r
+                                (into (upstreams printers projects r)
+                                      (map :repo)
+                                      (shared-files projects r))]))]
+             {:repos (set (remove (set sources) (mapcat (partial downstream graph) sources)))
+              :unread (sort (remove projects repos))})
+           (finally (fs/delete-tree dir))))))
 
 (defn- late-files?
   "Does the static site `repo` hold a former version of a file it copies? An env file also holds its own lines: it is left

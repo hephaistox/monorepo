@@ -51,7 +51,11 @@ All the work is done in a chantier, even on a single project, or on this monorep
 bb chantier open file auto-sim agora --issue auto-sim#12 --issue agora#3
 cd chantiers/file && claude
 #+end_src
-This creates =chantiers/file=, ignored by git, with a clone of each project on a new branch =file=, the =chantier.edn= that declares them, a =bb.edn= for the commands below, and a =CLAUDE.md= where the aim and the limits are to be written. A project is named by its directory or its repository, =auto-socle= and =monorepo= included; =bb projects= lists them. They are cloned from GitHub, no clone is needed at the root.
+This creates =chantiers/file=, ignored by git, with a clone of each project on a new branch =file=, the =chantier.edn= that declares them, a =bb.edn= for the commands below, and a =CLAUDE.md= giving its issues: its aim, its limits and its decisions are written there, on GitHub, where all read them. A project is named by its directory or its repository, =auto-socle= and =monorepo= included; =bb projects= lists them. They are cloned from GitHub, no clone is needed at the root.
+
+On a project the others share, listed by =:shared= in =projects.edn= (=auto_build=, =auto_core=, =auto-socle=), opening and adding take all those depending on it, and name them: the change is tried everywhere before, and =bb la --go= delivers them all with it, leaving nothing to propagate. =--alone= takes the projects named only, for a small fix.
+
+In Emacs, =cider-jack-in= takes the clones of the chantier too: each clone is given a =.dir-locals-2.el=, ignored by git, naming the command =clojure= of the chantier. CIDER does not declare this setting safe: put once =(put 'cider-clojure-cli-command 'safe-local-variable #'stringp)= in the configuration of Emacs.
 
 A chantier has at least one issue, still open. On GitHub, the branch of each project is linked to the first issue given in its own repository, else to the first one of all: GitHub links a branch to a single issue, and only when it creates it. Cite the others in the commits. All of them become « en cours », and take the name of the chantier in the field « Chantier » of the GitHub project « Toutes les issues », created when missing; =bb issues= does it for those the commits cite.
 
@@ -96,7 +100,7 @@ When a consumer must be adapted, add it to the chantier of the change and adapt 
 | =--except <project>=  | Leaves this project alone; may be given several times                      |
 | =--only <project>=    | Updates this project only; may be given several times |
 
-A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and its copy is kept to look into it. What each one prints is in =target/propagate/=. A static site waits for the projects it pins or copies files from; once checked, it is served on the computer, one site at a time, at the address told: press Enter once tried, and =bb prod=, in its directory, puts it online. A project whose auto-build does not know =bb la --pins-only= yet takes it once by =bb la --keep --pins=, in its directory. The projects it may push to, their branches and the static sites are in [[file:resources/propagate.edn][propagate.edn]].
+A project that can't be pushed keeps its pins and still works; those depending on it are skipped, and its copy is kept to look into it. What each one prints is in =target/propagate/=. A static site waits for the projects it pins or copies files from; once checked, it is served on the computer, one site at a time, at the address told: press Enter once tried, and =bb prod=, in its directory, puts it online. A project whose auto-build does not know =bb la --pins-only= yet takes it once by =bb la --keep --pins=, in its directory. The projects it may push to, their branches and the static sites are in [[file:projects.edn][projects.edn]].
 
 * Development
 | Command            | What it does                                                        |

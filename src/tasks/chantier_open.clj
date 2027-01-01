@@ -31,21 +31,25 @@
 ;; ********************************************************************************
 
 (defn parse-args
-  "`{:chantier :projects :issues}` from `<name> <project>... --issue <issue>`, `--issue` being given for each issue,
-  anywhere."
+  "`{:chantier :projects :issues :alone?}` from `<name> <project>... --issue <issue> [--alone]`, `--issue` being given for each
+  issue, and the options anywhere."
   [args]
   (loop [[a b & more :as args] args
          words []
-         issues []]
+         issues []
+         alone? false]
     (cond
       (empty? args) {:chantier (first words)
                      :projects (vec (distinct (rest words)))
-                     :issues (vec (distinct issues))}
+                     :issues (vec (distinct issues))
+                     :alone? alone?}
+      (= "--alone" a) (recur (rest args) words issues true)
       (#{"--issue" "-i"} a) (recur more
                                    words
                                    (cond-> issues
-                                     b (conj b)))
-      :else (recur (rest args) (conj words a) issues))))
+                                     b (conj b))
+                                   alone?)
+      :else (recur (rest args) (conj words a) issues alone?))))
 
 (defn name-refusal
   "Why `chantier` can't name a chantier, `nil` when it can: it is a directory, and a branch, as
@@ -193,7 +197,7 @@
 
 (def commands
   "The commands on a chantier run from its directory, and what each does."
-  {"add" "Add a project: bb add <project>... [--issue <repository>#<number>]"
+  {"add" "Add a project: bb add <project>... [--issue <repository>#<number>] [--alone]"
    "bp" "Run bb bp in every project, or those of --only"
    "close" "Delete this chantier, once nothing would be lost"
    "decisions"
@@ -232,8 +236,8 @@
   (str "- [" repository "#" number "](" url ") " title))
 
 (defn instructions
-  "The `CLAUDE.md` of the `chantier`: what is known of it, and what is left to write. In french, like the one of the
-  monorepo, that Claude reads too."
+  "The `CLAUDE.md` of the `chantier`: its projects and its issues, where its aim, its limits and its decisions are, for all to read,
+  and kept once it is closed. In french, like the one of the monorepo, that Claude reads too."
   [chantier repos issues]
   (str
    "# Chantier "
@@ -242,11 +246,46 @@
    "Travailler seulement dans les clones de ce dossier, sur la branche `"
    chantier
    "`. D'ici, `bb status`, `bb test`, `bb la`… portent sur tout le chantier : `bb tasks` les donne."
-   "\n\n## But\n\nÀ remplir : ce qui sera vrai une fois le chantier fini.\n\n## Issues\n\n"
+   "\n\nLe but, les limites et les décisions sont dans les issues ci-dessous : les lire avant de commencer "
+   "(`gh issue view <numéro> -R hephaistox/<dépôt> --comments`), et y écrire ce qui change, pas ici."
+   "\n\n## Issues\n\n"
    (str/join "\n" (map issue-line issues))
    "\n\n## Projets\n\n"
    (str/join "\n" (map project-line repos))
-   "\n\n## Limites\n\nÀ remplir : ce qui n'est pas à faire ici.\n"))
+   "\n"))
+
+(defn clojure-text
+  "The command `clojure` of the chantiers of the monorepo in `root`, for the editors: see [[tasks.chantier-clojure]]."
+  [root]
+  (str
+   "#!/usr/bin/env bash\n"
+   "# Écrit par `bb chantier open` : clojure, avec les clones du chantier à la place des versions épinglées.\n"
+   "exec bb --config '"
+   (str/replace (str (fs/path root "bb.edn")) "'" "'\\''")
+   "' -m tasks.chantier-clojure \"$@\"\n"))
+
+(def emacs-file
+  "The settings of Emacs in a clone, read after the `.dir-locals.el` of the project."
+  ".dir-locals-2.el")
+
+(defn- set-editor!
+  "Has the REPL started by CIDER in the `clone` of the chantier in `dir` take the other clones. git does not see it, and a file the
+  project has is left."
+  [root dir clone]
+  (let [command (fs/path dir "clojure")
+        settings (fs/path clone emacs-file)]
+    (when-not (fs/exists? command)
+      (spit (str command) (clojure-text root))
+      (fs/set-posix-file-permissions command "rwxr-xr-x"))
+    (when-not (fs/exists? settings)
+      (when-not (:ok? (ship/sh (str clone) "git" "check-ignore" "-q" "--" emacs-file))
+        (let [exclude (fs/path clone ".git" "info" "exclude")]
+          (fs/create-dirs (fs/parent exclude))
+          (spit (str exclude) (str "\n" emacs-file "\n") :append true)))
+      (spit (str settings)
+            (str ";; Écrit par `bb chantier open`\n((nil . ((cider-clojure-cli-command . "
+                 (pr-str (str command))
+                 "))))\n")))))
 
 (defn add-lines
   "The `text` of a `CLAUDE.md` with `lines` at the end of its `section`, those already there left out. A section that was removed is
@@ -285,6 +324,33 @@
       (fail! "Unknown:" (str/join ", " unknown) "- choose among" (str/join ", " (sort repos))))
     (when (empty? words) (fail! "Which projects? Choose among" (str/join ", " (sort repos))))
     (vec (distinct (map (partial project-of repos) words)))))
+
+(defn- with-dependents
+  "`repos`, and those depending on the ones `:shared` in `config`, unless `alone?`; those `there` already are left out."
+  [{:keys [normalln]
+    :as printers}
+   root
+   config
+   repos
+   alone?
+   there]
+  (let [shared (filter (set (:shared config)) repos)]
+    (if (or alone? (empty? shared))
+      repos
+      (let [{dependents :repos
+             :keys [unread]}
+            (propagate/dependents printers root config (projects/all config) progress/socle shared)
+            added (sort (remove (into (set repos) there) dependents))]
+        (when (seq unread)
+          (fail! "Not read on GitHub, they may depend on it:"
+                 (str/join ", " unread)
+                 "- try again, or take the projects named only, by `--alone`"))
+        (when (seq added)
+          (normalln "Depending on"
+                    (str (str/join ", " shared) ", added too:")
+                    (str/join ", " added)
+                    "- `--alone` leaves them out"))
+        (into (vec repos) added)))))
 
 (defn- read-issues
   "The issues `texts` name, `[{:issue :id :title :url}]`, all of them open."
@@ -356,7 +422,8 @@
            (swap! created conj project)
            (clone! root project (fs/path dir repo))
            (normalln repo "- cloned, on" branch)
-           (secrets/link! printers root repo (fs/path dir repo)))
+           (secrets/link! printers root repo (fs/path dir repo))
+           (set-editor! root dir (fs/path dir repo)))
          (write!)
          (catch Exception e
            (when-let [left (seq (take-back! root @created new-dirs))]
@@ -368,13 +435,14 @@
     :as printers}
    github
    root
-   {:keys [chantier projects issues]}]
+   {:keys [chantier projects issues alone?]}]
   (let [config (propagate/read-config root)
         dir (fs/path root clones/directory chantier)
         _ (when-let [why (name-refusal chantier)] (fail! why))
         _ (when (fs/exists? dir) (fail! "There is already a chantier" (str "`" chantier "`")))
         repos (chosen-projects config projects)
         issues (read-issues github root issues)
+        repos (with-dependents printers root config repos alone? #{})
         wanted (mapv (partial to-create github root config chantier issues) repos)]
     (fs/create-dirs dir)
     (create-all! printers
@@ -390,7 +458,8 @@
                       (build-chantier/read-file (str (fs/path dir build-chantier/filename)))))
     ((:start! github) printers root (map :issue issues))
     ((:mark! github) printers root (into {} (map (fn [{:keys [issue]}] [issue chantier])) issues))
-    (normalln "Open. Fill in its aim and its limits:" (uri-str (str (fs/path dir "CLAUDE.md"))))
+    (normalln "Open. Its aim and its limits are to be written in its issues:"
+              (str/join ", " (map (comp uri-str :url) issues)))
     (normalln "Then start Claude there:" (uri-str (str "cd " dir " && claude")))))
 
 (defn- add!
@@ -398,7 +467,7 @@
     :as printers}
    github
    root
-   {:keys [chantier projects issues]}]
+   {:keys [chantier projects issues alone?]}]
   (let [config (propagate/read-config root)
         dir (fs/path root clones/directory (str chantier))
         file (fs/path dir build-chantier/filename)
@@ -411,6 +480,7 @@
         there (set (cons (:socle content) (vals (:projects content))))
         _ (when-let [twice (seq (filter #(or (there %) (fs/exists? (fs/path dir %))) repos))]
             (fail! "Already in the chantier:" (str/join ", " twice)))
+        repos (with-dependents printers root config repos alone? there)
         new-issues (if (seq issues) (read-issues github root issues) [])
         ;; the first of the chantier is the one of a project without any
         known (when-not (every? (fn [repo]
@@ -444,8 +514,8 @@
 
 (def usage
   "How each command is written."
-  {"open" "bb chantier open <name> <project>... --issue <repository>#<number>"
-   "add" "bb chantier add <name> <project>... [--issue <repository>#<number>]"})
+  {"open" "bb chantier open <name> <project>... --issue <repository>#<number> [--alone]"
+   "add" "bb chantier add <name> <project>... [--issue <repository>#<number>] [--alone]"})
 
 (defn run
   "Runs `command`, `open` or `add`, with `args` in the monorepo `root`. What is asked to GitHub is in `github`. Returns an

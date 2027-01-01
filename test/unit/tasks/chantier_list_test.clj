@@ -47,8 +47,7 @@
                                                   projects)})))]
     (testing "REQ-CHA-012: no chantier"
       (is (= [0 ["Chantiers" "None is open: bb chantier open"]] (run root))))
-    (fs/create-dirs (fs/path root "resources"))
-    (spit (str (fs/path root "resources/propagate.edn")) (pr-str {:target-branches {"app" "la"}}))
+    (spit (str (fs/path root "projects.edn")) (pr-str {:target-branches {"app" "la"}}))
     (let [app (clone! root "la" "file" "chantiers" "file" "app")]
       (clone! root "main" "file" "chantiers" "file" "lib")
       (clone! root "main" "other" "chantiers" "other" "lib")

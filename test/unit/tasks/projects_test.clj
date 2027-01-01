@@ -8,8 +8,7 @@
   (testing "REQ-VUE-001: the projects listed, the socle and the monorepo, none of them being cloned"
     (let [root (fs/create-temp-dir)
           printed (atom [])]
-      (fs/create-dirs (fs/path root "resources"))
-      (spit (str (fs/path root "resources/propagate.edn")) (pr-str {:projects ["lib" "app"]}))
+      (spit (str (fs/path root "projects.edn")) (pr-str {:projects ["lib" "app"]}))
       (sut/print-repos {:title identity
                         :normalln #(swap! printed conj %)}
                        root)

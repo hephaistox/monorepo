@@ -1,9 +1,11 @@
-;; Read by `bb propagate` (src/tasks/propagate.clj).
-;; :projects - the projects it may push to: every one depending on another, but auto_js, set aside for now, and
+;; The projects, read by all the commands of the monorepo (src/tasks/propagate.clj, `read-config`).
+;; :projects - the projects `bb propagate` may push to: every one depending on another, but auto_js, set aside for now, and
 ;; auto-socle, that has auto-build as its tooling only and keeps its pin by itself. Another repo of the directory is never touched.
 ;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
 ;; applications and static sites: they receive them on `la`, by a pull request; `bb prod` then moves their `main`.
 ;; :sites - the static sites: the trial environment of their `la` is the computer, they are started there once it moved.
+;; :shared - the projects all the others take their code, their files or their rules from: a chantier on one of them has all those
+;; depending on it.
 ;; :used-from-branch - the projects taken from their branch, never from a version: production is this branch.
 ;; :addresses - what production serves, for the links of `bb progress`: the address of the trial environment is read in the
 ;; project.
@@ -40,6 +42,7 @@
             "himalaya"
             "landing"
             "vigie"]
+ :shared ["auto_build" "auto_core" "auto-socle"]
  :sites ["escaliers-blues" "himalaya"]
  :target-branches {"agora" "la"
                    "box63" "la"

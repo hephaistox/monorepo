@@ -235,7 +235,7 @@ When a change touches several projects, develop them together on your computer, 
 
 | Step | Command, in `chantiers/file` | What it does |
 | --- | --- | --- |
-| **Open** | at the root of the monorepo, `bb chantier open file auto-sim agora --issue auto-sim#12` | creates `chantiers/file`: a clone of each project, on a new branch `file` linked to its issue on GitHub, and a `CLAUDE.md` to fill in. Start Claude there |
+| **Open** | at the root of the monorepo, `bb chantier open file auto-sim agora --issue auto-sim#12` | creates `chantiers/file`: a clone of each project, on a new branch `file` linked to its issue on GitHub, and a `CLAUDE.md` giving its issues, where its aim and its limits are written. On a project all the others share, `auto_build`, `auto_core` or `auto-socle`, those depending on it come too, unless `--alone` is given. Start Claude there |
 | **Add a project** | `bb add landing` | clones it the same way, without touching the others |
 | **See them all** | at the root, `bb chantier list` | each chantier with its projects, and for each its branch, its commits to deliver, its changes not committed and its stashes; then the projects in several chantiers |
 | **See its state** | `bb status` | what is not committed, and the pins that are not the commits of the chantier |

@@ -109,7 +109,7 @@
            p/process
            {:dir dir
             :err :out
-            :extra-env {"PROPAGATE_CONFIG" (str (fs/absolutize "resources/propagate.edn"))}
+            :extra-env {"PROPAGATE_CONFIG" (str (fs/absolutize "projects.edn"))}
             :out (fs/file log)}
            "bb"
            "--config"
@@ -171,8 +171,8 @@
         _ (fs/create-dirs root)
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
         _ (write-files root
-                       {"resources/propagate.edn" {:projects ["tool" "lib_core" "lib_web" "landing"]
-                                                   :target-branches {"landing" "la"}}})
+                       {"projects.edn" {:projects ["tool" "lib_core" "lib_web" "landing"]
+                                        :target-branches {"landing" "la"}}})
         tool0 (repo! work remotes "tool" {"deps.edn" {}})
         core0 (repo! work remotes "lib_core" {"deps.edn" {}})
         web0 (repo! work
@@ -255,8 +255,7 @@
         remotes (fs/path tmp "remotes")
         _ (fs/create-dirs root)
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
-        _ (write-files root
-                       {"resources/propagate.edn" {:projects ["tool" "watcher" "busy" "away"]}})
+        _ (write-files root {"projects.edn" {:projects ["tool" "watcher" "busy" "away"]}})
         tool0 (repo! work remotes "tool" {"deps.edn" {}})
         pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
         _ (repo! work
@@ -298,7 +297,7 @@
         remotes (fs/path tmp "remotes")
         _ (fs/create-dirs root)
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
-        _ (write-files root {"resources/propagate.edn" {:projects ["tool" "core" "opti" "site"]}})
+        _ (write-files root {"projects.edn" {:projects ["tool" "core" "opti" "site"]}})
         tool0 (repo! work remotes "tool" {"deps.edn" {}})
         tool-pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
         core0 (repo! work remotes "core" {"bb.edn" tool-pin})
@@ -343,10 +342,10 @@
         _ (fs/create-dirs root)
         _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
         _ (write-files root
-                       {"resources/propagate.edn" {:projects ["tool" "core" "watcher" "opti" "site"]
-                                                   :sites ["site"]
-                                                   :target-branches {"site" "la"}
-                                                   :local-addresses {"site" "http://localhost:1"}}})
+                       {"projects.edn" {:projects ["tool" "core" "watcher" "opti" "site"]
+                                        :sites ["site"]
+                                        :target-branches {"site" "la"}
+                                        :local-addresses {"site" "http://localhost:1"}}})
         tool0 (repo! work remotes "tool" {"deps.edn" {}})
         tool-pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
         core0 (repo! work
@@ -494,7 +493,7 @@
         core-dir (fs/path work "lib_core")
         untouched? #(and (= %1 (remote-sha remotes "lib_core" "main"))
                          (= web0 (remote-sha remotes "lib_web" "main")))]
-    (write-files root {"resources/propagate.edn" {:projects ["lib_core" "lib_web" "gone"]}})
+    (write-files root {"projects.edn" {:projects ["lib_core" "lib_web" "gone"]}})
     (testing "REQ-VUE-003: an unknown project is told, with the ones available"
       (let [out (propagate root ["lib_cor"])]
         (is (str/includes? out ":exit 1") out)
@@ -517,7 +516,7 @@
           (is (str/includes? out "deps.edn | 2 +-"))
           (is (untouched? core1)))))
     (testing "REQ-VUE-008: no clone is left in the monorepo"
-      (is (= #{".zprintrc" "resources" "target"}
+      (is (= #{".zprintrc" "projects.edn" "target"}
              (set (map (comp str fs/file-name) (fs/list-dir root))))))
     (fs/delete-tree tmp)))
 
@@ -616,7 +615,7 @@
                   allowed (into #{"lib_p0"}
                                 (keep (fn [[n p]] (when (:allowed? p) n)))
                                 (map vector (rest names) projects))
-                  _ (write-files root {"resources/propagate.edn" {:projects (vec allowed)}})
+                  _ (write-files root {"projects.edn" {:projects (vec allowed)}})
                   _ (fs/copy ".zprintrc" (fs/path root ".zprintrc"))
                   sha0 (repo! work remotes "lib_p0" {"deps.edn" {}})
                   shas (reduce (fn [shas [i {:keys [takes-previous?]}]]

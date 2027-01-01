@@ -134,7 +134,7 @@ These requirements are about delivery, but change nothing in what the page says 
 
 | Requirement | Why the page does not tell it |
 | --- | --- |
-| `REQ-PPG-004` | the list of the projects a propagation may push to, in `resources/propagate.edn` |
+| `REQ-PPG-004` | the list of the projects a propagation may push to, in `projects.edn` |
 | `REQ-PPG-011` | an option to look before pushing: nothing is delivered |
 | `REQ-PPG-014` | how the shared files are copied |
 | `REQ-PPG-015` | an option to leave a project aside, as if it were not in the list |

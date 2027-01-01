@@ -40,6 +40,7 @@ monorepo aussi ; la racine ne sert qu'à lancer les commandes. Dans un chantier 
   demande explicite de l'utilisateur ; `bb la`, seul, dans le dossier du chantier, montre ce qui partirait sans rien livrer.
 - Ne rien épingler pour essayer : le chantier prend déjà ses clones.
 - Un projet qui manque s'ajoute par `bb add <projet>`.
+- Le but, les limites et les décisions du chantier sont dans ses issues GitHub : les y lire, et les y écrire.
 - Faire relire ses specs : `bb decisions`, puis mettre à jour la page avec `target/decisions/decisions.json` et
   `propres.json`, sous les noms `chantier-<nom>-decisions.json` et `chantier-<nom>-propres.json`, et le nom du chantier dans
   `chantiers.json`. Ne pas toucher aux autres fichiers de la page : chaque chantier a les siens.

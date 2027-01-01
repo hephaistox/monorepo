@@ -125,9 +125,10 @@
   (testing "the issues are given anywhere"
     (is (= {:chantier "file"
             :projects ["auto_sim" "agora"]
-            :issues ["auto-sim#12" "agora#3"]}
+            :issues ["auto-sim#12" "agora#3"]
+            :alone? true}
            (sut/parse-args
-            ["file" "-i" "auto-sim#12" "auto_sim" "agora" "--issue" "agora#3" "agora"]))))
+            ["file" "-i" "auto-sim#12" "auto_sim" "agora" "--alone" "--issue" "agora#3" "agora"]))))
   (testing "REQ-CHA-013: a name is the one of a directory and of a branch"
     (is (every? nil? (map sut/name-refusal ["file" "44-dossiers" "été_2" "v1.2"])))
     (is (every? string?
@@ -157,7 +158,7 @@
         (is (= bare (git dir "remote" "get-url" "origin")))))
     (testing "REQ-VUE-008: no clone is needed at the root, nor left there"
       (is (= #{"file"} (branches (clone monorepo "file" "auto_sim"))))
-      (is (= #{".git" "resources" "chantiers"}
+      (is (= #{".git" "projects.edn" "chantiers"}
              (set (map (comp str fs/file-name) (fs/list-dir (:root monorepo)))))))
     (testing "REQ-CHA-010: declared for auto-build, the socle apart"
       (let [{:keys [projects socle branch]} (declared (clone monorepo "file" "auto_sim"))]
@@ -203,8 +204,16 @@
                     ["# Chantier file"
                      "- `auto_sim`\n- `agora`\n- `auto-socle`"
                      "- [agora#3](https://github.com/hephaistox/agora/issues/3) Un écran"
-                     "## But\n\nÀ remplir"
-                     "## Limites\n\nÀ remplir"]))))
+                     "Le but, les limites et les décisions sont dans les issues"]))
+        (is (not (str/includes? text "remplir")) "nothing is left to write here")))
+    (testing
+      "REQ-CHA-021: Emacs is told to start the REPL by the command of the chantier, unseen by git"
+      (let [command (clone monorepo "file" "clojure")
+            dir (clone monorepo "file" "auto_sim")]
+        (is (fs/executable? command))
+        (is (str/includes? (slurp (str (fs/path dir sut/emacs-file)))
+                           (str "(cider-clojure-cli-command . " (pr-str command) ")")))
+        (is (= "" (git dir "status" "--porcelain")))))
     (testing "the same project in another chantier, on its own branch"
       (is (= 0 (:code (run monorepo #{} "open" "autre" "auto_sim" "-i" "auto-sim#12"))))
       (is (= #{"autre"} (branches (clone monorepo "autre" "auto_sim"))))
@@ -218,13 +227,62 @@
         (is (= "outils" (git dir "branch" "--show-current")))
         (is (= {'com.github.hephaistox/monorepo dir} (:projects (declared dir))))))))
 
+(deftest dependents-test
+  (let [{:keys [root hub]
+         :as monorepo}
+        (monorepo)
+        _ (project! hub "auto-core" "main")
+        _ (project! hub "other" "main")
+        write! (fn [repository target file content]
+                 (let [work (str (fs/path hub (str repository "-work")))]
+                   (spit (str (fs/path work file)) (pr-str content))
+                   (commit! work file)
+                   (git work "push" "-q" "origin" target)))
+        config {:projects ["auto_core" "auto_sim" "agora" "other"]
+                :shared ["auto_core" "auto-socle"]
+                :target-branches {"agora" "la"}}
+        open (fn [& args]
+               (with-redefs [clones/address #(str (fs/path hub (str % ".git")))]
+                 (apply run monorepo #{} args)))
+        in (fn [chantier]
+             (set (keep #(when (fs/directory? %) (str (fs/file-name %)))
+                        (fs/list-dir (clone monorepo chantier)))))]
+    (spit (str (fs/path root propagate/config-file)) (pr-str config))
+    ;; auto_sim pins auto_core, and agora copies a file of auto_sim
+    (write! "auto-sim" "main"
+            "deps.edn" {:deps {'com.github.hephaistox/auto-core {:git/sha "0000000000"}}})
+    (write! "agora" "la" "ext_src.edn" {'com.github.hephaistox/auto-sim {:files ["file"]}})
+    (testing
+      "REQ-CHA-020: those depending on a shared project come with it, indirectly too, and are named"
+      (let [{:keys [code printed]} (open "open" "tous" "auto_core" "-i" "auto-sim#12")]
+        (is (= 0 code) printed)
+        (is (= #{"auto_core" "auto_sim" "agora"} (in "tous")))
+        (is (str/includes? printed "Depending on auto_core, added too: agora, auto_sim"))))
+    (testing "REQ-CHA-020: not with `--alone`, nor for a project that is not shared"
+      (is (= 0 (:code (open "open" "seul" "auto_core" "--alone" "-i" "auto-sim#12"))))
+      (is (= #{"auto_core"} (in "seul")))
+      (is (= 0 (:code (open "open" "sim" "auto_sim" "-i" "auto-sim#12"))))
+      (is (= #{"auto_sim"} (in "sim"))))
+    (testing "REQ-CHA-020: added to a chantier, those already there are left"
+      (is (= 0 (:code (open "add" "sim" "auto_core"))))
+      (is (= #{"auto_core" "auto_sim" "agora"} (in "sim"))))
+    (testing "REQ-CHA-020: every project follows the rules of the socle"
+      (is (= 0 (:code (open "open" "regles" "auto-socle" "-i" "auto-sim#12"))))
+      (is (= #{"auto-socle" "auto_core" "auto_sim" "agora" "other" "monorepo"} (in "regles"))))
+    (testing "REQ-CHA-013: one that can't be read may depend on it: nothing is created"
+      (fs/delete-tree (fs/path hub "other.git"))
+      (let [{:keys [code printed]} (open "open" "manque" "auto_core" "-i" "auto-sim#12")]
+        (is (= 1 code))
+        (is (str/includes? printed "Not read on GitHub, they may depend on it: other"))
+        (is (not (fs/exists? (clone monorepo "manque"))))))))
+
 (deftest add-test
   (let [{:keys [sim]
          :as monorepo}
         (monorepo)
         _ (run monorepo #{} "open" "file" "auto_sim" "-i" "auto-sim#12")
         notes (clone monorepo "file" "CLAUDE.md")
-        mine (str/replace (slurp notes) "À remplir : ce qui sera vrai" "Une file, ce qui sera vrai")
+        mine (str (slurp notes) "\n## Notes\n\nUne file, ce qui sera vrai\n")
         _ (spit notes mine)
         dir (clone monorepo "file" "auto_sim")
         _ (commit! dir "work under way")
@@ -241,7 +299,7 @@
     (testing "REQ-CHA-011: the others are left alone, and what was written too"
       (is (= work (git dir "rev-parse" "HEAD")))
       (is (str/includes? (slurp notes) "Une file, ce qui sera vrai"))
-      (is (str/includes? (slurp notes) "- `auto_sim`\n- `agora`\n\n## Limites")))
+      (is (str/includes? (slurp notes) "- `auto_sim`\n- `agora`\n\n## Notes")))
     (testing "REQ-CHA-015: an issue given with the project is written with the others"
       (is (= {"auto-socle" "I12"}
              (:linked (run monorepo #{} "add" "file" "auto-socle" "-i" "agora#3"))))
@@ -272,7 +330,8 @@
     (run! (partial keep! "agora") [".env" "conf/a.edn" "open.edn" ".DS_Store"])
     (testing "REQ-CHA-018: nothing is kept for a project, nothing is linked"
       (is (= 0 (:code (run monorepo #{} "open" "file" "auto_sim" "-i" "auto-sim#12"))))
-      (is (= "" (git (clone monorepo "file" "auto_sim") "status" "--porcelain" "--ignored"))))
+      (is (= (str "!! " sut/emacs-file)
+             (git (clone monorepo "file" "auto_sim") "status" "--porcelain" "--ignored"))))
     (testing "REQ-CHA-018: linked at the same path, at the opening and when a project is added"
       (doseq [[chantier args] {"file" ["add" "file" "agora"]
                                "autre" ["open" "autre" "agora" "-i" "agora#3"]}
@@ -329,7 +388,7 @@
             before (read-all)]
         (is (= 1 (:code (run monorepo #{"agora"} "add" "file" "auto-socle" "agora"))))
         (is (= before (read-all)))
-        (is (= #{"auto_sim" "bb.edn" "chantier.edn" "CLAUDE.md"}
+        (is (= #{"clojure" "auto_sim" "bb.edn" "chantier.edn" "CLAUDE.md"}
                (set (map (comp str fs/file-name) (fs/list-dir (clone monorepo "file")))))))
       (is (= 1 (:code (run monorepo #{} "open" "file" "agora" "-i" "agora#3")))
           "a name is used once"))))

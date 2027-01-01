@@ -175,8 +175,7 @@
     (project "socle" [] true)
     (when old? (project "old" [] false))
     (when site? (project "site" ["auto-core"] true))
-    (fs/create-dirs (fs/path root "resources"))
-    (spit (str (fs/path root "resources" "propagate.edn")) (pr-str {:sites ["site"]}))
+    (spit (str (fs/path root "projects.edn")) (pr-str {:sites ["site"]}))
     (project "monorepo" [] true)
     (spit (str (fs/path chantier "chantier.edn"))
           (pr-str {:branch branch
@@ -403,8 +402,7 @@
       (when (#{"app" "site"} n)
         (git dir "commit" "-q" "--allow-empty" "-m" (str "Work of " n))
         (git dir "push" "-q" "origin" "main:la")))
-    (fs/create-dirs (fs/path root "resources"))
-    (spit (str (fs/path root "resources" "propagate.edn"))
+    (spit (str (fs/path root "projects.edn"))
           (pr-str {:sites ["site"]
                    :target-branches {"app" "la"
                                      "same" "la"

@@ -1,5 +1,5 @@
 (ns tasks.projects
-  "The projects of the monorepo: those `bb propagate` is set up with, the socle and the monorepo itself. None has to be
+  "The projects of the monorepo: those of `projects.edn`, the socle and the monorepo itself. None has to be
   cloned to be known."
   (:require
    [clojure.string  :as str]
@@ -8,7 +8,7 @@
    [tasks.propagate :as propagate]))
 
 (defn all
-  "The name of every project, the one of its directory in a chantier, from the `config` of `bb propagate`."
+  "The name of every project, the one of its directory in a chantier, from `config`, see [[tasks.propagate/read-config]]."
   [config]
   (-> (vec (:projects config))
       (conj progress/socle clones/monorepo)))

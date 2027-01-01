@@ -369,7 +369,7 @@ requirements \"R\" scoped-to R {
     (write! (pr-str {:projects ["app"]
                      :target-branches {"app" "la"}})
             root
-            "resources/propagate.edn")
+            "projects.edn")
     (doseq [[repo target files] [["app"
                                   "la"
                                   {"specs/socle.edn" registry-text

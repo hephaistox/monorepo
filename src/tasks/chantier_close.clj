@@ -15,12 +15,13 @@
 (def rebuilt
   "The files git ignores that the tools write again by themselves. Any other, as a file of settings, is nowhere else.
   `.dev-db` is the development database of agora: it is made again, without its trial accounts."
-  #{".DS_Store" ".clj-kondo" ".cpcache" ".dev-db" ".eslintcache" ".idea" ".lsp" ".npm" ".nrepl-port"
-    ".shadow-cljs" "audit-report.json" "codox" "node_modules" "target" "target-tools"})
+  #{".DS_Store" ".clj-kondo" ".cpcache" ".dev-db" ".dir-locals-2.el" ".eslintcache" ".idea" ".lsp"
+    ".npm" ".nrepl-port" ".shadow-cljs" "audit-report.json" "codox" "node_modules" "target"
+    "target-tools"})
 
 (def own-files
   "What the directory of a chantier has beside its clones, that it does without."
-  (into rebuilt [build-chantier/filename "bb.edn" "CLAUDE.md" ".claude"]))
+  (into rebuilt [build-chantier/filename "bb.edn" "clojure" "CLAUDE.md" ".claude"]))
 
 (defn- rebuilt?
   [path]
