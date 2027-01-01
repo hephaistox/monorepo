@@ -89,7 +89,7 @@ requirements "État des projets" scoped-to EtatDesProjets {
      qui n'en ont pas."
     priority should
 
-  // avis : accord 2027-01-01 ec5ff59be3f2
+  // avis : accord 2027-01-01 09a9a0eb331f
   REQ-VUE-007 "Chantiers dans l'avancement" : event-driven
     depends-on REQ-VUE-004, REQ-CHA-012
     source "AC-001-07 ; monorepo#44, monorepo#56 ; demande d'Anthony Caumond du 2027-01-01"
@@ -171,7 +171,7 @@ requirements "Chantier" scoped-to Chantier {
      a des modifications non commitées."
     priority must
 
-  // avis : accord 2027-01-01 695d6f1423f6
+  // avis : accord 2027-01-01 3be04fe4c41a
   REQ-CHA-005 "Projets livrés dans l'ordre" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
     source "AC-009-05, AC-009-06 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-all!"
@@ -186,6 +186,7 @@ requirements "Chantier" scoped-to Chantier {
      l'un d'eux échoue."
     priority must
 
+  // avis : accord 2027-01-01 b610da1a02d9
   REQ-CHA-023 "Sites livrés essayés un par un" : event-driven
     depends-on REQ-CHA-005, REQ-PPG-021
     source "AC-009-18 ; monorepo#46 ; demande d'Anthony Caumond du 2026-12-31"
@@ -199,6 +200,7 @@ requirements "Chantier" scoped-to Chantier {
      avant le suivant, « ok » disant que l'essai est bon."
     priority should
 
+  // avis : accord 2027-01-01 93ef2a58c24f
   REQ-CHA-024 "Essai à faire distingué d'un échec" : event-driven
     depends-on REQ-CHA-023
     source "AC-009-18 ; monorepo#46 ; demande d'Anthony Caumond du 2026-12-31"
@@ -572,7 +574,7 @@ requirements "Propagation" scoped-to Propagation {
      l'option --check est donnée."
     priority should
 
-  // avis : accord 2027-01-01 035336cb9a49
+  // avis : accord 2027-01-01 5f15b1511a07
   REQ-PPG-021 "Site statique dans les vagues, essayé sur le poste" : event-driven
     depends-on REQ-PPG-004, REQ-PPG-019
     source "AC-005-05 ; auto-build:REQ-SHP-021 ; monorepo#36 ; décision d'Anthony Caumond du 2026-12-29"
@@ -859,6 +861,7 @@ requirements "Décisions" scoped-to Decisions {
      signaler dans la relecture de chacun, avec le nom des autres."
     priority must
 
+  // avis : accord 2027-01-01 9d004cfce8a6
   REQ-DEC-013 "Texte corrigé pendant la relecture" : event-driven
     depends-on REQ-DEC-002, REQ-DEC-005, REQ-DEC-009
     source "AC-008-10 ; monorepo#45 ; demande d'Anthony Caumond du 2027-01-01"
@@ -870,6 +873,7 @@ requirements "Décisions" scoped-to Decisions {
      la place de l'ancien, avec l'accord de celui qui l'a corrigé, sans rien commiter."
     priority should
 
+  // avis : accord 2027-01-01 dd5287c423a8
   REQ-DEC-014 "Texte corrigé refusé" : unwanted
     depends-on REQ-DEC-013
     source "AC-008-10 ; monorepo#45"
