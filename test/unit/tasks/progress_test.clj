@@ -297,15 +297,21 @@
            (sut/colored "✓ 10:02  ▶ 10:05  ▶")))))
 
 (deftest notes-test
-  (testing "REQ-VUE-004 what failed, what runs and the state of the clone are named under the table"
-    (is (= ["failed: Audit" "running: CodeQL" "changes not committed" "on the branch x"]
+  (testing "REQ-VUE-004 what failed, what runs is named under the table"
+    (is (= ["failed: Audit"
+            "running: CodeQL"
+            "chantier file: 3 to deliver"
+            "chantier other: nothing to deliver"]
            (sut/notes (assoc base
                              :checks {:state :failed
                                       :names ["Audit"]}
                              :others {:state :running
                                       :names ["CodeQL"]}
-                             :dirty? true
-                             :branch "x"))))
+                             :works [{:chantier "file"
+                                      :commits 3}
+                                     {:chantier "other"
+                                      :commits 0}
+                                     {:commits 0}]))))
     (is (= ["no"] (sut/notes {:error "no\nmore"})))
     (is (empty? (sut/notes base)))))
 

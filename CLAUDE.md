@@ -17,7 +17,7 @@ Règles :
 - Les avis de l'utilisateur sur les règles et les choix des projets sont donnés dans la page « Règles du socle par
   projet », https://claude.ai/artifact/WB9Xvf3VztHr21wvCpopQX, qui n'écrit rien dans les dépôts. Avant de travailler
   sur une règle, et juste avant de demander un accord ou une relecture : lire ces avis (collections `decisions` et
-  `propres/<projet>/avis`), les recopier avec `bb decisions --apply <fichier>`, commiter les seuls avis. Un accord donné
+  `propres/<projet>/avis`), les recopier, dans le chantier, avec `bb decisions --apply <fichier>`, commiter les seuls avis. Un accord donné
   sur un texte inchangé ne se redemande pas. « never reviewed », dans `bb tidy`, dit seulement qu'aucun avis n'est
   recopié.
 - Une fonctionnalité n'est développée qu'une fois sa spec relue et acceptée par l'utilisateur
@@ -31,18 +31,19 @@ Règles :
 - Livrer ici : `bb la -m "…"`, qui lance `bb bp`, puis une branche, et `main` une fois sa
   chaîne verte (REQ-LVR-001).
 
-Si `chantier.edn` existe à la racine, un chantier est en cours (README, « Several projects developed together ») :
-- Travailler dans les clones de ce dossier, pas dans une copie ailleurs : hors d'ici, `chantier.edn` n'est pas trouvé et
-  tout revient de GitHub.
-- Tester depuis la racine, `bb chantier --only <projet> test`, ou `bb chantier test` pour tous ; la ligne
-  « Chantier mode » dit ce qui est pris en local.
-- Si `chantier.edn` nomme une branche, `:branch`, commiter sur elle dans chaque clone modifié, la créer depuis la branche
-  d'arrivée si elle manque, et n'en créer aucune autre ; sinon, commiter sur la branche d'arrivée, `la` ou `main`.
-- Commiter en local. Ni `bb la`, ni `bb chantier la --go`, ni `bb chantier prod --go`, ni `bb prod`, ni `bb propagate` sans demande explicite de
-  l'utilisateur ; `bb chantier la`, seul, montre ce qui partirait sans rien livrer.
-- Ne rien épingler pour essayer : le chantier prend déjà les clones locaux.
-- D'autres sessions travaillent dans les mêmes clones : lire `git status` avant de modifier, ne pas toucher au travail
-  des autres, ne commiter que ses propres fichiers.
+Tout travail se fait dans un chantier, `chantiers/<nom>` (README, « Several projects developed together »), celui sur le
+monorepo aussi ; la racine ne sert qu'à lancer les commandes. Dans un chantier :
+- Travailler seulement dans ses clones, et y commiter sur sa branche, qui porte son nom ; n'en créer aucune autre.
+- Lancer `bb status`, `bb test`, `bb deps-check`, `bb la` depuis son dossier : elles portent sur tous ses projets, ou sur
+  ceux de `--only <projet>`. La ligne « Chantier mode » dit ce qui est pris en local.
+- Commiter en local. Ni `bb la --go`, ni `bb prod --go`, ni `bb la` ou `bb prod` dans un projet, ni `bb propagate` sans
+  demande explicite de l'utilisateur ; `bb la`, seul, dans le dossier du chantier, montre ce qui partirait sans rien livrer.
+- Ne rien épingler pour essayer : le chantier prend déjà ses clones.
+- Un projet qui manque s'ajoute par `bb add <projet>`.
+- Faire relire ses specs : `bb decisions`, puis mettre à jour la page avec `target/decisions/decisions.json` et
+  `propres.json`, sous les noms `chantier-<nom>-decisions.json` et `chantier-<nom>-propres.json`, et le nom du chantier dans
+  `chantiers.json`. Ne pas toucher aux autres fichiers de la page : chaque chantier a les siens.
+- `bb close` supprime le chantier, seulement à la demande de l'utilisateur ; l'enlever alors de la page.
 
 Pièges :
 - zprint échoue dans un dossier sans `.zprintrc` au-dessus de lui.

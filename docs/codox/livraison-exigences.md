@@ -74,7 +74,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | A private repository is followed by (P) | `REQ-PPG-023` |
 | The commands in detail | A candidate only comes from a validated commit, and nothing in the repository blocks it | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-SHP-005` |
 | The commands in detail | The documentation of a library is published each time `main` changes, and nothing waits for it | `socle:REQ-BIB-012`, `auto-build:REQ-DOC-010` |
-| The commands in detail | Each consumer is pinned on the commit and tested, an adaptation too, on its branch, before its main branch moves | `socle:REQ-BIB-006`, `REQ-PPG-001`, `REQ-PPG-002`, `REQ-PPG-005`, `REQ-PPG-006`, `REQ-PPG-008`, `REQ-PPG-013` |
+| The commands in detail | Each consumer is pinned on the commit and tested, an adaptation too, on its branch, before its main branch moves | `socle:REQ-BIB-006`, `REQ-PPG-001`, `REQ-PPG-002`, `REQ-PPG-005`, `REQ-PPG-006`, `REQ-PPG-013` |
 | The commands in detail | The issues a work cites or closes show it, in their label and in the GitHub projects | `auto-build:REQ-SHP-024`, `REQ-VUE-005` |
 | The commands in detail | `bb prod` of a library waits for the workflows running on `main`, one hour at most, and tells at once what else blocks the version | `auto-build:REQ-SHP-023` |
 | The commands in detail | The final version waits until every consumer has validated this commit on its `main` | `socle:REQ-BIB-009`, `socle:REQ-BIB-016`, `auto-build:REQ-PUB-012`, `auto-build:REQ-PUB-013`, `auto-build:REQ-PUB-014` |
@@ -88,20 +88,25 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | The promotion refuses a commit that is not validated or not healthy on `la`, and checks the production settings | `socle:REQ-CHD-002`, `socle:REQ-CHD-013`, `socle:REQ-TST-007`, `auto-build:REQ-SHP-006` |
 | The commands in detail | A test checks that production has the right version | `socle:REQ-CHD-017` |
 | The commands in detail | `la` is switched off once production is healthy on its commit, and tried only once it is healthy | `socle:REQ-CHD-020`, `auto-build:REQ-SHP-015`, `auto-build:REQ-SHP-016` |
-| Reviewing the rules before delivering | Every rule, and how each project applies it, is gathered to be reviewed, what is not delivered yet included | `REQ-DEC-001`, `REQ-DEC-004`, `REQ-DEC-008` |
+| Reviewing the rules before delivering | Every rule, and how each project applies it, is gathered to be reviewed, as published | `REQ-DEC-001`, `REQ-DEC-004`, `REQ-DEC-008` |
+| Reviewing the rules before delivering | A chantier is reviewed apart: only what it changes, with the former text, and what another chantier changes too | `REQ-DEC-009`, `REQ-DEC-010` |
 | Reviewing the rules before delivering | An opinion is written beside its rule, and refused when the text changed since | `REQ-DEC-002`, `REQ-DEC-003`, `REQ-DEC-005` |
 | Several projects at once: the chantier | The projects of `chantier.edn` take each other, and the socle, from their folder; nothing is changed in their files | `auto-build:REQ-DEV-011`, `auto-build:REQ-DEV-013`, `auto-build:REQ-DEV-015` |
+| Several projects at once: the chantier | A chantier has its own folder, with a clone of each project on its branch; a project can be added later | `REQ-CHA-010`, `REQ-CHA-011` |
+| Several projects at once: the chantier | A chantier is opened for issues, and each branch is linked to one; its name is on them in the GitHub project | `REQ-CHA-015`, `REQ-CHA-017` |
+| Several projects at once: the chantier | The chantiers are listed, with the work each project holds and the projects in several of them | `REQ-CHA-012` |
 | Several projects at once: the chantier | A task runs in every project, each one after those it depends on | `REQ-CHA-001`, `REQ-CHA-002` |
 | Several projects at once: the chantier | What production would get is shown first; once approved, each application and static site goes there by its own `bb prod` | `REQ-CHA-007`, `REQ-OTL-007` |
 | Several projects at once: the chantier | A version is never published from the chantier | `REQ-CHA-003` |
 | Several projects at once: the chantier | What would leave is shown first; nothing leaves without approval, or with a change not committed | `REQ-CHA-004` |
 | Several projects at once: the chantier | Each project is delivered by its own `bb la` as soon as those it depends on are pushed, and its branch moves after theirs; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007`, `auto-build:REQ-SHP-013`, `auto-build:REQ-SHP-017` |
 | Several projects at once: the chantier | A project left on another branch than the one of the chantier is named, and nothing is delivered | `REQ-CHA-008`, `auto-build:REQ-DEV-017` |
-| Several projects at once: the chantier | The monorepo is tested and delivered with the projects, after them all | `REQ-CHA-009` |
-| Several projects at once: the chantier | The chantier is closed once all is delivered | `REQ-CHA-006` |
+| Several projects at once: the chantier | The monorepo is in a chantier as a project is, and delivered after them all | `REQ-CHA-009` |
+| Several projects at once: the chantier | A chantier is closed on request, and only when nothing would be lost | `REQ-CHA-006`, `REQ-CHA-014` |
+| Several projects at once: the chantier | From the folder of a chantier, a command is about it, without naming it | `REQ-CHA-016` |
 | Where each project is | Each step of every project, up to production, is read when asked for, and never written | `REQ-VUE-004` |
 | If something goes wrong | Each command can be run alone, to resume after a failure | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
-| If something goes wrong | A project that fails in a propagation keeps its former pins, and only those depending on it wait; its copy is kept | `REQ-PPG-007`, `REQ-PPG-009`, `REQ-PPG-012` |
+| If something goes wrong | A project that fails in a propagation keeps its former pins, and only those depending on it wait; its copy is kept | `REQ-PPG-007`, `REQ-PPG-012` |
 | If something goes wrong | `bb prod` can be run alone after a failure | `auto-build:REQ-SHP-008` |
 | Common rules | Work commits never leave the computer; `bb la` squashes them into one per feature | `auto-build:REQ-SHP-001`, `auto-build:REQ-SHP-002` |
 | Common rules | A commit pushed on the main branch is never changed | `socle:REQ-DPT-009` |
@@ -131,6 +136,7 @@ These requirements are about delivery, but change nothing in what the page says 
 | `REQ-PPG-011` | an option to look before pushing: nothing is delivered |
 | `REQ-PPG-014` | how the shared files are copied |
 | `REQ-PPG-015` | an option to leave a project aside, as if it were not in the list |
+| `REQ-CHA-013` | what the command refuses, leaving everything as it was |
 | `REQ-PPG-017` | speed only: the projects are read at the same time |
 | `auto-build:REQ-SHP-009` | a protection of every push, that asks for nothing when no secret is there |
 | `auto-build:REQ-SHP-010` | what the command tells when GitHub refuses |

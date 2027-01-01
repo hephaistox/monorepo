@@ -1,12 +1,21 @@
 (ns tasks.projects
-  "Display local repositories"
+  "The projects of the monorepo: those `bb propagate` is set up with, the socle and the monorepo itself. None has to be
+  cloned to be known."
   (:require
-   [auto-build.project.cfg-mgt :refer [local-repos]]
-   [clojure.string             :as str]))
+   [clojure.string  :as str]
+   [tasks.clones    :as clones]
+   [tasks.progress  :as progress]
+   [tasks.propagate :as propagate]))
+
+(defn all
+  "The name of every project, the one of its directory in a chantier, from the `config` of `bb propagate`."
+  [config]
+  (-> (vec (:projects config))
+      (conj progress/socle clones/monorepo)))
 
 (defn print-repos
-  "Prints the projects a task can be given."
-  [{:keys [normalln title]
-    :as _printers}]
-  (title "Choose one among:")
-  (normalln (str/join ", " (local-repos "."))))
+  "Prints the projects a task can be given, those of the monorepo in `root`."
+  ([printers] (print-repos printers "."))
+  ([{:keys [normalln title]} root]
+   (title "Choose one among:")
+   (normalln (str/join ", " (sort (all (propagate/read-config root)))))))

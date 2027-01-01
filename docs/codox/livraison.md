@@ -62,7 +62,6 @@ The longest path is a change of auto-build: every project uses it.
 | --- | --- |
 | **At best**, with `--sequence`: nothing fails, no project to adapt | 8 to 10 min |
 | **Wave by wave**, by default | the same steps, plus your acceptance testing after each wave |
-| **A project has to be adapted**: `--branch` | about the same: GitHub tests the adaptation on its branch (not timed yet) |
 | **Something fails** | the time to run the command again, about 5 min: 4 min 44 on 31 December 2026, with `bb chantier la --go` |
 
 The case at best:
@@ -145,7 +144,7 @@ Each project names the exact commit of every library it uses. After `bb la`, the
 
 Without it, they would wait for Monday's automatic update, and until then "Dependencies up to date" would refuse their own deliveries.
 
-Run it at the root of the monorepo: `bb propagate auto_core`.
+Run it at the root of the monorepo: `bb propagate auto_core`. It reads every project on GitHub: a commit still on your computer is delivered from its chantier first.
 
 | Step | What it does | Duration |
 | --- | --- | --- |
@@ -171,7 +170,7 @@ For a change of auto-build:
 | `bb propagate auto_build --sequence` | all the waves, one after the other, without stopping: for a small change |
 | `bb propagate auto_build --only auto_core` | the project you name, refused if one of its dependencies is late |
 
-- **A project has to be adapted**: commit the adaptation on a branch of that project, and add `--branch <name>`.
+- **A project has to be adapted**: it keeps its former version. Adapt it in a chantier, with the library when both change; they are delivered together.
 - **A static site starts as soon as possible**, like any other project: in the wave after the projects it pins, or copies files from. Its trial environment is your computer: once GitHub has checked it, the command gives its address there, one site at a time; try it, then press Enter. It is not online until `bb prod`, in its folder.
 - **A private repository** is followed by (P) in what the command prints.
 - **auto-build changes again on the way**: the projects already done are late again, and come back in the first wave.
@@ -179,7 +178,7 @@ For a change of auto-build:
 
 An application stops on `la`, ready for acceptance testing. A static site stops on your computer, ready for acceptance testing. A library or a tool gets a new release candidate.
 
-**The issues follow by themselves**: when `bb la` pushes, those the commits cite between brackets in their title, `… (#12)`, become « en cours », and those they close (`Closes #12`) « livraison en cours », in their label and in the GitHub projects. `bb prod` cleans up those it closed. For a work still on your computer, during a chantier for example, `bb issues` at the root of the monorepo does the same for every project. It also puts every open issue in the GitHub project « Toutes les issues », its field « Projet » at « À trier » until you set it.
+**The issues follow by themselves**: when `bb la` pushes, those the commits cite between brackets in their title, `… (#12)`, become « en cours », and those they close (`Closes #12`) « livraison en cours », in their label and in the GitHub projects. `bb prod` cleans up those it closed. For a work still in a chantier, `bb issues` at the root of the monorepo does the same for every project. It also puts every open issue in the GitHub project « Toutes les issues », its field « Projet » at « À trier » until you set it. Its field « Chantier » holds the name of the chantier an issue is treated in, and keeps it once the chantier is closed.
 
 ### bb prod: release it
 
@@ -212,9 +211,9 @@ For a library, promote the applications that use it first, then the library.
 
 A change of a rule of the [socle](https://github.com/hephaistox/auto-socle), of the way a project applies one, or of a decision in the specs of a project, is read by the maintainer **before** it is delivered: approving the idea is not approving its text.
 
-| Step | Command, at the root of the monorepo | Duration |
+| Step | Command, in the folder of the chantier | Duration |
 | --- | --- | --- |
-| **Read** | `bb decisions`: gathers every rule, and how each project applies it. During a chantier, the commits not delivered yet are read too | 7 s, for 13 projects |
+| **Read** | `bb decisions`: gathers what the chantier adds, changes or removes, committed or not, with the former text. At the root of the monorepo, it gathers every rule, and how each project applies it, as published | 11 s at the root, for 13 projects |
 | **Judge** | in the review page: agreement or refusal, with a comment | you |
 | **Write back** | `bb decisions --apply <file>`: writes each opinion beside its rule. It refuses one given on a text that changed since | not timed |
 | **Commit** | `git commit`, the opinions only; they are delivered with the rest | – |
@@ -232,26 +231,31 @@ A change of a rule of the [socle](https://github.com/hephaistox/auto-socle), of 
 
 ## Several projects at once: the chantier
 
-When a change touches several projects, develop them together on your computer, and deliver once at the end. While `chantier.edn` is at the root of the monorepo, each project it lists takes the others from their folder; [the README](https://github.com/hephaistox/monorepo#readme) tells how to write it.
+When a change touches several projects, develop them together on your computer, and deliver once at the end. All of it is done in the folder of the chantier, where each project takes the others from their folder; [the README](https://github.com/hephaistox/monorepo#readme) tells more.
 
-| Step | Command, at the root of the monorepo | What it does |
+| Step | Command, in `chantiers/file` | What it does |
 | --- | --- | --- |
-| **Try** | `bb chantier test` | runs the tests of every project on what is in the folders: the branch checked out, changes not committed included. `--only landing` for one project |
-| **Review** | `bb decisions`, then `bb decisions --apply <file>` | when a rule changed: [your opinion on it](#reviewing-the-rules-before-delivering), written in the projects and committed |
-| **Look** | `bb chantier la` | shows the commits each project would deliver, and delivers nothing |
-| **Deliver** | `bb chantier la --go` | runs `bb la` in each project as soon as those it depends on are **pushed**, without waiting for their checks. Your commits are kept, not squashed, and each project takes the commits the others just pushed |
-| **Follow** | `bb progress` | shows [where each project is](#where-each-project-is), step by step |
-| **See production** | `bb chantier prod` | shows what production would get of each application and static site, and changes nothing |
-| **Release** | `bb chantier prod --go` | runs `bb prod` in all of them at the same time; `--only landing` for one. A library or a tool: `bb prod 1.2.3` in its folder |
+| **Open** | at the root of the monorepo, `bb chantier open file auto-sim agora --issue auto-sim#12` | creates `chantiers/file`: a clone of each project, on a new branch `file` linked to its issue on GitHub, and a `CLAUDE.md` to fill in. Start Claude there |
+| **Add a project** | `bb add landing` | clones it the same way, without touching the others |
+| **See them all** | at the root, `bb chantier list` | each chantier with its projects, and for each its branch, its commits to deliver, its changes not committed and its stashes; then the projects in several chantiers |
+| **See its state** | `bb status` | what is not committed, and the pins that are not the commits of the chantier |
+| **Try** | `bb test` | runs the tests of every project on what is in the folders: the branch checked out, changes not committed included. `--only landing` for one project |
+| **Review** | `bb decisions`, then `bb decisions --apply <file>` | when the specs changed: [your opinion on it](#reviewing-the-rules-before-delivering), written in the projects and committed |
+| **Look** | `bb la` | shows the commits each project would deliver, and delivers nothing |
+| **Deliver** | `bb la --go` | runs `bb la` in each project as soon as those it depends on are **pushed**, without waiting for their checks. Your commits are kept, not squashed, and each project takes the commits the others just pushed |
+| **Follow** | at the root, `bb progress` | shows [where each project is](#where-each-project-is), step by step |
+| **See production** | `bb prod` | shows what production would get of each application and static site, and changes nothing |
+| **Release** | `bb prod --go` | runs `bb prod` in all of them at the same time; `--only landing` for one. A library or a tool: `bb prod 1.2.3` in its folder |
+| **Close** | `bb close` | deletes the folder, and its branch on GitHub. Refused, and told why, as long as something is only there |
 
-- **Commit on the branch of the chantier**, when `chantier.edn` names one with `:branch`: the same in every folder you change. Without it, on the branch the project delivers to: `la` for an application or a static site, `main` for the others. A folder left elsewhere is named by every command, and nothing is delivered until it is back.
-- **The monorepo is part of the chantier**: tested with the projects, and delivered after them all.
+- **Commit on the branch of the chantier**, that has its name, in every folder you change. A folder left elsewhere is named by every command, and nothing is delivered until it is back.
+- **The monorepo is a project like the others**: in the chantier when it has to change, and delivered after them all. The root of the monorepo, where you run the commands, then takes its new commit.
+- **At the root, the same commands name the chantier**: `bb chantier test file`, `bb chantier la file --go`.
 - **Everything is committed first**: a single change not committed in a project to deliver, and nothing leaves.
 - **GitHub checks them all at the same time**, and each branch moves once its checks succeeded and the projects it depends on moved, as with `bb propagate`. The socle goes first: the checks of the others read the one online.
 - **During the delivery, change nothing in the folders** of the projects not delivered yet, from another session either.
-- **Each static site is served on your computer** once checked, one at a time, and only the monorepo waits for you. The command gives its address: try it, then press Enter. They are not online until `bb chantier prod --go`.
+- **Each static site is served on your computer** once checked, one at a time, and only the monorepo waits for you. The command gives its address: try it, then press Enter. They are not online until `bb prod --go`.
 - **A failure** only holds back the projects that depend on it, stopped if they had started. Fix it and run the same command again: it goes on with what is left.
-- **Once all is delivered**, `chantier.edn` becomes `chantier.closed.edn`, and everything comes from GitHub again. Rename it back to go on.
 
 **How long it takes.** The delivery of 28 December 2026, twelve projects, took **26 min**. The command then tested everything on the computer first, and waited for a whole wave to be over before pushing the next one:
 
@@ -310,7 +314,7 @@ The delivery of 31 December 2026, eleven projects, landing left out, confirms th
 
 | Column | What it tells |
 | --- | --- |
-| **commit**, **here** | the last commit pushed, and how many are still only on your computer |
+| **commit**, **here** | the last commit pushed, and how many the chantiers still have to deliver; under the table, each chantier is named with its own |
 | **push** | when it reached GitHub |
 | **checks** | the critical ones, those its branch waits for |
 | **branch** | `la` or `main`, once it has the commit |

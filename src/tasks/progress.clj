@@ -1,14 +1,15 @@
 (ns tasks.progress
-  "Follows each project on its way to production, step by step: the commit here, its push to GitHub, the checks its branch
+  "Follows each project on its way to production, step by step: its commit, its push to GitHub, the checks its branch
   waits for, its branch, the other workflows, then the deployments of its trial environment and of production. All is read
   when asked, on GitHub and Clever Cloud, and only printed: some projects are private, this repo is not. Nothing is
-  changed, not even the remote branches known by the clones."
+  changed, not even the remote branches known by the clones of the chantiers, whose commits to deliver are counted."
   (:require
    [auto-build.tasks.ship :as ship]
    [babashka.fs           :as fs]
    [babashka.process      :as p]
    [cheshire.core         :as json]
    [clojure.string        :as str]
+   [tasks.clones          :as clones]
    [tasks.propagate       :as propagate]))
 
 (def socle "The project of the socle, that no propagation updates." "auto-socle")
@@ -112,7 +113,7 @@
 (def columns ["" "commit" "here" "push" "checks" "branch" "others" "la" "prod" "version"])
 
 (def legend
-  "✓ done   ▶ running   ✗ failed   here: commits not pushed yet   others: actions nothing waits for")
+  "✓ done   ▶ running   ✗ failed   here: commits to deliver   others: actions nothing waits for")
 
 (def prod-legend
   "What the column of production says, the same for every kind of project."
@@ -120,7 +121,7 @@
 
 (defn cells
   "The cells of the line of a project, a step each, see [[columns]]: short, for the line to hold in a terminal, [[notes]]
-  tells the rest. The commit followed, `:sha`, is the last one pushed, `:local` ones being only here; `:arrived?` on its
+  tells the rest. The commit followed, `:sha`, is the last one pushed, `:local` ones being only in the chantiers; `:arrived?` on its
   `:target`, `:pushed` first at that time. `:la` and `:prod` are its deployments, `:ahead` what production waits for. The
   production of a library is its last `:version`, that of a project used from its branch is this branch."
   [{:keys
@@ -197,8 +198,9 @@
        tag])))
 
 (defn notes
-  "What the line of a project does not say: the checks and actions that failed or run, and how its clone is."
-  [{:keys [error checks others la prod dirty? branch target pushed]}]
+  "What the line of a project does not say: the checks and actions that failed or run, and the chantiers it is in,
+  with what each has to deliver."
+  [{:keys [error checks others la prod pushed works]}]
   (let [named (fn [state text]
                 (when-let [names (seq (mapcat :names
                                        (filter #(= state (:state %)) [checks others])))]
@@ -206,12 +208,16 @@
     (if error
       [(first (str/split-lines error))]
       (remove nil?
-              [(named :failed "failed:")
-               (when (= :failed (:state la)) "la is not deployed")
-               (when (= :failed (:state prod)) "production is not deployed")
-               (when pushed (named :running "running:"))
-               (when dirty? "changes not committed")
-               (when (not= branch target) (str "on the branch " branch))]))))
+              (into [(named :failed "failed:")
+                     (when (= :failed (:state la)) "la is not deployed")
+                     (when (= :failed (:state prod)) "production is not deployed")
+                     (when pushed (named :running "running:"))]
+                    (for [{:keys [chantier commits]} works
+                          :when (or chantier (pos? commits))]
+                      (str (if chantier (str "chantier " chantier) "at the root")
+                           ": "
+                           (if (zero? commits) "nothing" commits)
+                           " to deliver")))))))
 
 (defn colored
   "`line` with its marks in color, for a terminal: what runs, with its time, on a yellow background, seen at a glance."
@@ -299,12 +305,6 @@
                        (sh dir "gh" "api" (str "repos/{owner}/{repo}/compare/" from "..." to))
                        true)))))
 
-(defn- repo-name
-  "The name on GitHub of the project in `dir`."
-  [dir]
-  (once [:name dir]
-        #(second (re-find #"([^/:]+?)(?:\.git)?$" (sh dir "git" "remote" "get-url" "origin")))))
-
 (def ^:private commit-runs
   "The part of the question asking the workflows of a commit."
   (str "... on Commit{oid checkSuites(first:100){nodes{status conclusion branch{name} "
@@ -312,7 +312,7 @@
 
 (defn question
   "The one GraphQL question on all the `projects`, `{:name :head}`: their branches, tags and the workflows of the last
-  commit of each branch and of `:head`, the commit here. GitHub counts it as one, whatever their number, and apart from the
+  commit of each branch and of `:head`, the one of the work to deliver. GitHub counts it as one, whatever their number, and apart from the
   requests of the deliveries."
   [projects]
   (str
@@ -330,11 +330,8 @@
         (str/join " "
                   (for [b ["main" "la"]]
                     (str b ":ref(qualifiedName:\"refs/heads/" b "\"){target{" commit-runs "}}")))
-        " head:object(oid:"
-        (json/generate-string head)
-        "){"
-        commit-runs
-        "} tags:refs(refPrefix:\"refs/tags/\",first:100,"
+        (when head (str " head:object(oid:" (json/generate-string head) "){" commit-runs "}"))
+        " tags:refs(refPrefix:\"refs/tags/\",first:100,"
         "orderBy:{field:TAG_COMMIT_DATE,direction:DESC})"
         "{nodes{name target{oid ... on Commit{committedDate} ... on Tag{tagger{date} target{oid}}}}}}"))
      projects))
@@ -475,22 +472,21 @@
          (catch java.io.IOException _ false))))
 
 (defn read-project
-  "The state of the project in `dir`, whose commit here is `head`, as [[cells]] takes it, or its `:error`, from what
-  GitHub answered on it, see [[answers]]."
+  "The state of the project whose files are in `dir`, as [[cells]] takes it, or its `:error`, from what GitHub answered on it, see
+  [[answers]]. `works` are its clones with their `:commits` to deliver, `head` the last one of them."
   [dir
-   {:keys [kind target checks head name address local-address]}
+   {:keys [kind target checks head name address local-address works]}
    {:keys [branches tags tagged error]
     runs-of :runs}]
   (try
     (when error (throw (ex-info error {})))
     (let [on-target (get branches target)
           main (get branches "main")
-          local (parse-long (sh dir "git" "rev-list" "--count" (str "origin/" target "..HEAD")))
+          local (reduce + (map :commits works))
           ;; the work being delivered, once pushed; until then, what was delivered last
           work-runs (when (and (pos? local) (not= head on-target)) (get runs-of head))
           sha (if (seq work-runs) head on-target)
           runs (map #(to-logs dir %) (or (seq work-runs) (get runs-of sha)))
-          here (try (sh dir "git" "log" "-1" "--format=%cI" sha) (catch Exception _ nil))
           online? (= sha main)
           deploy (last (sort-by :createdAt
                                 (filter #(and (= "Deploy" (:workflowName %))
@@ -509,12 +505,7 @@
         :sha sha
         ;; pushed, they are the work followed
         :local (if (or (seq work-runs) (= head on-target)) 0 local)
-        :at (some-> here
-                    java.time.OffsetDateTime/parse
-                    .toInstant
-                    str)
-        :dirty? (not (str/blank? (sh dir "git" "status" "--porcelain")))
-        :branch (sh dir "git" "branch" "--show-current")
+        :works works
         :pushed (first (sort (map :createdAt runs)))
         :checks (step checks runs)
         :others (others checks runs)
@@ -570,38 +561,77 @@
     (concat (filter #{socle} repos) (apply concat (propagate/layers graph others)))))
 
 (defn- dependencies
-  "What each of `repos` depends on, from what its clone in `root` pins."
-  [printers root repos]
+  "What each of `repos` depends on, from what its files in `dirs`, `{repo dir}`, pin."
+  [printers dirs repos]
   (let [trees (into {}
-                    (map (fn [r] [r {:dir (str (fs/path root r))}]))
+                    (keep (fn [r]
+                            (when-let [dir (dirs r)]
+                              [r {:dir dir}])))
                     repos)]
-    (into {} (map (fn [r] [r (propagate/upstreams printers trees r)])) repos)))
+    (into {} (map (fn [r] [r (propagate/upstreams printers trees r)])) (keys trees))))
+
+(defn- read-files!
+  "Adds to `dirs`, an atom `{repo dir}`, the projects not read yet: a light clone in `tmp`, with the files telling their
+  dependencies, as they are on their delivery branch. One that can't be is asked again the next time."
+  [root config tmp dirs]
+  (->>
+    (conj (vec (:projects config)) socle clones/monorepo)
+    (remove @dirs)
+    (mapv
+     (fn [repo]
+       (future
+        (let [dir (fs/path tmp repo)]
+          (fs/delete-tree dir)
+          (when
+            (apply clones/clone! root repo (propagate/target-branch config repo) dir clones/light)
+            (propagate/write-deps-files! (str dir) (str dir) "HEAD")
+            (swap! dirs assoc repo (str dir)))))))
+    (run! deref)))
+
+(defn works-of
+  "The clones of `repo` where work is done, among `works`, with their commits not on its `target` yet, `:commits`, and the last one,
+  `:head`. Nothing is asked to GitHub."
+  [works repo target]
+  (vec (for [{:keys [dir]
+              :as work}
+             works
+             :when (= repo (:repo work))]
+         (assoc work
+                :head (sh dir "git" "rev-parse" "HEAD")
+                :commits (parse-long
+                          (sh dir "git" "rev-list" "--count" (str "origin/" target "..HEAD")))))))
 
 (defn- read-all
-  [root order]
+  [printers root tmp dirs]
   (let [config (propagate/read-config root)
-        projects (->> (conj (vec (:projects config)) socle)
-                      (filter #(fs/exists? (fs/path root % ".git")))
-                      order
-                      (mapv (fn [repo] [repo (str (fs/path root repo))]))
+        _ (read-files! root config tmp dirs)
+        works (clones/works root)
+        repos (conj (vec (:projects config)) socle)
+        projects (->> (ordered (dependencies printers @dirs repos) repos)
                       ;; the last one a delivery goes through
-                      (#(conj % ["monorepo" root]))
-                      (pmap (fn [[repo dir]]
-                              {:repo repo
-                               :dir dir
-                               :name (repo-name dir)
-                               :head (sh dir "git" "rev-parse" "HEAD")
-                               :kind (kind-of config repo)
-                               :target (propagate/target-branch config repo)
-                               :address (get-in config [:addresses repo])
-                               :local-address (get-in config [:local-addresses repo])
-                               :checks (get-in config [:checks repo] [ship/validation])}))
-                      doall)]
+                      (#(concat % [clones/monorepo]))
+                      (mapv (fn [repo]
+                              (let [target (propagate/target-branch config repo)
+                                    works (works-of works repo target)]
+                                {:repo repo
+                                 :dir (@dirs repo)
+                                 :name (clones/repository-name repo)
+                                 :works works
+                                 :head (:head (first (filter (comp pos? :commits) works)))
+                                 :kind (kind-of config repo)
+                                 :target target
+                                 :address (get-in config [:addresses repo])
+                                 :local-address (get-in config [:local-addresses repo])
+                                 :checks (get-in config [:checks repo] [ship/validation])}))))]
     (->> (ask root projects)
-         (pmap (fn [{:keys [repo dir]
+         (pmap (fn [{:keys [repo dir name]
                      :as project}
                     answer]
-                 [repo (read-project dir project answer)])
+                 [repo
+                  (if dir
+                    (read-project dir project answer)
+                    {:name name
+                     :error (or (:error answer) "not read on GitHub")})])
                projects)
          doall)))
 
@@ -642,13 +672,18 @@
    root
    &
    args]
-  (let [live? (and (not (some #{"--once"} args)) (terminal?))]
+  (let [live? (and (not (some #{"--once"} args)) (terminal?))
+        tmp (str (fs/canonicalize (fs/create-temp-dir {:prefix "progress"})))
+        dirs (atom {})]
+    ;; Ctrl-C ends it
+    (.addShutdownHook (Runtime/getRuntime)
+                      (Thread. ^Runnable (fn [] (fs/delete-tree tmp {:force true}))))
     (when live? (normalln "Reading GitHub…"))
     (loop [former nil]
       (let [{:keys [states reason]
              :as reading}
             (try {:at (java.time.LocalTime/now)
-                  :states (read-all root #(ordered (dependencies printers root %) %))}
+                  :states (read-all printers root tmp dirs)}
                  (catch Exception e
                    (if (late? e)
                      {:reason (ex-message (last (take-while some? (iterate ex-cause e))))}

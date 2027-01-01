@@ -1,6 +1,6 @@
 (ns tasks.la-stub
   "What `bb la --pins-only` does of a project, as far as `bb propagate` sees it, for its tests: the true one is tested in
-  auto-build, and needs GitHub. A project whose branch holds `refused.txt` is refused by GitHub."
+  auto-build, and needs GitHub. A project that holds `refused.txt` is refused by GitHub."
   (:require
    [babashka.fs      :as fs]
    [babashka.process :as p]
@@ -26,7 +26,6 @@
       nil res
       ("--pins-only" "--check") (recur more res)
       "--dry-run" (recur more (assoc res :dry-run? true))
-      "--branch" (recur (rest more) (assoc res :branch (first more)))
       "--pushed" (recur (rest more) (assoc res :told (first more)))
       "--pin" (let [[dep-alias sha] (str/split (first more) #"=")]
                 (recur (rest more) (assoc-in res [:pins dep-alias] sha))))))
@@ -53,8 +52,8 @@
 (defn -main
   [& args]
   (let [dir (fs/canonicalize ".")
-        {:keys [branch pins dry-run? told]} (options args)
-        config (fs/path (fs/parent dir) "resources" "propagate.edn")
+        {:keys [pins dry-run? told]} (options args)
+        config (System/getenv "PROPAGATE_CONFIG")
         sites (when (fs/exists? config) (:sites (edn/read-string (slurp (str config)))))
         origin (git dir "remote" "get-url" "origin")
         w (str (fs/path (fs/create-temp-dir) "copy"))
@@ -63,11 +62,6 @@
         base (str "origin/" target)
         stop! (fn [msg] (println "! " msg) (System/exit 1))]
     (git w "switch" "-q" "-C" "work" base)
-    (when branch
-      (git w "fetch" "-q" (str dir) branch)
-      (git w "reset" "-q" "--hard" "FETCH_HEAD")
-      (try (git w "rebase" "-q" base)
-           (catch Exception _ (stop! (str branch " does not rebase on " target)))))
     (when (fs/exists? (fs/path w "refused.txt")) (stop! "Commit validation fails"))
     (doseq [f (concat (fs/glob w "**deps.edn") (fs/glob w "**bb.edn"))]
       (pin! (fs/parent dir) (str f) pins))

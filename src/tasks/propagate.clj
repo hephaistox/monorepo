@@ -2,7 +2,8 @@
   "Propagates a change of a project to the projects depending on it, layer after layer of the topological order of
   the dependency graph (`deps.edn` files, sub projects included, and the `auto-build` pin of `bb.edn`).
 
-  Nothing is done in a project but by its own command, `bb la --pins-only`: from its published branch, in a temporary
+  The projects are read on GitHub, in clones made for the time of the command: a commit kept on the computer is delivered
+  from its chantier first. Nothing is done in a project but by its own command, `bb la --pins-only`: from its published branch, in a temporary
   copy, it pins its hephaistox dependencies, copies its shared files, makes one commit, pushes it on a branch and moves
   `main`, or `la` for an application, to it once checked by GitHub. Here are only the choice of the projects, their order,
   what stops, and the report. A project is started as soon as those it depends on have pushed their commit, that it is
@@ -14,12 +15,11 @@
   projects it copies files from too; once checked, it is started on the computer, and `main` does not move: its own
   `bb prod` puts it online. A private repository is told by (P).
 
-  With `--branch <name>`, a project having that branch, the change itself or the adaptation a consumer needs, delivers it
-  with its pins. With `--check`, every project is tested here first, one after the other, and pushed only when its tests
+  With `--check`, every project is tested here first, one after the other, and pushed only when its tests
   pass. With `--except <project>`, that project is left alone, as one not allowed. With `--only <project>`, only that
   project follows, once those it depends on did. The chains of the commits pushed are awaited at the end."
   (:require
-   [auto-build.project.cfg-mgt   :refer [extract-project local-repos]]
+   [auto-build.project.cfg-mgt   :refer [extract-project]]
    [auto-build.project.deps      :as pd]
    [auto-build.tasks.maintenance :as maintenance]
    [auto-build.tasks.ship        :as ship]
@@ -27,6 +27,7 @@
    [clojure.edn                  :as edn]
    [clojure.set                  :as set]
    [clojure.string               :as str]
+   [tasks.clones                 :as clones]
    [tasks.common                 :refer [monorepo-deps]]
    [tasks.la                     :as la]))
 
@@ -54,7 +55,7 @@
 ;; ********************************************************************************
 
 (def config-file
-  "The projects `bb propagate` may push to, `:projects`, all the repos of the monorepo when absent, and the branch
+  "The projects `bb propagate` may push to, `:projects`, and the branch
   each one receives its commits on, `:target-branches`, `main` for a project not listed. `:sites` are the projects
   delivered from their directory only."
   "resources/propagate.edn")
@@ -132,7 +133,7 @@
 ;; What the projects are
 ;; ********************************************************************************
 
-(defn- write-deps-files!
+(defn write-deps-files!
   "Writes in `w` the files telling the dependencies of the project in `repo-dir`, as they are at `ref`."
   [repo-dir w ref]
   (fs/create-dirs w)
@@ -142,35 +143,20 @@
     (spit (str (fs/path w f)) (git! repo-dir "show" (str ref ":" f)))))
 
 (defn- read-project
-  "Reads in `w` what the project in `repo-dir` depends on, as published on `target`, or on the `:branch` it has to deliver:
-  the one named `branch`, or for the `source?` project its local `target`, when it has commits of its own. `:base` is the
-  commit published, `:head` the one it is about to be. A `site?` is `:waiting?` when its `main` has not the commit
+  "Reads in `w` what the project in `repo-dir` depends on, as published on `target`, `:head` being that commit. A `site?` is `:waiting?` when its `main` has not the commit
   published: it waits for its `bb prod`."
-  [repo-dir w target source? site? branch]
+  [repo-dir w target site?]
   (let [remote-ref (str "refs/remotes/origin/" target)
-        main "refs/remotes/origin/main"
-        ahead? #(and (has-ref? repo-dir %)
-                     (not (ok? (git repo-dir "merge-base" "--is-ancestor" % remote-ref))))
-        local-target (str "refs/heads/" target)
-        branch-ref (when branch
-                     (first (filter #(has-ref? repo-dir %)
-                                    [(str "refs/heads/" branch)
-                                     (str "refs/remotes/origin/" branch)])))
-        [ref to-deliver] (cond
-                           (and branch-ref (ahead? branch-ref)) [branch-ref branch]
-                           (and source? (ahead? local-target)) [local-target target]
-                           :else [remote-ref nil])]
-    (write-deps-files! repo-dir w ref)
+        main "refs/remotes/origin/main"]
+    (write-deps-files! repo-dir w remote-ref)
     {:dir w
      :repo-dir repo-dir
      :target target
-     :branch to-deliver
      :site? site?
      :waiting? (boolean (and site?
                              (has-ref? repo-dir main)
                              (not= (sha-of repo-dir main) (sha-of repo-dir remote-ref))))
-     :base (sha-of repo-dir remote-ref)
-     :head (sha-of repo-dir ref)}))
+     :head (sha-of repo-dir remote-ref)}))
 
 (defn github-repo
   "The `owner/name` of the github repo of `repo-dir`, `nil` when its origin is not on github."
@@ -194,29 +180,27 @@
   (str repo (when (get-in projects [repo :private?]) " (P)")))
 
 (defn make-tree
-  "Reads each project of `repos` in a temporary directory laid out as the monorepo (see [[read-project]]), all at the same
-  time. A project whose target branch can't be fetched is left out. Returns `{:dir, :projects}`."
-  [{:keys [errorln]} root config repos source branch]
-  (let [dir (str (fs/create-temp-dir {:prefix "propagate"}))]
+  "Clones each project of `repos` from GitHub and reads it (see [[read-project]]), all at the same time, in a temporary directory,
+  `repos` holding the clones and `deps` the files telling their dependencies, laid out as a chantier. A project whose target
+  branch can't be read is left out. Returns `{:dir, :projects}`."
+  [{:keys [errorln]} root config repos]
+  (let [dir (str (fs/canonicalize (fs/create-temp-dir {:prefix "propagate"})))]
     {:dir dir
      :projects
      (->> repos
           ;; Each repo in its own thread: most of the time is spent waiting for its remote
           (mapv (fn [repo]
-                  (future (let [repo-dir (str (fs/canonicalize (fs/path root repo)))
-                                target (target-branch config repo)]
-                            (if (and (ok? (git repo-dir "fetch" "-q" "--prune" "origin"))
-                                     (has-ref? repo-dir (str "refs/remotes/origin/" target)))
-                              [repo
-                               (assoc (read-project repo-dir
-                                                    (str (fs/path dir repo))
-                                                    target
-                                                    (= repo source)
-                                                    (boolean (some #{repo} (:sites config)))
-                                                    branch)
-                                      :private? (private? repo-dir)
-                                      :local-address (get-in config [:local-addresses repo]))]
-                              (errorln (format "`%s`: no `origin/%s`, left out" repo target)))))))
+                  (future
+                   (let [target (target-branch config repo)]
+                     (if-let [repo-dir (clones/clone! root repo target (fs/path dir "repos" repo))]
+                       [repo
+                        (assoc (read-project repo-dir
+                                             (str (fs/path dir "deps" repo))
+                                             target
+                                             (boolean (some #{repo} (:sites config))))
+                               :private? (private? repo-dir)
+                               :local-address (get-in config [:local-addresses repo]))]
+                       (errorln (format "`%s`: no `%s` on GitHub, left out" repo target)))))))
           (keep deref)
           (into {}))}))
 
@@ -259,7 +243,6 @@
   and `told` the file where it writes its own."
   [printers projects repo shas told {:keys [check? dry-run?]}]
   (concat ["--pins-only"]
-          (when-let [branch (get-in projects [repo :branch])] ["--branch" branch])
           (mapcat (fn [[dep-alias sha]] ["--pin" (str dep-alias "=" sha)])
            (sort (into {}
                        (keep (fn [{:keys [dep-alias]
@@ -398,15 +381,13 @@
           (shared-files projects repo))))
 
 (defn- late?
-  "Has `repo` a pin behind the heads of `projects`, or commits of its own to deliver?"
+  "Has `repo` a pin, or for a static site a file it copies, behind the heads of `projects`?"
   [printers projects repo]
-  (let [{:keys [base head]} (get projects repo)]
-    (boolean (or (not= base head)
-                 (and (get-in projects [repo :site?]) (late-files? projects repo))
-                 (some (fn [{:keys [sha]
-                             r :repo}]
-                         (not= sha (get-in projects [r :head])))
-                       (pins-of printers projects repo))))))
+  (boolean (or (and (get-in projects [repo :site?]) (late-files? projects repo))
+               (some (fn [{:keys [sha]
+                           r :repo}]
+                       (not= sha (get-in projects [r :head])))
+                     (pins-of printers projects repo)))))
 
 ;; ********************************************************************************
 ;; Watch
@@ -461,7 +442,6 @@
          res {}]
     (cond
       (nil? a) res
-      (#{"--branch" "-b"} a) (recur (rest more) (assoc res :branch (first more)))
       (#{"--check" "-c"} a) (recur more (assoc res :check? true))
       (#{"--except" "-e"} a) (recur (rest more) (update res :except (fnil conj #{}) (first more)))
       (#{"--only" "-o"} a) (recur (rest more) (update res :only (fnil conj #{}) (first more)))
@@ -475,15 +455,12 @@
     :as printers}
    root
    source
-   {:keys [branch except only sequence?]
+   {:keys [except only sequence?]
     :as opts}]
   (let [config (read-config root)
-        repos (filter #(and (some (fn [f] (fs/exists? (fs/path root % f))) ["deps.edn" "bb.edn"])
-                            (or (nil? (:projects config)) (some #{%} (:projects config))))
-                      (local-repos root))
+        repos (sort (:projects config))
         unknown (first (remove (set repos) (concat [source] except only)))
         sites (set (:sites config))
-        absent (remove (set (concat repos except)) (:projects config))
         repos (remove (set except) repos)]
     (cond
       (or unknown (contains? except source) (some (set except) only))
@@ -498,7 +475,11 @@
       :else
       (let [{:keys [projects]
              :as tree}
-            (make-tree printers root config repos source branch)
+            (make-tree printers root config repos)
+            _ (when-not (projects source)
+                (fs/delete-tree (:dir tree))
+                (throw (ex-info (str "`" source "` can't be read on GitHub") {::unread true})))
+            absent (remove projects repos)
             graph (graph-of printers projects)
             names (fn [repos] (str/join ", " (map #(shown projects %) repos)))
             followers (downstream graph source)
@@ -513,9 +494,9 @@
                      :else (conj (set (next-repos graph late)) source))
             order (filter chosen (apply concat plan))
             _ (title "Propagation of" source)
-            ;; told, not failing: a project can be allowed and not cloned on this computer
+            ;; told, not failing: the others can go
             _ (when (seq absent)
-                (errorln "Not cloned here, they keep their pins:" (str/join ", " absent)))
+                (errorln "Not read on GitHub, they keep their pins:" (str/join ", " absent)))
             _ (normalln "Layers:" (str/join " → " (map names plan)))
             _ (normalln "Now:" (names order))
             results
@@ -554,11 +535,14 @@
               "Static sites tried here, not online yet, once agreed `bb prod` in the directory of each: "
               (names to-put-online))))
           (when (empty? left) (normalln "Every project is up to date")))
-        (fs/delete-tree (:dir tree))
+        ;; the copy a project keeps after a failure is a worktree of its clone
+        (if failed?
+          (normalln "The clones are kept in" (uri-str (:dir tree)))
+          (fs/delete-tree (:dir tree)))
         (if (and (not failed?) (or (not-any? :gh pushed) (watch-runs printers pushed))) 0 1)))))
 
 (defn run
-  "`bb propagate <project> [--sequence] [--branch <name>] [--except <project>] [--only <project>] [--check] [--dry-run]`."
+  "`bb propagate <project> [--sequence] [--except <project>] [--only <project>] [--check] [--dry-run]`."
   [{:keys [errorln]
     :as printers}
    cli-args]
@@ -566,8 +550,12 @@
          :as opts}
         (parse-args cli-args)]
     (if (= 1 (count projects))
-      (propagate printers "." (first projects) opts)
+      (try (propagate printers "." (first projects) opts)
+           (catch clojure.lang.ExceptionInfo e
+             (when-not (::unread (ex-data e)) (throw e))
+             (errorln (ex-message e))
+             1))
       (do
         (errorln
-         "Usage: bb propagate <project> [--sequence] [--branch <name>] [--except <project>] [--only <project>] [--check] [--dry-run]")
+         "Usage: bb propagate <project> [--sequence] [--except <project>] [--only <project>] [--check] [--dry-run]")
         2))))

@@ -8,6 +8,7 @@
    [clojure.edn                     :as edn]
    [clojure.string                  :as str]
    [clojure.test                    :refer [deftest is testing]]
+   [tasks.clones                    :as clones]
    [tasks.decisions                 :as sut]
    [tasks.spec-decisions            :as spec-decisions]))
 
@@ -174,9 +175,11 @@ requirements \"R\" scoped-to R {
                     given
                     '(pr-str [(first *command-line-args*) (slurp (second *command-line-args*))])))
     (project! "old" '(do (println "Unknown option: \"--opinions\"") (System/exit 2)))
-    (with-redefs [sut/with-socle (fn [_ f] (f (str root)))]
+    (with-redefs [sut/with-socle (fn [_ _ f] (f (str root)))]
       (testing "REQ-DEC-002, REQ-DEC-005: each project is given its opinions, by its own command"
-        (is (= 0 (sut/apply! printers (str root) (review ["p"]))))
+        (is
+         (= 0
+            (sut/apply! printers (str root) {:dirs {"p" (str (fs/path root "p"))}} (review ["p"]))))
         (let [[option text] (edn/read-string (slurp given))]
           (is (= "--opinions" option))
           (is (= {:rules [["REQ-A-001"
@@ -190,10 +193,14 @@ requirements \"R\" scoped-to R {
                                            :commentaire "non"}]]}
                   :socle (str (fs/canonicalize root))}
                  (edn/read-string text)))))
-      (testing "REQ-DEC-003: one that writes nothing, or is not here, is named and fails"
-        (is (pos? (sut/apply! printers (str root) (review ["p" "old" "none"]))))
+      (testing
+        "REQ-DEC-003: one that writes nothing is named and fails; one that is not here is told"
+        (is (pos? (sut/apply! printers
+                              (str root)
+                              {:dirs (into {} (for [n ["p" "old"]] [n (str (fs/path root n))]))}
+                              (review ["p" "old" "none"]))))
         (is (some #(str/starts-with? % "old - nothing written") @said))
-        (is (some #{"none is not here"} @said))))
+        (is (some #(str/ends-with? % "not written: none") @said))))
     (fs/delete-tree root)))
 
 (deftest own-decisions-test
@@ -240,80 +247,221 @@ requirements \"R\" scoped-to R {
         h #(:h (first (read-spec [%])))
         marked (fn [before now & messages]
                  (for [{:keys [nom titre champs choix en-cours]}
-                       (sut/in-progress (read-spec before) (read-spec now) (str/join messages))
+                       (sut/changes (read-spec before) (read-spec now) (str/join messages))
                        :when en-cours]
                    [nom choix titre (first (str/split (second (last champs)) #" "))]))]
-    (testing "REQ-DEC-008: what is added or changed is to agree on, until it is on that very text"
+    (testing "REQ-DEC-009: what is added or changed is to agree on, until it is on that very text"
       (is (= [["REQ-P-002" true "T" "Ajouté"]] (marked [one] [one two])))
       (is (= [["REQ-P-002" true "T" "Modifié"]] (marked [one two] [one two'])))
       (is (= 1 (count (marked [one] [one (conj two' (h two))]))) "agreed on another text")
       (is (empty? (marked [one] [one (conj two (h two))])))
       (is (empty? (marked [one two] [two one])) "moved"))
-    (testing "REQ-DEC-008: what is removed is shown, until a commit agrees on it"
+    (testing "REQ-DEC-009: what is removed is shown, until a commit agrees on it"
       (let [line #(str "M\n\nRetrait accepté : REQ-P-002 2027-01-01 " % "\n")]
         (is (= [["REQ-P-002" true "À retirer : T" "Retiré"]]
                (marked [one two] [one])
                (marked [one two] [one] (line "0123456789ab"))))
         (is (empty? (marked [one two] [one] (line (h two)))))))
-    (testing "REQ-DEC-008: an agreement on the text removed is not one on its removal"
-      (is (not= (h two) (:h (last (sut/in-progress (read-spec [one two]) (read-spec [one]) ""))))))
-    (testing "REQ-DEC-008: a requirement setting a rule aside is shown too while it is in progress"
-      (is (= [true]
-             (map :choix
-                  (sut/own-decisions {:registry (edn/read-string registry-text)
-                                      :propres (sut/in-progress [] (read-spec [one]) "")})))))))
+    (testing "REQ-DEC-009: an agreement on the text removed is not one on its removal"
+      (is (not= (h two) (:h (last (sut/changes (read-spec [one two]) (read-spec [one]) ""))))))
+    (testing "REQ-DEC-009: only what changes is given, agreed or not, with its former text"
+      (let [changes #(sut/changes (read-spec %1) (read-spec %2) "")
+            [modified :as all] (changes [one two] [one (conj two' (h two'))])]
+        (is (= 1 (count all)))
+        (is (= ["Deux bis." "Deux." true nil]
+               ((juxt :enonce (comp :enonce :avant) :choix :en-cours) modified)))
+        (is (nil? (:avant (first (changes [one] [one two])))))
+        (is (empty? (changes [one two] [(conj one (h one)) two])) "an opinion is no change")))))
 
-(deftest read-project-test
+(defn- git
+  [dir & args]
+  (:out (apply p/shell
+               {:dir (str dir)
+                :out :string
+                :err :string}
+               "git" "-c"
+               "user.name=t" "-c"
+               "user.email=t@t" args)))
+
+(defn- write!
+  [text & path]
+  (let [f (apply fs/path path)]
+    (fs/create-dirs (fs/parent f))
+    (spit (str f) text)))
+
+(defn- commit! [dir message] (git dir "add" "-A") (git dir "commit" "-q" "-m" message))
+
+(deftest read-clone-test
   (let [tmp (fs/create-temp-dir)
         remote (str (fs/path tmp "p.git"))
         dir (str (fs/path tmp "project"))
-        git #(apply p/shell
-                    {:dir dir
-                     :out :string
-                     :err :string}
-                    "git" "-c"
-                    "user.name=t" "-c"
-                    "user.email=t@t" %&)
-        write!
-        (fn [f text] (fs/create-dirs (fs/parent (fs/path dir f))) (spit (str (fs/path dir f)) text))
-        commit! (fn [] (git "add" "-A") (git "commit" "-q" "-m" "m"))
-        facts #(let [{:keys [branch state behind propres]} (sut/read-project dir)]
-                 [branch state behind (map :nom (filter :en-cours propres))])]
-    (try (fs/create-dirs dir)
-         (p/shell "git" "init" "-q" "--bare" remote)
-         (git "init" "-q" "-b" "main")
-         (git "remote" "add" "origin" remote)
-         (testing "REQ-DEC-001: without a registry, it is no project of the socle"
-           (is (nil? (sut/read-project dir))))
-         (write! "specs/socle.edn" registry-text)
-         (write! "specs/p.sysreq" (spec [["REQ-P-001" "Un."]]))
-         (commit!)
-         (git "push" "-q" "origin" "main")
-         (testing "REQ-DEC-008: what is pushed has nothing to agree on, whatever the other files"
-           (write! "code" "x")
-           (is (= ["main" "pousse" 0 []] (facts))))
-         (testing "REQ-DEC-008: read as it is in its directory, not committed, and left as it is"
-           (write! "specs/p.sysreq" (spec [["REQ-P-001" "Un."] ["REQ-P-002" "Deux."]]))
-           (write! "specs/p.domain" "domain")
-           (let [before (:out (git "status" "--porcelain"))]
-             (is (= ["main" "non" 0 ["REQ-P-002"]] (facts)))
-             (is (= before (:out (git "status" "--porcelain")))))
-           (is (contains? (:own (sut/read-project dir)) "REQ-P-002")))
-         (testing "REQ-DEC-008: committed on a branch, then pushed"
-           (git "switch" "-q" "-c" "work")
-           (commit!)
-           (is (= ["work" "commit" 0 ["REQ-P-002"]] (facts)))
-           (git "push" "-q" "origin" "work:main")
-           (is (= ["work" "pousse" 0 []] (facts))))
-         (testing "REQ-DEC-008: an application is compared with la"
-           (write! "specs/p.sysreq" (spec [["REQ-P-001" "Un."]]))
-           (commit!)
-           (git "push" "-q" "origin" "work:la")
-           (is (= ["work" "pousse" 0 []] (facts))))
-         (testing "REQ-DEC-008: one that lacks published commits is told"
-           (git "reset" "-q" "--hard" "HEAD~1")
-           (is (= 1 (nth (facts) 2))))
-         (finally (fs/delete-tree tmp)))))
+        facts #(let [{:keys [branch state behind propres changed]} (sut/read-clone dir
+                                                                                   "origin/main")]
+                 [branch state behind (map :nom propres) changed])]
+    (try
+      (fs/create-dirs dir)
+      (git tmp "init" "-q" "--bare" remote)
+      (git dir "init" "-q" "-b" "main")
+      (git dir "remote" "add" "origin" remote)
+      (testing "REQ-DEC-001: without a registry, it is no project of the socle"
+        (is (nil? (sut/read-clone dir "origin/main"))))
+      (write! registry-text dir "specs/socle.edn")
+      (write! (spec [["REQ-P-001" "Un."]]) dir "specs/p.sysreq")
+      (commit! dir "m")
+      (git dir "push" "-q" "origin" "main")
+      (testing "REQ-DEC-009: what is pushed changes nothing, whatever the other files"
+        (write! "x" dir "code")
+        (is (= ["main" "pousse" 0 [] #{}] (facts))))
+      (testing "REQ-DEC-009: read as it is in its directory, not committed, and left as it is"
+        (write! (spec [["REQ-P-001" "Un."] ["REQ-P-002" "Deux."]]) dir "specs/p.sysreq")
+        (write! (str/replace registry-text ":raison \"r\"" ":raison \"s\"") dir "specs/socle.edn")
+        (let [before (git dir "status" "--porcelain")]
+          (is (= ["main" "non" 0 ["REQ-P-002"] #{"REQ-A-001"}] (facts)))
+          (is (= before (git dir "status" "--porcelain"))))
+        (is (contains? (:own (sut/read-clone dir "origin/main")) "REQ-P-002")))
+      (testing "REQ-DEC-009: committed on a branch, then on its branch of arrival"
+        (git dir "switch" "-q" "-c" "work")
+        (commit! dir "m")
+        (is (= ["work" "commit" 0 ["REQ-P-002"] #{"REQ-A-001"}] (facts)))
+        (git dir "push" "-q" "origin" "work:main")
+        (is (= ["work" "pousse" 0 [] #{}] (facts))))
+      (testing "REQ-DEC-009: one that lacks published commits is told"
+        (git dir "reset" "-q" "--hard" "HEAD~1")
+        (is (= 1 (nth (facts) 2))))
+      (testing "REQ-DEC-008: what is published is read without any file checked out"
+        (git tmp "clone" "-q" "-b" "main" "--no-checkout" remote "published")
+        (let [{:keys [propres own state]} (sut/read-published (str (fs/path tmp "published")))]
+          (is (= ["REQ-P-001" "REQ-P-002"] (map :nom propres) (keys (into (sorted-map) own))))
+          (is (= "pousse" state))))
+      (testing "REQ-DEC-005: an opinion or a date is no change of a registry"
+        (let [registry #(edn/read-string (str/replace registry-text ":le \"2026-01-01\"" %))]
+          (is (empty? (sut/changed-entries (registry ":le \"2026-01-01\"")
+                                           (registry
+                                            ":le \"2027-01-01\" :avis {:verdict :accord}"))))))
+      (finally (fs/delete-tree tmp {:force true})))))
+
+(deftest chantiers-test
+  (let [root (str (fs/canonicalize (fs/create-temp-dir)))
+        hub (fn [repo] (str (fs/path root "hub" (str repo ".git"))))
+        dir (fn [chantier & path] (str (apply fs/path root "chantiers" chantier path)))
+        said (atom [])
+        say (fn [& texts] (swap! said conj (str/join " " texts)) nil)
+        run (fn [chantier & args]
+              (reset! said [])
+              (sut/run (assoc (zipmap [:title :normalln :errorln] (repeat say)) :uri-str str)
+                       root
+                       args
+                       (if chantier
+                         {:chantier chantier
+                          :dir (dir chantier)
+                          :dirs (into {}
+                                      (for [d (fs/list-dir (dir chantier))
+                                            :when (fs/directory? (fs/path d ".git"))]
+                                        [(str (fs/file-name d)) (str d)]))}
+                         {})))
+        written (fn [base f]
+                  (json/parse-string (slurp (str (fs/path base "target" "decisions" f))) true))
+        work (fn [chantier repo target & files]
+               (git root "clone" "-q" "-b" target (hub repo) (dir chantier repo))
+               (git (dir chantier repo) "switch" "-q" "-c" chantier)
+               (doseq [[f text] (partition 2 files)] (write! text (dir chantier repo) f)))
+        requirement (fn [id text] (spec [[id text]]))]
+    (write! (pr-str {:projects ["app"]
+                     :target-branches {"app" "la"}})
+            root
+            "resources/propagate.edn")
+    (doseq [[repo target files] [["app"
+                                  "la"
+                                  {"specs/socle.edn" registry-text
+                                   "specs/p.sysreq" (requirement "REQ-P-001" "Un.")}]
+                                 ["monorepo" "main" {"specs/socle.edn" registry-text}]
+                                 ["auto-socle"
+                                  "main"
+                                  {"specs/socle.edn" "{:adopte []}"
+                                   "socle_a.sysreq" socle}]]
+            :let [seed (str (fs/path root "seed" repo))]]
+      (fs/create-dirs seed)
+      (fs/create-dirs (fs/path root "hub"))
+      (git root "init" "-q" "--bare" "-b" target (hub repo))
+      (git seed "init" "-q" "-b" target)
+      (doseq [[f text] files] (write! text seed f))
+      (commit! seed "m")
+      (git seed "push" "-q" (hub repo) target))
+    (doseq [c ["file" "autre"]] (write! "{}" (dir c) "chantier.edn"))
+    (work "file"
+          "app" "la"
+          "specs/p.sysreq" (requirement "REQ-P-001" "Un de file.")
+          "specs/socle.edn" (str/replace registry-text ":raison \"r\"" ":raison \"s\""))
+    (work "file"
+          "auto-socle" "main"
+          "socle_a.sysreq" (str/replace socle "  REQ-A-002" "  REQ-A-003"))
+    (work "autre" "app" "la" "specs/p.sysreq" (requirement "REQ-P-001" "Un d'autre."))
+    (with-redefs [clones/address hub]
+      (testing
+        "REQ-DEC-008: without a chantier, all that is published, the monorepo included, and nothing of the chantiers"
+        (is (= 0 (run nil)) (str @said))
+        (is (= ["app" "auto-socle" "monorepo"]
+               (sort (map :project (:projets (written root "decisions.json"))))))
+        (is (= ["r" "r"] (map :t (vals (:c (first (:regles (written root "decisions.json"))))))))
+        (is (= ["Un."] (map :enonce (:app (written root "propres.json"))))))
+      (testing
+        "REQ-DEC-009: in a chantier, only what it changes, the rules of the socle and their removals included"
+        (is (= 0 (run "file")) (str @said))
+        (let [{:keys [chantier regles projets]} (written (dir "file") "decisions.json")
+              {:keys [app auto-socle]} (written (dir "file") "propres.json")]
+          (is (= "file" chantier))
+          (is (= #{["app" "non"] ["auto-socle" "non"]}
+                 (set (map (juxt :project (comp :s first :etats)) projets))))
+          (is (= [["REQ-A-001" "s" "r"]]
+                 (map (juxt :id (comp :t :app :c) (comp :t :avant :app :c)) regles)))
+          (is (= [["Un de file." "Un."]] (map (juxt :enonce (comp :enonce :avant)) app)))
+          (is (= ["REQ-A-003" "REQ-A-002"] (map :nom auto-socle)))
+          (is (str/starts-with? (:titre (second auto-socle)) "À retirer"))))
+      (testing "REQ-DEC-010: what another chantier changes too is told, in both"
+        (is (= [["autre"]] (map :aussi (:app (written (dir "file") "propres.json")))))
+        (is (some #(str/includes? % "Changed too in autre: REQ-P-001") @said))
+        (is (= 0 (run "autre")))
+        (is (= [["file"]] (map :aussi (:app (written (dir "autre") "propres.json"))))))
+      (testing "REQ-DEC-002: the opinions are written in the clones of the chantier only"
+        (let [id (fn [c p n] (nth (p (written (dir c) "propres.json")) n))
+              review (fn [v p {:keys [id h f]}]
+                       {:id id
+                        :data {:v v
+                               :le "2027-01-02"
+                               :lu {p h}
+                               :d {:p p
+                                   :f f
+                                   :id id}}})
+              given (str (fs/path root "given.edn"))
+              task {:tasks {'socle (list 'spit given '(slurp (second *command-line-args*)))}}
+              apply! (fn [& reviews]
+                       (fs/delete-if-exists given)
+                       (write! (json/generate-string reviews) (dir "file") "avis.json")
+                       [(run "file" "--apply" "avis.json")
+                        (when (fs/exists? given) (edn/read-string (slurp given)))])]
+          (write! (pr-str task) (dir "file" "app") "bb.edn")
+          (let [mine (id "file" :app 0)
+                [code opinions] (apply! (review "accord" "app" mine))]
+            (is (= 0 code))
+            (is (= {"specs/p.sysreq" [[(:id mine)
+                                       {:verdict :accord
+                                        :le "2027-01-02"
+                                        :lu (:h mine)
+                                        :commentaire nil}]]}
+                   (:specs opinions))))
+          (is (= [0 nil]
+                 (apply! (review "accord" "app" (id "autre" :app 0))
+                         (review "accord" "absent" (id "file" :app 0)))))
+          (is (some #(str/includes? % "left to it: autre") @said))
+          (is (some #(str/includes? % "not written: absent") @said))
+          (testing "REQ-DEC-009: a removal agreed is for the message of a commit"
+            (let [removed (id "file" :auto-socle 1)]
+              (is (= [0 nil] (apply! (review "accord" "auto-socle" removed))))
+              (is (some #(re-matches #"Retrait accepté : REQ-A-002 2027-01-02 [0-9a-f]{12}" %)
+                        @said))))))
+      (testing "REQ-DEC-002: outside a chantier, there is no clone to write in"
+        (is (= 1 (run nil "--apply" "f")))))
+    (fs/delete-tree root {:force true})))
 
 (deftest parse-args-test
   (testing "REQ-DEC-002: the two uses of the command"

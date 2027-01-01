@@ -114,6 +114,7 @@ product "monorepo" {
     predicts "Projets alignés"
   }
 
+  // avis : accord 2027-01-01 0debb84ea887
   feature FEAT-001 "État des projets" {
     summary "Lister les projets, et dire pour l'un d'eux et ses dépendances ce qui n'est ni commité ni aligné"
     persona "Mainteneur des projets Hephaistox"
@@ -127,11 +128,13 @@ product "monorepo" {
               afin de savoir si je peux pousser." {
         acceptance-criteria {
           AC-001-01 "Les dépôts disponibles sont listés"
-          AC-001-02 "Les modifications non commitées, les épinglages en retard et les dépendances locales sont signalés, pour le projet et ses dépendances"
+          AC-001-02 "Dans un chantier, les modifications non commitées, les épinglages en retard et les dépendances locales sont signalés, pour chaque projet et ses dépendances"
           AC-001-03 "Un projet inconnu est signalé, avec la liste de ceux qui existent"
           AC-001-04 "Pour tous les projets d'un coup : ce qui reste à livrer, ce qui est sur la, ce qui est en production"
           AC-001-05 "Pour tous les projets d'un coup : les issues démarrées, et celles traitées mais pas livrées, se voient dans les projets GitHub"
           AC-001-06 "Toutes les issues ouvertes sont dans un seul projet GitHub ; son champ « Projet » dit de quel travail chacune relève, « À trier » tant que personne ne l'a rangée"
+          AC-001-07 "L'avancement nomme les chantiers dont chaque projet fait partie"
+          AC-001-08 "Aucune commande ne demande un clone à la racine : hors d'un chantier, un projet se lit sur GitHub"
         }
       }
     }
@@ -147,6 +150,7 @@ product "monorepo" {
     addresses "Essayer une modification chez ses consommateurs"
   }
 
+  // avis : accord 2027-01-01 ab15205c2223
   feature FEAT-003 "Propagation d'une modification" {
     summary "Pousser un projet, puis ré-épingler, commiter et pousser chaque projet qui en dépend, dans l'ordre"
     persona "Mainteneur des projets Hephaistox"
@@ -176,7 +180,6 @@ product "monorepo" {
         acceptance-criteria {
           AC-006-01 "Un projet peut être testé avant d'être poussé"
           AC-006-02 "Un projet en échec garde ses épinglages, et ceux qui en dépendent sont laissés de côté"
-          AC-006-03 "L'adaptation d'un consommateur, sur une branche du même nom que la modification, est livrée avec elle"
         }
       }
       US-007 "En tant que mainteneur, je veux voir l'effet d'une propagation avant et après,
@@ -191,7 +194,7 @@ product "monorepo" {
     }
   }
 
-  // avis : accord 2027-01-01 62b79e56f68d
+  // avis : accord 2027-01-01 3e78d761582d
   feature FEAT-004 "Relecture des décisions" {
     summary "Réunir chaque décision du socle avec son application dans tous les projets, et garder dans les specs l'avis donné sur chacune"
     persona "Mainteneur des projets Hephaistox"
@@ -208,16 +211,19 @@ product "monorepo" {
           AC-008-03 "Une décision modifiée depuis l'avis est à relire"
           AC-008-04 "Les décisions propres à un projet se relisent à part, projet par projet"
           AC-008-05 "Les choix se relisent sans ce qui décrit seulement le projet"
-          AC-008-07 "La relecture montre chaque projet tel qu'il est dans son dossier, commité ou non, avec sa branche et son état"
+          AC-008-08 "Un chantier se relit à part : seulement ce que ses branches changent"
+          AC-008-09 "Un même élément changé dans deux chantiers est signalé"
+          AC-008-07 "Dans un chantier, la relecture montre chaque projet tel qu'il est, commité ou non, avec sa branche et son état ; sans chantier, ce qui est publié"
         }
       }
     }
   }
 
+  // avis : accord 2027-01-01 495f3daa1218
   feature FEAT-005 "Chantier" {
-    summary "Développer plusieurs projets ensemble sur leurs clones locaux, et y lancer une tâche d'un coup"
+    summary "Développer plusieurs projets ensemble, chaque chantier dans son dossier, avec ses clones et sa branche, et y lancer une tâche d'un coup"
     persona "Mainteneur des projets Hephaistox"
-    value-proposition "Une seule publication, quand tout marche ensemble, au lieu d'une propagation par retouche"
+    value-proposition "Une seule publication, quand tout marche ensemble, au lieu d'une propagation par retouche ; plusieurs chantiers avancent en même temps sans se gêner"
     priority must
     status in-progress
     addresses "Essayer une modification chez ses consommateurs"
@@ -225,6 +231,16 @@ product "monorepo" {
       "Publier une version — une bibliothèque ou un outil se publie par bb prod, depuis son dossier"
     }
     stories {
+      US-011 "En tant que mainteneur, je veux un dossier par chantier, avec ses propres clones,
+              afin que plusieurs Claude travaillent sur les mêmes projets sans conflit." {
+        acceptance-criteria {
+          AC-009-11 "Un chantier se crée en une commande, avec ses projets clonés sur sa branche, et on peut lui en ajouter"
+          AC-009-12 "Un même projet peut être dans deux chantiers, chacun sur sa branche"
+          AC-009-13 "Une commande dit quels projets chaque chantier concerne et où ils en sont"
+          AC-009-14 "Un projet présent dans deux chantiers est signalé"
+          AC-009-15 "Depuis le dossier d'un chantier, les commandes portent sur lui, sans le nommer"
+        }
+      }
       US-009 "En tant que mainteneur, je veux lancer une tâche dans tous les projets d'un chantier,
               afin de savoir si tout marche ensemble avant de publier." {
         acceptance-criteria {
@@ -239,9 +255,9 @@ product "monorepo" {
         acceptance-criteria {
           AC-009-05 "Ce qui part est affiché, et rien ne part sans accord ; chaque projet se livre ensuite par son bb la, dès que ceux dont il dépend ont poussé leur commit"
           AC-009-06 "Un échec ne retient que ceux qui en dépendent"
-          AC-009-07 "Le bilan nomme chaque projet, et le chantier est fermé quand tout est livré"
+          AC-009-07 "Le bilan nomme chaque projet, et le chantier ne se ferme, à la demande, que s'il n'y reste aucun travail"
           AC-009-09 "Un clone resté sur une autre branche que celle du chantier est signalé, et ne peut pas être livré"
-          AC-009-10 "La racine est essayée et livrée avec les projets, en dernier"
+          AC-009-10 "Le monorepo se modifie dans un chantier, comme un projet, et s'y livre en dernier"
           AC-009-08 "Les applications et les sites essayés vont en production en une commande, après affichage et accord"
         }
       }

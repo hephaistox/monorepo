@@ -11,7 +11,7 @@
       :task (do (shell "bb format") (shell "bb lint") (shell "bb test"))}
   chantier
   {:doc
-   "Run a task in every project of the chantier, on the local clones: bb chantier test, la or prod (--go)"
+   "Open a chantier (open, add), list them (list), close one (close), or run a task in the projects of one: status, test, decisions, la or prod (--go) <name>"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.chantier :as tc]]
    :task (System/exit (tc/run level1-header "." *command-line-args*))}
   copy
@@ -21,7 +21,7 @@
    :task (ts/copy! ".")}
   decisions
   {:doc
-   "Write how each project applies the socle, to review it; --apply <file> gives the opinions back"
+   "Write how each project applies the socle, as published, to review it; in a chantier, what it changes"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.decisions :as td]]
    :task (System/exit (td/run level1-header "." *command-line-args*))}
   delivery-check
@@ -91,7 +91,7 @@
   progress {:doc "Follow each project on its way to production, until Ctrl-C; --once prints it once"
             :requires [[auto-build.echo :refer [level1-header]] [tasks.progress :as tp]]
             :task (System/exit (apply tp/run level1-header "." *command-line-args*))}
-  projects {:doc "List existing projects that are git repo"
+  projects {:doc "List the projects, the socle and the monorepo included"
             :requires [[tasks.projects :as tp] [auto-build.echo :refer [level1-header]]]
             :task (tp/print-repos level1-header)}
   propagate
@@ -110,34 +110,39 @@
    :requires [[auto-build.tasks.socle-registry :as socle-registry]
               [auto-build.echo :refer [level1-header]]]
    :task (System/exit (or (socle-registry/pending level1-header "." (current-task)) 0))}
-  status
-  {:doc
-   "Show status of monorepo target project: list non commited modifications and non aligned deps references"
-   :requires [[auto-build.echo :refer [level1-header]] [tasks.status :as ts]]
-   :task (ts/run level1-header *command-line-args*)}
   test {:doc "Test the monorepo tasks"
         :extra-paths ["test/unit"]
         :requires [[clojure.test :as t]
                    [tasks.chain-test]
+                   [tasks.chantier-close-test]
+                   [tasks.chantier-list-test]
+                   [tasks.chantier-open-test]
                    [tasks.chantier-test]
+                   [tasks.clones-test]
                    [tasks.decisions-test]
                    [tasks.delivery-test]
                    [tasks.docs-test]
                    [tasks.issues-test]
                    [tasks.la-test]
                    [tasks.progress-test]
+                   [tasks.projects-test]
                    [tasks.propagate-test]
                    [tasks.shared-test]
                    [tasks.spec-decisions-test]
                    [tasks.status-test]]
         :task (let [{:keys [fail error]} (t/run-tests 'tasks.chain-test
+                                                      'tasks.chantier-close-test
+                                                      'tasks.chantier-list-test
+                                                      'tasks.chantier-open-test
                                                       'tasks.chantier-test
+                                                      'tasks.clones-test
                                                       'tasks.decisions-test
                                                       'tasks.delivery-test
                                                       'tasks.docs-test
                                                       'tasks.issues-test
                                                       'tasks.la-test
                                                       'tasks.progress-test
+                                                      'tasks.projects-test
                                                       'tasks.propagate-test
                                                       'tasks.shared-test
                                                       'tasks.spec-decisions-test

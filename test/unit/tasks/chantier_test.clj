@@ -1,5 +1,5 @@
 (ns tasks.chantier-test
-  "`bb chantier` on a temporary monorepo, its projects having tasks that only print."
+  "`bb chantier` on a temporary monorepo, its projects, in the chantier `file`, having tasks that only print."
   (:require
    [auto-build.echo.base :as echo]
    [babashka.fs          :as fs]
@@ -12,13 +12,13 @@
 (defn- lib [n] (symbol "com.github.hephaistox" n))
 
 (defn- monorepo
-  "A monorepo where `app` depends on `auto_core`, and `site` has no task `hello`; `app` fails when `app-fails?`. The task
+  "A monorepo with a chantier where `app` depends on `auto_core`, and `site` has no task `hello`; `app` fails when `app-fails?`. The task
   writes in `ran` its project, the auto-build it loads, `pinned` or `local`, and its first argument."
   [app-fails? content]
   (let
     [root (str (fs/canonicalize (fs/create-temp-dir)))
      write (fn [text & path]
-             (let [f (apply fs/path root path)]
+             (let [f (apply fs/path root "chantiers" "file" path)]
                (fs/create-dirs (fs/parent f))
                (spit (str f) text)))
      told
@@ -38,7 +38,7 @@
     (project "auto_build" {} "")
     (write "local" "auto_build" "src" "which")
     (project "site" {} "")
-    (when content (spit (str (fs/path root "chantier.edn")) (pr-str content)))
+    (when content (write (pr-str content) "chantier.edn"))
     root))
 
 (def content
@@ -48,8 +48,8 @@
               (lib "site") "site"}})
 
 (defn- run
-  "`{:code :printed :ran}` of `bb chantier` with `args` in `root`."
-  [root & args]
+  "`{:code :printed :ran}` of `bb chantier` with `task` on the chantier `file` of `root`, and `args`."
+  [root & [task & args]]
   (let [printed (atom [])
         print! (fn [& texts] (swap! printed conj (str/join " " texts)) nil)
         code (sut/run {:title print!
@@ -58,8 +58,8 @@
                        :errorln print!
                        :uri-str echo/uri-str}
                       root
-                      args)
-        ran (fs/path root "ran")]
+                      (when task (into [task "file"] args)))
+        ran (fs/path root "chantiers" "file" "ran")]
     {:code code
      :printed (str/join "\n" @printed)
      :ran (if (fs/exists? ran) (str/split-lines (slurp (str ran))) [])}))
@@ -77,7 +77,7 @@
            (:ran (run (monorepo false (update content :projects dissoc (lib "auto-build")))
                       "hello")))))
   (testing "REQ-CHA-001: a project alone on demand, and a failure told at the end"
-    (let [{:keys [code printed ran]} (run (monorepo true content) "--only" "app" "hello")]
+    (let [{:keys [code printed ran]} (run (monorepo true content) "hello" "--only" "app")]
       (is (= 1 code))
       (is (= 1 (count ran)))
       (is (str/includes? printed "Failed: app")))))
@@ -85,17 +85,22 @@
 (deftest refused-test
   (testing "REQ-CHA-003: nothing runs without a chantier, a task or a known project, nor to publish"
     (doseq [[code message content args]
-            [[1 "No `chantier.edn`" nil ["hello"]]
+            [[1 "No chantier `file`, none is open" nil ["hello"]]
              [2 "Which task?" content []]
-             [2 "Not in the chantier: agora" content ["--only" "agora" "hello"]]
+             [2 "Not in the chantier: agora" content ["hello" "--only" "agora"]]
              [2 "publishes a version" content ["deploy"]]
-             [2 "bb chantier la --go" content ["propagate"]]
+             [2 "bb chantier la" content ["propagate"]]
              [2 "--go" content ["prod" "1.0.0"]]
              [2 "--go" content ["la" "-m" "M"]]]
             :let [res (apply run (monorepo false content) args)]]
       (is (= code (:code res)))
       (is (str/includes? (:printed res) message))
-      (is (empty? (:ran res))))))
+      (is (empty? (:ran res)))))
+  (testing "REQ-CHA-003: an unknown chantier is told, with those open"
+    (let [printed (atom [])
+          root (monorepo false content)]
+      (is (= 1 (sut/run {:errorln #(swap! printed conj (str/join " " %&))} root ["hello" "fil"])))
+      (is (= ["No chantier `fil`, those open are: file"] @printed)))))
 
 (defn- git
   [dir & args]
@@ -115,22 +120,20 @@
   [{:keys [old? failing slow endless? site? branch]}]
   (let
     [root (str (fs/canonicalize (fs/create-temp-dir)))
-     ;; the clones are in the monorepo, ignored by it
+     chantier (fs/path root "chantiers" "file")
      project
      (fn [n deps la?]
        (let
-         [root? (= "monorepo" n)
-          dir (if root? root (str (fs/path root n)))
+         [dir (str (fs/path chantier n))
           remote (str (fs/path root "remotes" n))
           told
           (fn [task fails?]
             (list 'let
                   '[[args [_ file]] (split-with (complement #{"--pushed"}) *command-line-args*)]
                   (list 'spit
-                        (if root? "ran" "../ran")
+                        "../ran"
                         (list 'str (str task " " n " ") '(clojure.string/join " " args) "\n")
-                        :append
-                        true)
+                        :append true)
                   (when-not (and fails? (not= n slow))
                     (list 'when 'file (list 'spit 'file (str n "-sha"))))
                   (when (= n slow)
@@ -174,14 +177,13 @@
     (when site? (project "site" ["auto-core"] true))
     (fs/create-dirs (fs/path root "resources"))
     (spit (str (fs/path root "resources" "propagate.edn")) (pr-str {:sites ["site"]}))
-    (spit (str (fs/path root ".gitignore")) "/*\n!/bb.edn\n!/new.txt\n")
     (project "monorepo" [] true)
-    (spit (str (fs/path root "chantier.edn"))
+    (spit (str (fs/path chantier "chantier.edn"))
           (pr-str {:branch branch
                    :projects (cond-> {(lib "app") "app"
                                       (lib "auto-core") "auto_core"
                                       (lib "other") "other"
-                                      (lib "socle") "socle"}
+                                      (lib "monorepo") "monorepo"}
                                old? (assoc (lib "old") "old")
                                site? (assoc (lib "site") "site"))
                    :socle "socle"}))
@@ -200,7 +202,7 @@
   [{:keys [ran]}]
   (keep #(second (re-find #"^la (\S+)" %)) ran))
 
-(def ^:private open? #(fs/exists? (fs/path % "chantier.edn")))
+(defn- clone-of [root n] (str (fs/path root "chantiers" "file" n)))
 
 (deftest la-test
   (testing "REQ-CHA-004: what would be delivered is told, nothing runs before the agreement"
@@ -212,10 +214,9 @@
       (is (str/includes? printed "Work of site"))
       (is (str/includes? printed "Work of monorepo"))
       (is (not (str/includes? printed "Not delivered")))
-      (is (str/includes? printed "bb chantier la --go"))
-      (is (open? root))))
+      (is (str/includes? printed "bb chantier la file --go"))))
   (testing
-    "REQ-CHA-005, REQ-CHA-006: the socle, then each as soon as those it depends on are pushed, by its own `bb la` on their commits, the monorepo the last; the chantier closed"
+    "REQ-CHA-005: the socle, then each as soon as those it depends on are pushed, by its own `bb la` on their commits, the monorepo the last"
     (let [root (delivering-monorepo {:site? true})
           {:keys [code printed ran fetched]
            :as res}
@@ -225,44 +226,74 @@
       (is (= ["socle" "auto_core"] (take 2 (delivered res))))
       (is (= #{"app" "other" "site"} (set (take 3 (drop 2 (delivered res))))))
       (is (= "la monorepo --keep --pins" (last ran)) "it delivers them before itself")
-      (is (str/includes? printed "once agreed `bb chantier prod`: site"))
+      (is (str/includes? printed "once agreed `bb chantier prod file`: site"))
       (is (some #{"la socle --keep"} ran) "the socle keeps its pins")
       (is (some #{(str "la app --keep --pins --pin " (lib "auto-core") "=auto_core-sha")} ran))
       (is (= ["auto-core"] fetched) "the one others pin, before they do")
-      (is (not (open? root)))
-      (is (fs/exists? (fs/path root "chantier.closed.edn")))))
+      (is (str/includes? printed "All is delivered"))))
   (testing "REQ-CHA-005: a project leaves while GitHub checks the one it depends on"
     ;; `bb` gives the monorepo as `.`, a relative path
     (let [root (str (fs/relativize (fs/cwd) (delivering-monorepo {:slow "auto_core"})))]
       (is (= 0 (:code (la root "la" "--go"))) "auto_core only ends once app has started")))
   (testing "REQ-CHA-005: a socle without a commit is not delivered"
     (let [root (delivering-monorepo {})]
-      (git (str (fs/path root "socle")) "push" "-q" "origin" "main")
+      (git (clone-of root "socle") "push" "-q" "origin" "main")
       (is (= #{"auto_core" "app" "other" "monorepo"} (set (delivered (la root "la" "--go"))))))))
 
 (deftest la-root-test
   (testing "REQ-CHA-009: a change of the monorepo not committed holds the delivery back"
     (let [root (delivering-monorepo {})]
-      (spit (str (fs/path root "new.txt")) "")
+      (spit (str (fs/path (clone-of root "monorepo") "new.txt")) "")
       (let [{:keys [code printed ran]} (la root "la" "--go")]
         (is (= 1 code))
         (is (empty? ran))
         (is (str/includes? printed "Changes not committed, nothing is delivered: monorepo")))))
-  (testing "REQ-CHA-009: the chantier stays open until the monorepo is delivered, that can be alone"
+  (testing "REQ-CHA-009: the monorepo can fail, or be delivered, alone"
     (let [root (delivering-monorepo {:failing "monorepo"})
           {:keys [code printed]} (la root "la" "--go")]
       (is (= 1 code))
-      (is (str/includes? printed "Failed: monorepo"))
-      (is (open? root)))
-    (is (= ["monorepo"] (delivered (la (delivering-monorepo {}) "--only" "monorepo" "la" "--go")))))
-  (testing "REQ-CHA-009: its tests are among those of the chantier, no other of its tasks is"
-    (let [root (delivering-monorepo {})]
-      (is (= "test monorepo " (str (last (:ran (run root "test"))))))
-      (is (= 2 (:code (run root "--only" "monorepo" "bp")))))))
+      (is (str/includes? printed "Failed: monorepo")))
+    (is (= ["monorepo"] (delivered (la (delivering-monorepo {}) "la" "--only" "monorepo" "--go")))))
+  (testing
+    "REQ-CHA-009: its tasks are run as those of a project, the last, and only when it is in the chantier"
+    (is (= "test monorepo " (str (last (:ran (run (delivering-monorepo {}) "test"))))))
+    (is (not-any? #(str/includes? % "monorepo") (:ran (run (monorepo false content) "hello"))))))
+
+(deftest update-root-test
+  (testing "REQ-CHA-009: the root is moved to the commit delivered, unless it is elsewhere"
+    (let [tmp (str (fs/create-temp-dir))
+          at (fn [d] (str (fs/path tmp d)))
+          head #(str/trim (:out (git (at %) "rev-parse" "HEAD")))
+          deliver! (fn [message]
+                     (git (at "work")
+                          "-c"
+                          "user.name=t" "-c"
+                          "user.email=t@t" "commit"
+                          "-q" "--allow-empty"
+                          "-m" message)
+                     (git (at "work") "push" "-q" "origin" "HEAD:main"))
+          told (atom [])
+          update! #(sut/update-root! {:normalln (fn [& _])
+                                      :errorln (fn [& texts] (swap! told conj (first texts)))}
+                                     (at "root"))]
+      (git tmp "init" "-q" "--bare" "-b" "main" "hub")
+      (git tmp "clone" "-q" "hub" "work")
+      (deliver! "first")
+      (git tmp "clone" "-q" "hub" "root")
+      (deliver! "second")
+      (update!)
+      (is (= (head "work") (head "root")))
+      (is (empty? @told))
+      (git (at "root") "switch" "-q" "-c" "other")
+      (deliver! "third")
+      (update!)
+      (is (not= (head "work") (head "root")))
+      (is (str/includes? (first @told) "not on `main`"))
+      (fs/delete-tree tmp))))
 
 (deftest branch-test
   (let [names ["app" "auto_core" "other" "socle"]
-        dir-of (fn [root n] (if (= "monorepo" n) root (str (fs/path root n))))
+        dir-of clone-of
         switch! (fn [root branch names]
                   (doseq [n names] (git (dir-of root n) "switch" "-q" "-c" branch)))]
     (testing
@@ -273,12 +304,12 @@
           (is (= 0 code) "the task runs all the same")
           (is (str/includes? printed "other - on `demo`, not on `main`"))
           (is (not (str/includes? printed "app - "))))
-        (fs/delete (fs/path root "ran"))
+        (fs/delete (clone-of root "ran"))
         (let [{:keys [code printed ran]} (la root "la" "--go")]
           (is (= 1 code))
           (is (empty? ran))
           (is (str/includes? printed "nothing is delivered")))
-        (is (= 0 (:code (la root "--only" "auto_core" "la" "--go")))
+        (is (= 0 (:code (la root "la" "--only" "auto_core" "--go")))
             "the others are not held back")))
     (testing "REQ-CHA-008: all on the branch of the chantier, it is delivered"
       (let [root (delivering-monorepo {:branch "menu"})]
@@ -303,16 +334,14 @@
         (is (str/includes? (:printed (la root "la")) "app - on no branch"))))))
 
 (deftest la-stopped-test
-  (testing
-    "REQ-CHA-005: those depending on a failure are not delivered, the others are, the chantier stays open"
+  (testing "REQ-CHA-005: those depending on a failure are not delivered, the others are"
     (let [root (delivering-monorepo {:failing "auto_core"})
           {:keys [code printed]
            :as res}
           (la root "la" "--go")]
       (is (= 1 code))
       (is (= ["socle" "auto_core" "monorepo"] (delivered res)))
-      (is (str/includes? printed "Not delivered, one they depend on failed: app, other"))
-      (is (open? root))))
+      (is (str/includes? printed "Not delivered, one they depend on failed: app, other"))))
   (testing "REQ-CHA-005: a project already leaving is stopped when one it depends on fails"
     (let [{:keys [code printed]} (la (delivering-monorepo {:failing "auto_core"
                                                            :slow "auto_core"
@@ -322,13 +351,12 @@
       (is (= 1 code))
       (is (str/includes? printed "app - stopped, one it depends on failed"))
       (is (str/includes? printed "Failed: auto_core"))))
-  (testing "REQ-CHA-005, REQ-CHA-006: a static site that fails keeps the chantier open"
+  (testing "REQ-CHA-005: a static site that fails is told"
     (let [root (delivering-monorepo {:site? true
                                      :failing "site"})
           {:keys [code printed]} (la root "la" "--go")]
       (is (= 1 code))
-      (is (str/includes? printed "Failed: site"))
-      (is (open? root))))
+      (is (str/includes? printed "Failed: site"))))
   (testing "REQ-CHA-005: a project without `la` holds back those depending on it only"
     (let [root (delivering-monorepo {:old? true})
           {:keys [code printed]
@@ -336,30 +364,28 @@
           (la root "la" "--go")]
       (is (= 0 code))
       (is (= ["socle" "auto_core" "other" "monorepo"] (delivered res)))
-      (is (str/includes? printed "Not delivered: app - waits for old"))
-      (is (open? root))))
+      (is (str/includes? printed "Not delivered: app - waits for old"))))
   (testing "REQ-CHA-004: nothing is delivered with a change not committed"
     (let [root (delivering-monorepo {})]
-      (spit (str (fs/path root "app" "new.txt")) "")
+      (spit (str (fs/path (clone-of root "app") "new.txt")) "")
       (let [{:keys [code printed ran]} (la root "la" "--go")]
         (is (= 1 code))
         (is (empty? ran))
         (is (str/includes? printed "Changes not committed, nothing is delivered: app")))))
-  (testing "REQ-CHA-006: some projects only, the chantier stays open"
+  (testing "REQ-CHA-005: some projects only"
     (let [root (delivering-monorepo {})
-          res (la root "--only" "auto_core" "la" "--go")]
+          res (la root "la" "--only" "auto_core" "--go")]
       (is (= 0 (:code res)))
-      (is (= ["auto_core"] (delivered res)))
-      (is (open? root)))))
+      (is (= ["auto_core"] (delivered res))))))
 
 (defn- tried-monorepo
   "A monorepo where the application `app` has a commit on `la`, the static site `site` too, and the
   application `same` nothing new; `lib` is a library. The task `prod` writes in `ran` its project, and fails in
   `failing`."
-  [failing chantier-file]
+  [failing]
   (let [root (str (fs/canonicalize (fs/create-temp-dir)))]
     (doseq [n ["app" "lib" "same" "site"]
-            :let [dir (str (fs/path root n))
+            :let [dir (clone-of root n)
                   remote (str (fs/path root "remotes" n))]]
       (run! fs/create-dirs [dir remote])
       (git remote "init" "-q" "--bare" "-b" "main")
@@ -383,29 +409,27 @@
                    :target-branches {"app" "la"
                                      "same" "la"
                                      "site" "la"}}))
-    (spit (str (fs/path root chantier-file))
+    (spit (clone-of root "chantier.edn")
           (pr-str {:projects (into {} (map (juxt lib identity)) ["app" "lib" "same" "site"])}))
     root))
 
 (deftest prod-test
   (testing "REQ-CHA-007: what production would get is told, nothing runs before the agreement"
-    (let [{:keys [code printed ran]} (run (tried-monorepo nil "chantier.edn") "prod")]
+    (let [{:keys [code printed ran]} (run (tried-monorepo nil) "prod")]
       (is (= 0 code))
       (is (empty? ran))
       (is (str/includes? printed "Work of app"))
       (is (str/includes? printed "Work of site"))
       (is (str/includes? printed "in the directory of each: lib"))
-      (is (str/includes? printed "bb chantier prod --go"))))
-  (testing "REQ-CHA-007: once agreed, each by its own `bb prod`, the chantier closed or not"
-    (doseq [file ["chantier.edn" "chantier.closed.edn"]
-            :let [{:keys [code ran]} (run (tried-monorepo nil file) "prod" "--go")]]
+      (is (str/includes? printed "bb chantier prod file --go"))))
+  (testing "REQ-CHA-007: once agreed, each by its own `bb prod`"
+    (let [{:keys [code ran]} (run (tried-monorepo nil) "prod" "--go")]
       (is (= 0 code))
       (is (= #{"prod app" "prod site"} (set ran)) "neither the library, nor what has nothing new")))
   (testing "REQ-CHA-007: only the projects named, a deployment to resume included"
-    (is (= ["prod same"]
-           (:ran (run (tried-monorepo nil "chantier.edn") "--only" "same" "prod" "--go")))))
+    (is (= ["prod same"] (:ran (run (tried-monorepo nil) "prod" "--only" "same" "--go")))))
   (testing "REQ-CHA-007: a failure does not stop the others, and is told"
-    (let [{:keys [code printed ran]} (run (tried-monorepo "app" "chantier.edn") "prod" "--go")]
+    (let [{:keys [code printed ran]} (run (tried-monorepo "app") "prod" "--go")]
       (is (= 1 code))
       (is (= 2 (count ran)))
       (is (str/includes? printed "In production: site"))

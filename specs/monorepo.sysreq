@@ -1,6 +1,6 @@
 // monorepo — Exigences système
 // Le système nommé dans les énoncés est « le monorepo » : les tâches bb de la racine (bb.edn, src).
-// Un « projet » est un dépôt git voisin ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
+// Un « projet » est un dépôt listé dans resources/propagate.edn, ou le socle ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
 // projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
 // Une exigence est vérifiée par un test de test/unit, ou sa justification dit « Sans test automatisé ».
 // Contextes : État des projets (VUE), Propagation (PPG), Outillage (OTL), Livraison (LVR),
@@ -10,25 +10,31 @@
 requirements "État des projets" scoped-to EtatDesProjets {
   prd-source "monorepo.prd"
 
+  // avis : accord 2027-01-01 84776e91befd
   REQ-VUE-001 "Liste des projets" : event-driven
-    source "AC-001-01"
-    :: "Le nom d'un projet est celui de son dossier, attendu par toutes les tâches. Sans test automatisé"
-    "Quand on demande les projets, le monorepo doit afficher le nom de chaque dépôt git voisin."
+    source "AC-001-01 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "C'étaient les dépôts clonés à côté : un projet pas cloné n'existait pas. Le nom est celui de son dossier dans un
+        chantier, attendu par toutes les tâches"
+    "Quand on demande les projets, le monorepo doit afficher le nom de chaque projet listé dans
+     resources/propagate.edn, celui du socle et le sien."
     priority should
 
-  REQ-VUE-002 "État d'un projet et de ses dépendances" : event-driven
-    source "AC-001-02"
-    :: "Un projet propre peut dépendre d'un autre qui ne l'est pas : on parcourt tout ce dont il dépend, sous-projets
-        compris. Sans test automatisé"
-    "Quand on demande l'état d'un projet, le monorepo doit signaler, pour lui et pour chacune de ses dépendances
-     directes et indirectes, les modifications non commitées, les épinglages différents du commit local et les
-     dépendances prises en local."
+  // avis : accord 2027-01-01 a9d7dd3ae490
+  REQ-VUE-002 "État des projets d'un chantier" : event-driven
+    depends-on REQ-CHA-010
+    source "AC-001-02 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Il comparait les clones de la racine, qui n'existent plus (REQ-VUE-008). La liste des chantiers en donne une vue
+        d'ensemble (REQ-CHA-012), l'état en dit le détail. Un projet propre peut dépendre d'un autre qui ne l'est pas : on
+        parcourt tout ce dont il dépend dans le chantier, sous-projets compris"
+    "Quand on demande l'état d'un chantier, le monorepo doit signaler, pour chacun de ses projets, les modifications non
+     commitées, les épinglages différents du commit de la dépendance dans le chantier et les dépendances prises en local."
     priority must
 
+  // avis : accord 2027-01-01 f7c6b356dd82
   REQ-VUE-003 "Projet inconnu" : unwanted
-    source "AC-001-03"
+    source "AC-001-03 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
     :: "Une faute de frappe ne doit rien modifier, et la réponse doit permettre de la corriger"
-    "Si le projet demandé à une tâche n'est pas un dépôt voisin, alors le monorepo doit le dire et lister les projets
+    "Si le projet demandé à une tâche n'est pas dans la liste (REQ-VUE-001), alors le monorepo doit le dire et lister les projets
      disponibles, sans rien modifier."
     priority must
 
@@ -59,13 +65,14 @@ requirements "État des projets" scoped-to EtatDesProjets {
      pour tous : faite, et à quelle heure, en cours, en échec, ou le nombre de commits qu'elle attend, sans rien modifier ni écrire dans un fichier."
     priority should
 
+  // avis : accord 2027-01-01 f2429c316e75
   REQ-VUE-005 "Issues du travail local visibles sur GitHub" : event-driven
-    source "AC-001-05 ; auto-build#116 ; décision d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:run"
+    source "AC-001-05 ; auto-build#116, monorepo#44 ; décision d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:run"
     :: "bb la le fait pour ce qu'il livre (auto-build:REQ-SHP-024). Dans un chantier, le travail reste des heures ou des
         jours sur le poste : les issues traitées n'y étaient visibles nulle part. Une branche liée à une issue sur GitHub la
         démarre aussi. Une issue fermée depuis GitHub, ou par une mise en production depuis la vigie, perd son label ici"
-    "Quand on le demande, le monorepo doit donner, dans chaque projet cloné et dans lui-même, le label et le statut « en
-     cours » aux issues que citent, entre parenthèses dans leur titre, les commits pas encore livrés ou auxquelles une branche est liée, « livraison en cours » à
+    "Quand on le demande, le monorepo doit donner, dans chaque projet et dans lui-même, le label et le statut « en
+     cours » aux issues que citent, entre parenthèses dans leur titre, les commits pas encore livrés de ses chantiers ou du sien, ou auxquelles une branche est liée, « livraison en cours » à
      celles que ces commits terminent, et retirer ces labels des issues fermées."
     priority should
 
@@ -81,17 +88,38 @@ requirements "État des projets" scoped-to EtatDesProjets {
      ouverte de ses projets et de lui-même qui n'y est pas, et donner la valeur « À trier » au champ « Projet » de celles
      qui n'en ont pas."
     priority should
+
+  // avis : accord 2027-01-01 ec5ff59be3f2
+  REQ-VUE-007 "Chantiers dans l'avancement" : event-driven
+    depends-on REQ-VUE-004, REQ-CHA-012
+    source "AC-001-07 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "L'avancement se lit sur GitHub (REQ-VUE-008) : un travail commité dans un chantier n'y paraîtrait pas"
+    "Quand on demande l'avancement, le monorepo doit nommer, pour chaque projet, les chantiers ouverts dont il fait
+     partie, avec le nombre de commits que chacun a à livrer."
+    priority should
+
+  // avis : accord 2027-01-01 7471b6fcea75
+  REQ-VUE-008 "Projets lus sur GitHub, sans clone à la racine" : ubiquitous
+    depends-on REQ-VUE-001
+    source "AC-001-08 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Les tâches lisaient des clones rangés à la racine : on y travaillait, à plusieurs sessions, et ils étaient en retard
+        sur GitHub. Cloner les douze projets prend 9 s (mesuré le 2027-01-01) : les garder ne sert à rien. Le travail en
+        cours est dans les chantiers, et nulle part ailleurs"
+    "Hors d'un chantier, le monorepo doit lire un projet sur sa branche d'arrivée sur GitHub, sans demander qu'il soit cloné
+     à la racine, et sans y laisser de clone."
+    priority must
 }
 
 requirements "Chantier" scoped-to Chantier {
   prd-source "monorepo.prd"
 
+  // avis : accord 2027-01-01 22751fdbbcef
   REQ-CHA-001 "Une tâche dans tous les projets du chantier" : event-driven
-    source "AC-009-01, AC-009-02 ; monorepo#30 ; code : src/tasks/chantier.clj:run"
+    source "AC-009-01, AC-009-02 ; monorepo#30, monorepo#44 ; code : src/tasks/chantier.clj:run"
     :: "Tout doit marcher ensemble avant de publier. Un échec n'arrête pas les autres : on veut les voir tous. Les
-        projets sont ceux du chantier.edn de la racine, propre au poste et jamais commité ; chacun prend les autres dans
-        leur clone (auto-build:REQ-DEV-013)"
-    "Quand on lance une tâche dans le chantier, le monorepo doit la lancer, avec ses arguments, dans chaque projet
+        projets sont ceux du chantier.edn du chantier, propre au poste et jamais commité ; chacun prend les autres dans
+        leur clone du même chantier (auto-build:REQ-DEV-011, auto-build:REQ-DEV-013)"
+    "Quand on lance une tâche dans un chantier, désigné par son nom, le monorepo doit la lancer, avec ses arguments, dans chaque projet
      déclaré, ou dans ceux de l'option --only, chacun après ceux dont il dépend, puis nommer les projets où elle a
      réussi, échoué ou n'existe pas, et rendre un code d'échec si elle a échoué dans l'un d'eux."
     priority must
@@ -105,13 +133,25 @@ requirements "Chantier" scoped-to Chantier {
      dans les projets, et celles qu'elles lancent."
     priority must
 
+  // avis : accord 2027-01-01 a7bab350fa3d
   REQ-CHA-003 "Rien de lancé à tort" : unwanted
     depends-on REQ-CHA-001
-    source "AC-009-04 ; monorepo#30 ; code : src/tasks/chantier.clj:delivering"
+    source "AC-009-04 ; monorepo#30, monorepo#44 ; code : src/tasks/chantier.clj:delivering"
     :: "Livrer et mettre en production ont leur propre commande (REQ-CHA-004, REQ-CHA-007). La livraison propage déjà :
         chaque projet y prend les dernières versions des autres (REQ-CHA-005)"
-    "Si la racine n'a pas de chantier.edn, si la tâche manque, publie une version ou propage, ou si un projet demandé
-     n'est pas dans le chantier, alors le monorepo doit le dire et ne rien lancer."
+    "Si aucun chantier ouvert ne porte le nom demandé, si la tâche manque, publie une version ou propage, ou si un projet demandé
+     n'est pas dans le chantier, alors le monorepo doit le dire, avec le nom des chantiers ouverts, et ne rien lancer."
+    priority must
+
+  // avis : accord 2027-01-01 236f28b1a355
+  REQ-CHA-016 "Commandes lancées depuis le chantier" : event-driven
+    depends-on REQ-CHA-001, REQ-CHA-010
+    source "AC-009-15 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Claude est lancé dans le dossier du chantier : y nommer le chantier à chaque commande ferait se tromper de chantier.
+        Vaut pour l'état, le contrôle des dépendances, les tests, les décisions, l'ajout d'un projet, la livraison, la mise
+        en production et la fermeture"
+    "Quand une commande portant sur un chantier est lancée depuis le dossier de ce chantier, le monorepo doit la faire porter sur
+     lui, sans qu'on le nomme."
     priority must
 
   // avis : accord 2026-12-28 22af08e69922
@@ -126,7 +166,7 @@ requirements "Chantier" scoped-to Chantier {
      a des modifications non commitées."
     priority must
 
-  // avis : accord 2026-12-29 2affbd8fddfd
+  // avis : accord 2027-01-01 695d6f1423f6
   REQ-CHA-005 "Projets livrés dans l'ordre" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
     source "AC-009-05, AC-009-06 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-all!"
@@ -136,29 +176,41 @@ requirements "Chantier" scoped-to Chantier {
         socle passe d'abord, sans changer ses épinglages : les contrôles des autres lisent celui qui est publié. La sortie
         de chacun va dans target/chantier. Décisions d'Anthony Caumond du 2026-12-28 : bb la est lancée partout, sites
         statiques compris. Elle sert un site sur le poste, c'est sa recette, sans le mettre en ligne, et aucun projet
-        n'attend cet essai, sauf la racine (REQ-CHA-009). Les sites s'essaient un à la fois, à l'adresse que donne la
+        n'attend cet essai. Les sites s'essaient un à la fois, à l'adresse que donne la
         commande ; un essai qui échoue fait échouer la livraison du site (monorepo#37)"
     "Quand la livraison du chantier est accordée, le monorepo doit lancer bb la dans le socle, puis dans chaque projet dès
      que ceux dont il dépend ont poussé leur commit, sans attendre leurs contrôles, et l'arrêter ou ne pas la lancer si
      l'un d'eux échoue."
     priority must
 
-  REQ-CHA-006 "Chantier fermé une fois livré" : event-driven
-    depends-on REQ-CHA-005
-    source "AC-009-07 ; monorepo#30 ; code : src/tasks/chantier.clj:deliver-chantier"
-    :: "Oublié, le chantier ferait tester du code local sans qu'on le veuille. Le fichier est renommé, pas supprimé : le
-        rouvrir est un renommage. Relancée après un échec, la commande reprend : un projet déjà livré n'a plus rien à livrer"
-    "Quand la livraison du chantier se termine, le monorepo doit nommer les projets livrés, ceux qui ont échoué et ceux qui
-     ne l'ont pas été, puis, si tous l'ont été, renommer chantier.edn en chantier.closed.edn."
+  // avis : accord 2027-01-01 60b46682da98
+  REQ-CHA-006 "Chantier fermé sans rien perdre" : event-driven
+    depends-on REQ-CHA-005, REQ-CHA-010
+    source "AC-009-07 ; monorepo#30, monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Le chantier se fermait seul une fois livré, en renommant son chantier.edn. Le fermer supprime maintenant des clones :
+        on le demande, après la mise en production. Ses commits sont sur GitHub, le dossier ne contient plus rien d'unique"
+    "Quand on demande de fermer un chantier, le monorepo doit supprimer son dossier, et la branche du chantier sur GitHub
+     si elle y est, puis nommer les projets qu'il contenait."
     priority must
 
-  // avis : accord 2026-12-28 ab4eef579b67
+  // avis : accord 2027-01-01 c93f0cb82b54
+  REQ-CHA-014 "Fermeture refusée s'il reste du travail" : unwanted
+    depends-on REQ-CHA-006
+    source "AC-009-07 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Une fois le dossier supprimé, ce qui n'était que là est perdu. Aucune option ne force : on livre, on commite ou on
+        supprime soi-même d'abord"
+    "Si un clone du chantier a un commit qui n'est pas sur sa branche d'arrivée, une modification non commitée, un fichier
+     non suivi ou une remise de côté, ou si GitHub ne répond pas, alors le monorepo doit le nommer avec ce qui reste, et ne
+     rien supprimer."
+    priority must
+
+  // avis : accord 2027-01-01 7ade7914d892
   REQ-CHA-007 "Chantier mis en production" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
-    source "AC-009-08 ; monorepo#30 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:promote-chantier"
+    source "AC-009-08 ; monorepo#30, monorepo#44 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:promote-chantier"
     :: "Refusée d'abord, pour que la production se décide projet par projet. Les applications essayées ensemble partent
         ensemble : l'accord, --go, se donne sur ce qui est affiché, --only en laisse de côté. Une bibliothèque ou un
-        outil demande un numéro de version, choisi chez lui. Le chantier livré est fermé : il se lit encore"
+        outil demande un numéro de version, choisi chez lui. Le chantier reste ouvert jusque-là : on le ferme ensuite (REQ-CHA-006)"
     "Quand on demande la production du chantier, le monorepo doit afficher les commits que chaque application et chaque
      site statique y mettrait, puis, si l'accord est donné, lancer bb prod en même temps dans ceux qui en ont ou que
      l'option --only nomme, et nommer ceux qui ont réussi ou échoué."
@@ -176,16 +228,86 @@ requirements "Chantier" scoped-to Chantier {
      livrer quand ce clone est à livrer."
     priority must
 
-  // avis : accord 2026-12-28 8a396ef57b07
-  REQ-CHA-009 "Racine comprise dans le chantier" : ubiquitous
-    depends-on REQ-CHA-001, REQ-CHA-004, REQ-CHA-005, REQ-CHA-006
-    source "AC-009-10 ; monorepo#34 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/chantier.clj:root-name"
-    :: "Ses commits resteraient sur le poste, et le chantier se fermerait sans le dire. Nommée monorepo, --only compris :
-        son dossier porte n'importe quel nom. En dernier, car aucun projet n'en dépend, elle épingle auto-build, et c'est
-        son code qui conduit la livraison : bb la peut le remplacer. Ses autres tâches portent déjà sur les projets"
-    "Le monorepo doit se compter parmi les projets du chantier pour les tests et la livraison : essayé avec l'auto-build
-     du chantier, ses commits affichés, retenu par une modification non commitée, livré en dernier par son propre bb la,
-     et le chantier n'est fermé qu'une fois la racine livrée."
+  // avis : accord 2027-01-01 d7d9ac6224c6
+  REQ-CHA-009 "Le monorepo dans un chantier, comme un projet" : event-driven
+    depends-on REQ-CHA-005, REQ-CHA-010
+    source "AC-009-10 ; monorepo#34, monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Tout travail se fait dans un chantier, celui sur le monorepo aussi : il y a son clone et sa branche, seulement quand
+        le chantier le demande. La racine ne sert qu'à lancer les commandes : personne n'y modifie rien, elle reste sur main.
+        En dernier, car aucun projet n'en dépend, et il épingle auto-build"
+    "Quand le monorepo fait partie d'un chantier, il doit y être traité comme un projet, livré après tous les autres, et la
+     racine doit être mise sur le commit livré."
+    priority must
+
+  // avis : accord 2027-01-01 079fc7ec32f1
+  REQ-CHA-010 "Chantier créé dans son dossier" : event-driven
+    source "AC-009-11, AC-009-12 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Des sessions travaillaient dans les mêmes clones, et un projet n'avait qu'une branche active : elles se gênaient. Un
+        dossier par chantier donne à chacun ses clones, et un Claude qui n'y voit que le sien, avec le CLAUDE.md de la racine
+        en plus. Des clones entiers : des copies de travail git (worktree) partageraient les remises de côté et refuseraient
+        la même branche deux fois. Un travail dans un seul projet est un chantier d'un projet : on ne travaille que là, la racine
+        n'a pas de clone (REQ-VUE-008). git ignore chantiers/"
+    "Quand on crée un chantier avec un nom et des projets, le monorepo doit créer le dossier chantiers/<nom>, y cloner
+     chacun par ssh, sur une branche du nom du chantier qui part du dernier commit de sa branche d'arrivée sur GitHub, et y
+     écrire un chantier.edn qui déclare ces projets et cette branche, et un CLAUDE.md qui nomme le chantier et ses projets et laisse
+     à remplir son but, ses issues et ses limites."
+    priority must
+
+  // avis : accord 2027-01-01 61ec17fce405
+  REQ-CHA-011 "Projet ajouté à un chantier" : event-driven
+    depends-on REQ-CHA-010
+    source "AC-009-11 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "On découvre en route qu'un autre projet est touché"
+    "Quand on ajoute un projet à un chantier ouvert, le monorepo doit le cloner comme à la création et le déclarer dans le
+     chantier.edn, sans toucher aux autres clones."
+    priority must
+
+  // avis : accord 2027-01-01 5e8c1ea5ad07
+  REQ-CHA-015 "Chantier rattaché à ses issues" : event-driven
+    depends-on REQ-CHA-010, REQ-CHA-011, REQ-VUE-005
+    source "AC-009-11, AC-009-13 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Le 2027-01-01, neuf branches de travail n'étaient liées à aucune issue : il a fallu retrouver à la main à quoi
+        chacune servait. GitHub ne lie une branche qu'au moment où il la crée, et à une seule issue : la branche y est donc créée
+        dès l'ouverture du chantier, avant le clone. Les autres issues d'un projet sont citées par ses commits. Un projet
+        sans issue à lui est lié à la première du chantier, même si elle est dans un autre dépôt"
+    "Quand on crée un chantier ou qu'on lui ajoute un projet, le monorepo doit demander ses issues, refuser s'il n'y en a aucune ou
+     si l'une est introuvable ou fermée, créer sur GitHub la branche de chaque projet liée à sa première issue, ou à défaut à la première
+     du chantier, donner à toutes le label et le statut « en cours », et les écrire dans le CLAUDE.md du chantier."
+    priority must
+
+  // avis : accord 2027-01-01 5b2db0f95f4a
+  REQ-CHA-017 "Chantier visible dans GitHub" : event-driven
+    depends-on REQ-CHA-015, REQ-VUE-005, REQ-VUE-006
+    source "AC-009-13 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Sur GitHub, rien ne disait quelles issues un chantier traite. Un jalon appartient à un seul dépôt, un chantier en touche
+        plusieurs ; un projet GitHub par travail a été abandonné pour un seul (REQ-VUE-006). Un champ de ce projet suffit, à
+        côté de « Projet », qui dit le sujet durable d'une issue : un chantier est court. C'est un champ texte : une liste
+        de choix se réécrit en entier à chaque ajout. La valeur reste une fois le chantier fermé, pour savoir ce qu'il a traité"
+    "Quand on crée un chantier, qu'on lui ajoute un projet ou qu'on met à jour les issues, le monorepo doit donner son nom pour
+     valeur au champ « Chantier » du projet « Toutes les issues », créé s'il manque, à chaque issue pour laquelle il est ouvert
+     ou que citent ses commits pas encore livrés."
+    priority should
+
+  // avis : accord 2027-01-01 6917f5d60e2c
+  REQ-CHA-013 "Création refusée" : unwanted
+    depends-on REQ-CHA-010, REQ-CHA-011
+    source "AC-009-11 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Un chantier à moitié créé serait pris pour un chantier complet"
+    "Si le nom n'est pas celui d'une branche git ou contient une barre oblique, s'il est déjà celui d'un chantier, si un projet est
+     inconnu ou déjà dans le chantier, si sa branche existe déjà sur GitHub, ou si un clone échoue, alors le monorepo doit
+     le dire et laisser le poste comme il était."
+    priority must
+
+  // avis : accord 2027-01-01 8b14382ff7dd
+  REQ-CHA-012 "Chantiers ouverts et projets concernés" : event-driven
+    depends-on REQ-CHA-010
+    source "AC-009-13, AC-009-14 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "La liste des projets n'était que dans chantier.edn, et un projet modifié mais oublié n'était ni essayé ni livré, sans
+        que rien le dise. Deux chantiers sur un même projet sont permis, mais le second livré devra se remettre à jour, et
+        ils partagent l'environnement la d'une application"
+    "Quand on demande les chantiers, le monorepo doit donner, pour chacun, ses projets, et pour chaque projet sa branche, ses commits
+     à livrer, ses modifications non commitées et ses remises de côté, ou qu'il n'a rien ; puis nommer les projets
+     présents dans plusieurs chantiers."
     priority must
 }
 
@@ -250,21 +372,6 @@ requirements "Propagation" scoped-to Propagation {
      côté chaque projet qui en dépend et rendre un code d'échec."
     priority must
 
-  REQ-PPG-008 "Adaptation livrée avec la modification" : event-driven
-    source "AC-006-03"
-    :: "Une modification cassante et ses adaptations portent le même nom de branche dans chaque dépôt"
-    "Quand une branche est donnée par l'option --branch, le monorepo doit la rebaser sur la branche cible de chaque
-     projet qui l'a, puis y ajouter les épinglages."
-    priority must
-
-  REQ-PPG-009 "Conflit ou divergence" : unwanted
-    depends-on REQ-PPG-007
-    source "AC-006-02"
-    :: "Un conflit se résout à la main, dans le dépôt concerné"
-    "Si la branche donnée ne se rebase pas sans conflit, ou si la branche cible locale du projet modifié a divergé de la
-     distante, alors le monorepo doit traiter ce projet comme en échec."
-    priority must
-
   REQ-PPG-010 "Push refusé" : unwanted
     source "AC-005-01"
     :: "Un commit a pu arriver entre-temps sur la branche cible. Le rebaser changerait son identifiant, que les projets
@@ -279,10 +386,11 @@ requirements "Propagation" scoped-to Propagation {
     "Quand l'option --dry-run est donnée, le monorepo doit afficher le commit de chaque projet sans rien pousser."
     priority should
 
+  // avis : accord 2027-01-01 386ef659fcd5
   REQ-PPG-012 "Bilan" : event-driven
-    source "AC-007-02"
+    source "AC-007-02 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
     :: "Après un échec, la copie de travail sert à comprendre : le projet la garde et dit où (auto-build:REQ-SHP-018)"
-    "Quand une propagation se termine, le monorepo doit avoir nommé chaque projet autorisé absent du poste, puis donner chaque commit poussé et chaque projet laissé de côté avec
+    "Quand une propagation se termine, le monorepo doit avoir nommé chaque projet autorisé qu'il n'a pas pu lire sur GitHub, puis donner chaque commit poussé et chaque projet laissé de côté avec
      sa raison, et dire où lire ce qu'a affiché chaque projet."
     priority must
 
@@ -396,15 +504,15 @@ requirements "Propagation" scoped-to Propagation {
 requirements "Outillage" scoped-to Outillage {
   prd-source "monorepo.prd"
 
-  // avis : accord 2026-12-29 00ea58734dca
+  // avis : accord 2027-01-01 1655419e17ce
   REQ-OTL-001 "auto-build au commit épinglé" : ubiquitous
     source "Constraint: Outillage au commit épinglé"
     :: "Décision d'Anthony Caumond du 2026-12-24 : la racine suit les mêmes règles que les autres projets. Le dossier voisin
         auto_build est une copie de travail : en retard ou en cours de modification, elle casserait les tâches de la
-        racine. babashka récupère à part le commit épinglé. bb status et bb propagate agissent, eux,
-        sur les dossiers voisins"
-    "Le monorepo doit exécuter ses tâches avec l'auto-build du commit qu'épingle son bb.edn, quel que soit l'état du
-     dossier voisin auto_build."
+        racine. babashka récupère à part le commit épinglé. Un clone d'auto-build n'existe plus que dans un
+        chantier (REQ-VUE-008)"
+    "Le monorepo doit exécuter ses tâches avec l'auto-build du commit qu'épingle son bb.edn, quel que soit l'état de
+     ses clones sur le poste."
     priority must
 
   REQ-OTL-002 "Outillage à version fixée et tenue à jour" : event-driven
@@ -564,15 +672,15 @@ requirements "Documentation" scoped-to Documentation {
 requirements "Décisions" scoped-to Decisions {
   prd-source "monorepo.prd"
 
-  // avis : accord 2027-01-01 665c69506a9f
+  // avis : accord 2027-01-01 97463f54c993
   REQ-DEC-001 "Chaque décision du socle en entier" : event-driven
     source "AC-008-01"
     :: "Une décision se juge avec tout ce qu'elle entraîne : lue projet par projet, ou sans ses raisons, elle ne se juge
         pas. Les specs sont la seule source, le fichier s'en refait à tout moment. Il décrit des projets privés :
         il reste dans target, jamais commité ni publié"
     "Quand on demande les décisions, le monorepo doit écrire dans un fichier chaque exigence du socle, avec son sujet,
-     son énoncé et sa raison, et, pour chaque projet voisin à qui elle s'applique, son statut, sa justification, l'exigence qui l'écarte
-     et l'issue qui la suit, lus dans le dossier du projet (REQ-DEC-008)."
+     son énoncé et sa raison, et, pour chaque projet à qui elle s'applique, son statut, sa justification, l'exigence qui l'écarte
+     et l'issue qui la suit, lus dans les specs du projet (REQ-DEC-008, REQ-DEC-009)."
     priority must
 
   REQ-DEC-002 "Avis gardé dans le registre" : event-driven
@@ -625,14 +733,32 @@ requirements "Décisions" scoped-to Decisions {
      choix, sauf celles qui écartent une règle du socle."
     priority must
 
-  // avis : accord 2027-01-01 028960b1a266
-  REQ-DEC-008 "Projets lus tels qu'ils sont dans leur dossier" : event-driven
-    depends-on REQ-DEC-001, REQ-DEC-004
-    source "AC-008-07 ; décision d'Anthony Caumond du 2027-01-01 ; code : src/tasks/decisions.clj"
-    :: "La relecture sert à accepter une spec avant son développement : lue une fois publiée, elle arrive trop tard. Une seule
-        règle, sans option ni tri : ce qui est dans le dossier est dans la relecture"
-    "Quand on demande les décisions, le monorepo doit lire le socle et chaque projet tels qu'ils sont dans leur dossier,
-     commités ou non, sans y toucher, donner pour chacun sa branche et son état (non commité, commité mais non poussé, ou
-     poussé), et marquer à relire chaque élément ajouté, modifié ou retiré qui n'a pas d'accord sur ce texte exact."
+  // avis : accord 2027-01-01 3bfabfdc2cd4
+  REQ-DEC-008 "Hors d'un chantier, décisions lues telles que publiées" : event-driven
+    depends-on REQ-DEC-001, REQ-DEC-004, REQ-VUE-008
+    source "AC-008-07 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01 ; code : src/tasks/decisions.clj"
+    :: "Tout travail se fait dans un chantier, le monorepo compris : ce qui est à accepter s'y relit (REQ-DEC-009). Hors de là,
+        il n'y a que ce qui est publié"
+    "Quand on demande les décisions sans nommer de chantier, le monorepo doit lire le socle, chaque projet et lui-même sur
+     leur branche d'arrivée sur GitHub."
+    priority must
+
+  // avis : accord 2027-01-01 1a386d8a10fe
+  REQ-DEC-009 "Relecture d'un chantier" : event-driven
+    depends-on REQ-DEC-008, REQ-CHA-010
+    source "AC-008-08 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Chaque chantier a ses textes à faire accepter. Tout relire noierait les siens, et montrerait les textes communs autant
+        de fois qu'il y a de chantiers. Sans chantier demandé, la relecture est celle de ce qui est publié (REQ-DEC-008)"
+    "Quand on demande les décisions d'un chantier, le monorepo doit lire ses clones tels qu'ils sont, commités ou non, sans
+     y toucher, donner la branche et l'état de chacun (non commité, commité mais non poussé, ou poussé), et ne donner que les éléments que chacun ajoute, modifie ou retire par rapport à sa branche d'arrivée, avec leur texte d'avant."
+    priority must
+
+  // avis : accord 2027-01-01 bafbdeeaba5e
+  REQ-DEC-010 "Même élément changé dans deux chantiers" : unwanted
+    depends-on REQ-DEC-009
+    source "AC-008-09 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Il a été proposé deux fois : c'est une anomalie, à régler avant d'accepter l'un des deux textes"
+    "Si un élément de spec est ajouté, modifié ou retiré dans plusieurs chantiers ouverts, alors le monorepo doit le
+     signaler dans la relecture de chacun, avec le nom des autres."
     priority must
 }

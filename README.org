@@ -5,7 +5,7 @@
 [[https://github.com/hephaistox/hephaistox/wiki][https://img.shields.io/badge/wiki-hephaistox-blue.svg]] [[https://github.com/hephaistox/hephaistox/discussions][https://img.shields.io/badge/discussions-blue.svg]]
 [[https://hephaistox.github.io/monorepo/][https://img.shields.io/badge/documentation-blue.svg]]
 
-Makes the Hephaistox projects evolve together. Each project keeps its own git repository, cloned here side by side; this one only holds the =bb= tasks that link them: try a change of a library in the projects using it, then deliver it to all of them.
+Makes the Hephaistox projects evolve together. Each project keeps its own git repository, read on GitHub and cloned only in the chantiers, in =chantiers/=; this one only holds the =bb= tasks that link them: try a change of a library in the projects using it, then deliver it to all of them.
 
 * Projects
 | Project               | Role                                       | Depends on                     |
@@ -37,47 +37,60 @@ git clone git@github.com:hephaistox/auto-core.git auto_core # and so on, a direc
 | Command                    | What it does                                                                                   |
 |----------------------------+------------------------------------------------------------------------------------------------|
 | =bb projects=              | Lists the projects                                                                             |
-| =bb status <p>=            | Uncommitted changes, late pins and local dependencies of =<p>= and its dependencies            |
 | =bb issues=                | Gives on GitHub the label and the status « en cours » to the issues cited by the commits not delivered yet, or having a branch linked, « livraison en cours » to those these commits close, and takes the labels off the closed ones, in every project cloned here; puts every open issue in the GitHub project « Toutes les issues », its field « Projet » at « À trier » until it is set by hand |
 | =bb progress=              | Follows each project on a short line, in the order of the deliveries, a column for each step, done, running or failed, with its time: commit, push to GitHub, checks its branch waits for, =la= or =main=, other actions, deployment of =la=, then production, read the same way for every project: =✓= all is delivered, =N waiting= commits wait for =bb prod=, =main= never released; the version of a library is apart; what failed or runs is named under the table. In the terminal, each cell is a link: to GitHub, to the trial environment, to production; a =✗= leads to the logs of the job of GitHub that failed. Read on GitHub and, for an application, by =clever=, connected on this computer; updated in the terminal every 10 s until Ctrl-C; when GitHub does not answer in 30 s, the last table stays, told as such, and it is asked again; once with =--once=; never written, some projects are private |
-| =bb chantier <task>=       | Runs a task in every project of the chantier, on their local clones, see below                  |
+| =bb chantier <task> <name>= | Runs a task in every project of a chantier, on its clones, see below; =bb chantier list= tells them all |
 | =bb propagate <p>=         | Reads every project at once, delivers =<p>= and every late one that waits for no other, all at once, each by its own =bb la --pins-only=: pinned on a branch, then =main=, or =la= for an application or a static site, moves to it once checked. A static site is then started here, and waits for its =bb prod=. Run again, it does the next wave. Ends with the result of the tests of each one; (P) follows a private repository |
-| =bb decisions=             | Writes in =target/decisions/decisions.json= every requirement of the socle with how each project applies it, and beside it, in =propres.json=, the decisions of the specs of each project; they tell private projects, never publish them. Each project is read as it is in its directory, committed or not, with its branch and its state; what its specs add, change or remove without an agreement is marked |
-| =bb decisions --apply <file>= | Has each project write the opinions given on them, by its own =bb socle --opinions=, without committing |
+| =bb decisions=             | Writes in =target/decisions/decisions.json= every requirement of the socle with how each project applies it, and beside it, in =propres.json=, the decisions of the specs of each project, all as published on GitHub; they tell private projects, never publish them |
 
 How to review them, and when an opinion is out of date: [[https://hephaistox.github.io/monorepo/decisions.html][Reviewing the decisions]].
 
 ** Several projects developed together: the chantier
-Nothing is committed nor propagated until everything works together.
-1. Declare the projects, and the socle if it changes, in =chantier.edn=, here at the root; git ignores it:
-#+begin_src clojure
-{:projects {com.github.hephaistox/auto-build "auto_build"
-            com.github.hephaistox/auto-core "auto_core"
-            com.github.hephaistox/landing "landing"}
- :socle "auto-socle"
- :branch "menu"} ; optional, see below
+All the work is done in a chantier, even on a single project, or on this monorepo: a directory with its own clones, its branch and its Claude. Several can be open at once. Nothing is committed nor propagated until everything works together.
+#+begin_src bash
+bb chantier open file auto-sim agora --issue auto-sim#12 --issue agora#3
+cd chantiers/file && claude
 #+end_src
-   With =:branch=, commit on a branch of that name in every clone changed, this one included, and leave the others on =main=, or =la= for an application, without a commit to deliver; without it, commit on =main= or =la=. =bb chantier= names each clone that is elsewhere, and delivers none until it is back. Every project must first pin an auto-build that knows =:branch=.
-2. Work: in each of them, =bb test= or =bb repl= takes the others from their directory, and says so. =bb chantier test= runs the tests of all, in the order of the dependencies, then those of this monorepo, =bb chantier --only landing test= those of one. Only =bb chantier= takes =auto_build= locally too.
-3. Once all is green and committed, =bb chantier la= shows what each project would deliver, and =bb chantier la --go= delivers it: the socle, then =bb la --keep --pins= in each project as soon as those it depends on are pushed, on their very commits, without waiting for their checks. Each runs its fast tests here, GitHub checks them all at the same time, and a branch moves once its checks succeeded and those it depends on moved. Their output is in =target/chantier/=, =bb progress= follows them. Each static site is served on the computer to be tried, one at a time, at the address told: press Enter once tried; this monorepo is the last, =--only monorepo= for it alone; nothing should change in the clones meanwhile. After a failure, run it again: it goes on with what is left. =--only landing= delivers that one only.
-4. Try the applications on =la=; the static sites were tried on the computer during the delivery. Then =bb chantier prod= shows what production would get, and =bb chantier prod --go= puts them all there, each by its own =bb prod=, also once the chantier is closed. =--only landing= for one only. A library or a tool is released in its directory, =bb prod <version>=.
-5. Once all is delivered, =chantier.edn= is renamed =chantier.closed.edn=: everything comes from GitHub again. Rename it back to open the same chantier.
+This creates =chantiers/file=, ignored by git, with a clone of each project on a new branch =file=, the =chantier.edn= that declares them, a =bb.edn= for the commands below, and a =CLAUDE.md= where the aim and the limits are to be written. A project is named by its directory or its repository, =auto-socle= and =monorepo= included; =bb projects= lists them. They are cloned from GitHub, no clone is needed at the root.
 
-A second clone of the monorepo is a second chantier, independent. What the mode covers is told in the [[https://github.com/hephaistox/auto-build#chantier-mode][README of auto-build]].
+A chantier has at least one issue, still open. On GitHub, the branch of each project is linked to the first issue given in its own repository, else to the first one of all: GitHub links a branch to a single issue, and only when it creates it. Cite the others in the commits. All of them become « en cours », and take the name of the chantier in the field « Chantier » of the GitHub project « Toutes les issues », created when missing; =bb issues= does it for those the commits cite.
+
+From the directory of the chantier, a command is about all of it. At the root, the same one names it: =bb test= there is =bb chantier test file= here. =--only landing=, after the name, restricts it to one project, and may be given several times.
+
+| In the chantier    | What it does                                                                                   |
+|--------------------+------------------------------------------------------------------------------------------------|
+| =bb add landing=   | Adds a project, for the issues of the chantier, or for the one given with =--issue=            |
+| =bb status=        | Changes not committed, pins that are not the commits here, dependencies taken from a directory |
+| =bb test=          | The tests of all, in the order of the dependencies; =bb lint=, =bb bp= and =bb deps-check= too |
+| =bb decisions=     | Writes what the chantier adds, changes or removes in the specs, with the former text, to be reviewed; =--apply <file>= has each project write the opinions given, by its own =bb socle --opinions=, without committing |
+| =bb la=            | Shows what each project would deliver; =--go= delivers it                                      |
+| =bb prod=          | Shows what production would get; =--go= puts it there                                          |
+| =bb close=         | Deletes the chantier, see below                                                                |
+
+When opening or adding is refused or fails, nothing is left, on the computer nor on GitHub.
+
+1. Work: in each clone, =bb test= or =bb repl= takes the others from their directory, and says so. Only the commands on the whole chantier take =auto_build= locally too. Commit on the branch of the chantier: a clone that is elsewhere is named, and nothing is delivered until it is back.
+2. Once all is green and committed, =bb la --go= delivers: the socle, then =bb la --keep --pins= in each project as soon as those it depends on are pushed, on their very commits, without waiting for their checks. Each runs its fast tests here, GitHub checks them all at the same time, and a branch moves once its checks succeeded and those it depends on moved. Their output is in =target/= of the chantier, =bb progress= follows them. Each static site is served on the computer to be tried, one at a time, at the address told: press Enter once tried. The monorepo is the last, then the root is moved to its new commit. Nothing should change in the clones meanwhile. After a failure, run it again: it goes on with what is left.
+3. Try the applications on =la=, then =bb prod --go= puts them all in production, the static sites too, each by its own =bb prod=. A library or a tool is released in its directory, =bb prod <version>=.
+
+4. =bb close= deletes the directory of the chantier, and its branch on GitHub. It refuses, naming what is left, as long as a clone has a commit that is not on =main=, or =la= for an application or a static site, a change not committed, a stash, or a file git does not follow, a file of settings or a local database included; nothing forces it.
+
+=bb chantier list=, at the root, tells the projects of each chantier, with their branch, their commits to deliver, their changes not committed and their stashes, then the projects in several chantiers.
+
+What the mode covers is told in the [[https://github.com/hephaistox/auto-build#chantier-mode][README of auto-build]].
 
 ** A change across projects
 1. To see its effect in the projects using it before publishing anything, open a chantier, above.
-2. Commit the change on the =main= of =auto_core=.
+2. Deliver the change of =auto_core= from its chantier: only what is on GitHub is propagated.
 3. =bb propagate auto_core --dry-run= shows the commits, =bb propagate auto_core= pushes them. Run it again, once these projects are tried, for those they unlock.
 
-When a consumer must be adapted, commit the change and each adaptation on a branch of the same name in their repositories, then =bb propagate auto_core --branch <name>=.
+When a consumer must be adapted, add it to the chantier of the change and adapt it there: both are delivered together. =bb propagate= only updates the projects left out of it, and one that breaks keeps its former version.
 
 | Option of =propagate= | Effect                                                                     |
 |-----------------------+----------------------------------------------------------------------------|
 | =--sequence=          | Does every wave, one after the other, without stopping                     |
 | =--dry-run=           | Shows the commits, pushes nothing                                          |
 | =--check=             | Each project tests itself here before its push, one after the other         |
-| =--branch <name>=     | Brings the branches of that name, rebased; GitHub tests them               |
 | =--except <project>=  | Leaves this project alone; may be given several times                      |
 | =--only <project>=    | Updates this project only; may be given several times |
 

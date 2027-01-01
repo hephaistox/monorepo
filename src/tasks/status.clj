@@ -1,160 +1,52 @@
 (ns tasks.status
-  "Status of project monorepo, dependencies of project."
+  "How the projects of a chantier are: `bb chantier status <name>`, or `bb status` in its directory. What is not committed, what they
+  pin of each other that is not the commit of its clone there, and what they take from a directory, which can't be delivered."
   (:require
-   [auto-build.os.cmd          :refer [printing]]
-   [auto-build.project.cfg-mgt :refer [git-subdir-data is-git-repo? project-dir]]
-   [clojure.set]
-   [tasks.common               :as common]
-   [tasks.projects             :refer [print-repos]]))
+   [auto-build.tasks.maintenance :as maintenance]
+   [auto-build.tasks.ship        :as ship]
+   [clojure.string               :as str]
+   [tasks.chantier-list          :as chantier-list]
+   [tasks.common                 :refer [monorepo-deps]]
+   [tasks.propagate              :as propagate]))
 
-(defn- current-branch-commited
-  "Returns git status of the repo in `local-app-dir`.
-  - `true` there is no modification pending.
-  - `false` a modification is pending."
-  [local-git]
-  (= nil
-     (-> local-git
-         :git-status
-         seq)))
+(defn- lines
+  [dir & args]
+  (remove str/blank? (str/split-lines (str (:out (apply ship/sh dir "git" args))))))
 
-(comment
-  (-> (common/retrieve-local-git "../auto_web/auto_web_cljc" git-subdir-data)
-      current-branch-commited)
-  ;
-)
+(defn- short-sha [sha] (subs (str sha) 0 (min 7 (count (str sha)))))
 
-(defn- print-pending-modifications
-  [local-app-dir printers]
-  (let [{:keys [normalln errorln]} printers]
-    (printing ["git" "status" "-s"] local-app-dir normalln errorln 10)))
-
-(comment
-  (print-pending-modifications "../auto_core"
-                               {:normalln println
-                                :errorln println})
-  ;;
-)
-
-;; ********************************************************************************
-;; Monorepo dependency
-;; ********************************************************************************
-
-(defn- monorepo-deps
-  "Returns monorepo dependencies
-  
-  Read in the `deps.edn` file in directory `local-app-dir`. All dependencies are gathered, and the one matching is-monorepo-app? are returned."
-  [local-app-dir printers]
-  (common/monorepo-deps local-app-dir printers))
-
-(comment
-  (monorepo-deps "../landing"
-                 {:normalln println
-                  :errorln println})
-  ;;
-)
-
-;; ********************************************************************************
-;; External dependency
-;; ********************************************************************************
-
-(defn- local-deps-sha
-  "Returns the commit sha of application stored in `local-app-dir`."
-  [local-app-dir]
-  (-> local-app-dir
-      (common/retrieve-local-git git-subdir-data)
-      :actual-sha))
-
-(comment
-  (local-deps-sha "../auto_web/auto_web_cljc")
-  ;
-)
-
-;; ********************************************************************************
-;; External dependency
-;; ********************************************************************************
-
-(defn- app-deps-updtodate?
-  "Are dependencies of `local-git` aligned with local commit?"
-  [{:keys [dir dep dep-alias path]}]
-  (when-not (= (:git/sha dep) (local-deps-sha dir))
-    {:dep-alias dep-alias
-     :path path
-     :request (:git/sha dep)
-     :actual (local-deps-sha dir)}))
-
-(comment
-  (->> (monorepo-deps "../auto_web/auto_web_cljc"
-                      {:normalln println
-                       :errorln println})
-       first
-       app-deps-updtodate?)
-  ;;
-)
-
-(defn- scan-local-applications
-  "For a local application stored in `target-dir`, scan all dependencies matching `is-monorepo-app?`."
-  [{:keys [subtitle errorln normalln]
-    :as printers}
-   target-dir]
-  (loop [[local-app-dir & rlocal-app-dirs] #{target-dir}
-         local-app-dir-done #{}
-         task-pass true]
-    (if (some? local-app-dir)
-      (let [{local-deps true
-             git-deps false}
-            (->> (monorepo-deps local-app-dir printers)
-                 (group-by :is-local?))
-            local-app-git (common/retrieve-local-git local-app-dir git-subdir-data)
-            local-app-commited? (current-branch-commited local-app-git)
-            non-aligned-deps (keep app-deps-updtodate? git-deps)]
-        (if local-app-commited?
-          (-> (format "Scan app in directory `%s`, branch `%s` is clean"
-                      local-app-dir
-                      (:actual-branch local-app-git))
-              subtitle)
-          (do (-> (format "Scan app in directory `%s`, branch `%s`"
-                          local-app-dir
-                          (:actual-branch local-app-git))
-                  subtitle)
-              (errorln "Pending modifications are:")
-              (print-pending-modifications local-app-dir printers)))
-        (doseq [{:keys [request actual path dep-alias]} non-aligned-deps]
-          (-> (format "`%s`->`%s`" dep-alias path)
-              errorln)
-          (-> (format "   requests `%s`, actual is `%s`" request actual)
-              normalln))
-        (doseq [local-dep local-deps]
-          (errorln (format "`%s` is a local dependency" (:dep-alias local-dep))))
-        (recur (clojure.set/difference (into #{}
-                                             (concat rlocal-app-dirs
-                                                     (keep :dir git-deps)
-                                                     (keep :dir local-deps)
-                                                     (common/sub-project-dirs local-app-dir
-                                                                              printers)))
-                                       local-app-dir-done)
-               (conj local-app-dir-done local-app-dir)
-               (and task-pass (empty? local-deps) (empty? non-aligned-deps) local-app-commited?)))
-      task-pass)))
-
-;; ********************************************************************************
-;; Status task
-;; ********************************************************************************
+(defn problems
+  "What is to be told of the project `repo` of `dirs`, `{repo dir}`, those of a chantier, sub projects included: `{:changes :pins
+  :local}`, lines each."
+  [printers dirs repo]
+  (let [trees (update-vals dirs #(hash-map :dir %))
+        dir (dirs repo)]
+    {:changes (lines dir "status" "--short")
+     :pins (for [{:keys [dep-alias sha]
+                  r :repo}
+                 (propagate/pins-of printers trees repo)
+                 :let [head (first (lines (dirs r) "rev-parse" "HEAD"))]
+                 :when (and sha (not= r repo) (not= sha head))]
+             (format "%s pinned at %s, %s is at %s" dep-alias (short-sha sha) r (short-sha head)))
+     :local (distinct (for [d (maintenance/project-dirs printers dir)
+                            {:keys [is-local? dep-alias]} (monorepo-deps d printers)
+                            :when is-local?]
+                        (str dep-alias " taken from a directory")))}))
 
 (defn run
-  "Displays the status of a target application in the monorepo.
-
-  * The `target` application is the name of the directory, defined as the first cli arg.
-  * All `monorepo-app` is stored locally in this directory."
-  [{:keys [title errorln uri-str normalln]
+  "Tells how each project of `dirs`, `{repo dir}`, is. Returns an exit code: what it tells is no failure."
+  [{:keys [title subtitle normalln errorln]
     :as printers}
-   cli-args]
-  (let [target (-> cli-args
-                   first
-                   str)
-        target-dir (project-dir target)]
-    (title "Target project:" (uri-str target-dir))
-    (if-not (is-git-repo? target-dir)
-      (do (errorln "The target project is not a valid monorepo git repo") (print-repos printers))
-      (if (scan-local-applications printers target)
-        (do (title "Synthesis:") (normalln "Monorepo is valid for target " (uri-str target-dir)))
-        (errorln "Problems found in the monorepo")))))
+   root
+   chantier
+   dirs]
+  (let [config (propagate/read-config root)]
+    (title "Status of the chantier" chantier)
+    (doseq [[repo dir] (sort dirs)
+            :let [{:keys [changes pins local]} (problems printers dirs repo)]]
+      (subtitle repo)
+      (normalln (chantier-list/told (chantier-list/state dir
+                                                         (propagate/target-branch config repo))))
+      (run! normalln changes)
+      (run! errorln (concat pins local)))
+    0))

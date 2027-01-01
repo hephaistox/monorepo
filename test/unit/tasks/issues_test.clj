@@ -11,29 +11,47 @@
 
 (deftest run-test
   (testing
-    "REQ-VUE-005: each project cloned here, from the branch its work arrives on, and the monorepo"
+    "REQ-VUE-005, REQ-VUE-008: every project, without a clone, then the commits of the chantiers, from the branch they arrive on"
     (let [root (str (fs/create-temp-dir))
-          asked (atom [])]
-      (doseq [d ["lib" "site" "auto-socle"]] (fs/create-dirs (fs/path root d ".git")))
-      (with-redefs [propagate/read-config (constantly {:projects ["lib" "site" "absent"]
-                                                       :sites ["site"]})
-                    propagate/target-branch (fn [_ repo] (if (= "site" repo) "la" "main"))
+          read-base (atom [])
+          updated (atom [])
+          marked (atom nil)
+          chantier (fs/path root "chantiers" "file")]
+      (fs/create-dirs (fs/path chantier "site" ".git"))
+      (spit (str (fs/path chantier "chantier.edn")) "{}")
+      (spit (str (fs/path chantier "CLAUDE.md"))
+            "## Issues\n\n- [site#7](https://github.com/hephaistox/site/issues/7) Un titre\n")
+      ;; no chantier: it is not declared
+      (fs/create-dirs (fs/path root "chantiers" "old" "lib_a" ".git"))
+      (with-redefs [propagate/read-config (constantly {:projects ["lib_a" "site"]
+                                                       :target-branches {"site" "la"}})
                     ;; no project to sort in
                     ship/gh (constantly {:ok? true
                                          :out "{}"})
                     ship/sh (constantly {:ok? true
                                          :out ""})
-                    build-issues/refresh! (fn [_ _ _ base] (swap! asked conj base))]
-        (is (= [(str (fs/path root "lib"))
-                (str (fs/path root "site"))
-                (str (fs/path root "auto-socle"))
-                root]
-               (map first (sut/projects root (propagate/read-config root)))))
+                    build-issues/refresh!
+                    (fn [_ _ git base]
+                      (swap! read-base conj [(:out (git "remote" "get-url" "origin")) base])
+                      (is (= "" (:out (git "log" "--format=%B%x00" "a..HEAD")))))
+                    build-issues/work (fn [_ range] {["hephaistox" "site" range] :started})
+                    build-issues/update! (fn [_ _ issues] (swap! updated conj issues))
+                    sut/mark! (fn [_ _ chantiers] (reset! marked chantiers) true)]
         (is (= 0
                (sut/run {:title (fn [& _])
                          :normalln (fn [& _])}
                         root)))
-        (is (= ["origin/main" "origin/la" "origin/main" "origin/main"] @asked)))
+        (is (= [["git@github.com:hephaistox/lib-a.git" "origin/main"]
+                ["git@github.com:hephaistox/site.git" "origin/la"]
+                ["git@github.com:hephaistox/auto-socle.git" "origin/main"]
+                ["git@github.com:hephaistox/monorepo.git" "origin/main"]]
+               @read-base))
+        (is (= [{["hephaistox" "site" "origin/la..HEAD"] :started}] @updated))
+        (testing
+          "REQ-CHA-017: the chantier is told on the issues it is for, and those its commits cite"
+          (is (= {["hephaistox" "site" "origin/la..HEAD"] "file"
+                  ["hephaistox" "site" 7] "file"}
+                 @marked))))
       (fs/delete-tree root))))
 
 (deftest to-triage-test
@@ -69,7 +87,7 @@
                         :name sut/field
                         :options [{:id "O"
                                    :name sut/triage}]}]
-      (with-redefs [propagate/read-config (constantly {:projects []})
+      (with-redefs [propagate/read-config (constantly {:projects ["lib"]})
                     build-issues/refresh! (constantly nil)
                     ship/sh (constantly {:ok? true
                                          :out ""})
@@ -82,6 +100,9 @@
                                                   {:nodes [{:id "B"
                                                             :title sut/board
                                                             :fields {:nodes [{} field-option]}}]}}})
+                          ;; the socle and the monorepo have no issue
+                          (and (str/includes? query "issues(") (not (some #{"name=lib"} args)))
+                          (answer {:repository {:issues {:nodes []}}})
                           (str/includes? query "issues(")
                           (let [there? (< 1 (swap! reads inc))]
                             (answer {:repository
@@ -109,3 +130,77 @@
         (is (= [["item=parent-item" "field=F" "option=O"] ["item=child-item" "field=F" "option=O"]]
                @sorted)))
       (fs/delete-tree root))))
+
+(deftest mark-test
+  (let [board (fn [& fields]
+                {:organization {:projectsV2 {:nodes [{:id "B"
+                                                      :title sut/board
+                                                      :fields {:nodes (into [{:id "F"
+                                                                              :name sut/field
+                                                                              :options
+                                                                              [{:id "O"
+                                                                                :name sut/triage}]}]
+                                                                            fields)}}]}}})
+        mark
+        (fn [fields items chantiers]
+          (let [items (atom items)
+                written (atom [])
+                value (fn [args k]
+                        (some #(second (re-matches (re-pattern (str k "=(.*)")) %)) args))
+                answer (fn [data]
+                         {:ok? true
+                          :out (json/generate-string {:data data})})]
+            (with-redefs [ship/gh
+                          (fn [_ & args]
+                            (let [query (value args "query")]
+                              (cond
+                                (str/includes? query "projectsV2(") (answer (apply board fields))
+                                (str/includes? query "createProjectV2Field")
+                                (do (swap! written conj [:field (value args "name")])
+                                    (answer {:createProjectV2Field {:projectV2Field {:id "C"}}}))
+                                (str/includes? query "addProjectV2ItemById")
+                                (do (swap! items assoc (value args "issue") nil) (answer {}))
+                                (str/includes? query "updateProjectV2ItemFieldValue")
+                                (do (is (some #{"-f"} args))
+                                    (swap! written conj
+                                      (mapv #(value args %) ["item" "field" "text"]))
+                                    (answer {}))
+                                :else (let [n (value args "number")
+                                            text (get @items n ::absent)]
+                                        (answer {:repository {:issue (when (not= "99" n)
+                                                                       {:id n
+                                                                        :projectItems
+                                                                        {:nodes
+                                                                         (when (not= ::absent text)
+                                                                           [{:id (str "item" n)
+                                                                             :project {:id "B"}
+                                                                             :fieldValueByName
+                                                                             (when text
+                                                                               {:text
+                                                                                text})}])}})}})))))]
+              [(sut/mark! {:normalln (fn [& _])
+                           :errorln (fn [& _])}
+                          "."
+                          chantiers)
+               @written])))
+        issue (fn [n] ["hephaistox" "app" n])
+        field {:id "C"
+               :name sut/chantier-field}]
+    (testing "REQ-CHA-017: the field is created when it is missing"
+      (is (= [true [[:field "Chantier"] ["item1" "C" "44"]]] (mark [] {"1" nil} {(issue 1) "44"}))
+          "a name made of digits stays a text"))
+    (testing
+      "REQ-CHA-017: an issue out of the project is added, one already told is left, an unknown one too"
+      (is (= [true [["item1" "C" "file"] ["item3" "C" "file"]]]
+             (mark [field]
+                   {"1" "former"
+                    "2" "file"}
+                   {(issue 1) "file"
+                    (issue 2) "file"
+                    (issue 3) "file"
+                    (issue 99) "file"}))))
+    (testing "REQ-CHA-017: nothing is asked without a chantier" (is (= [true []] (mark [] {} {}))))
+    (testing "REQ-CHA-017: what GitHub refuses is told, and stops nothing"
+      (with-redefs [ship/gh (constantly {:ok? false
+                                         :err "no"})]
+        (is (false? (sut/mark! {:errorln (fn [& _])} "." {(issue 1) "file"})))))))

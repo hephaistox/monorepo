@@ -18,17 +18,6 @@
        first
        str))
 
-(def ^:private local-deps-repo "Cache of local repos used to limit git usage." (atom {}))
-
-(defn retrieve-local-git
-  "What `retriever` reads in `prj-dir`, read once."
-  [prj-dir retriever]
-  (if-let [prj-deps (get @local-deps-repo prj-dir)]
-    prj-deps
-    (when-let [prj-data (retriever prj-dir)]
-      (swap! local-deps-repo assoc prj-dir prj-data)
-      prj-data)))
-
 (defn- repo-root
   "The canonical directory of the git repo holding `dir`: the nearest one, itself or a parent, with a `.git`."
   [dir]
