@@ -183,6 +183,20 @@ requirements "Chantier" scoped-to Chantier {
      l'un d'eux échoue."
     priority must
 
+  REQ-CHA-022 "Socle livré une fois ses règles classées" : unwanted
+    depends-on REQ-CHA-005, REQ-CHA-020
+    source "AC-009-17 ; auto-socle#58 ; socle:REQ-DPT-017 ; auto-build:REQ-MNT-017 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Chaque projet lit le socle publié, et refuse aussitôt une règle qu'il n'a pas classée : livrée sans les classements,
+        REQ-SEC-025 a bloqué onze projets et deux mises en production le 2027-01-01. Le socle est seul dans ce cas : une
+        dépendance est épinglée. Il passe quand même d'abord (REQ-CHA-005), car un projet ne peut citer qu'une règle
+        publiée ; les classements, déjà prêts, le suivent aussitôt. Un projet absent du chantier, ou que --only laisse de
+        côté, ne compte que pour ce qu'il a publié. Une règle déjà classée dont le texte change ne bloque aucun projet :
+        elle n'est pas concernée"
+    "Si le socle à livrer contient une règle qu'un projet à qui elle s'applique n'a classée ni dans les commits livrés avec
+     lui, ni sur sa branche d'arrivée, alors le monorepo doit nommer ces règles et ces projets, dès l'annonce de la
+     livraison, et ne rien livrer."
+    priority must
+
   // avis : accord 2027-01-01 60b46682da98
   REQ-CHA-006 "Chantier fermé sans rien perdre" : event-driven
     depends-on REQ-CHA-005, REQ-CHA-010
