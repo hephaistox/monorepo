@@ -175,12 +175,33 @@ requirements "Chantier" scoped-to Chantier {
         autres (auto-build:REQ-SHP-013, auto-build:REQ-SHP-017) et s'essaie sans le local (auto-build:REQ-SHP-014). Le
         socle passe d'abord, sans changer ses épinglages : les contrôles des autres lisent celui qui est publié. La sortie
         de chacun va dans target/chantier. Décisions d'Anthony Caumond du 2026-12-28 : bb la est lancée partout, sites
-        statiques compris. Elle sert un site sur le poste, c'est sa recette, sans le mettre en ligne, et aucun projet
-        n'attend cet essai. Les sites s'essaient un à la fois, à l'adresse que donne la
-        commande ; un essai qui échoue fait échouer la livraison du site (monorepo#37)"
+        statiques compris. Les essais viennent ensuite (REQ-CHA-023) : aucun projet ne les attend"
     "Quand la livraison du chantier est accordée, le monorepo doit lancer bb la dans le socle, puis dans chaque projet dès
      que ceux dont il dépend ont poussé leur commit, sans attendre leurs contrôles, et l'arrêter ou ne pas la lancer si
      l'un d'eux échoue."
+    priority must
+
+  REQ-CHA-023 "Sites livrés essayés un par un" : event-driven
+    depends-on REQ-CHA-005, REQ-PPG-021
+    source "AC-009-18 ; monorepo#46 ; demande d'Anthony Caumond du 2026-12-31"
+    :: "Chaque site s'essayait à sa façon, et deux sites bien livrés ont été annoncés en échec, faute de terminal pour
+        répondre (2026-12-31). Les sites statiques passent d'abord, servis sur le poste, puis les applications, dès que la
+        tourne avec le commit livré. Le navigateur s'ouvre de nouveau, ce qui avait été retiré (monorepo#39) : un seul site à
+        la fois, et seulement quand on est devant le terminal. Toute autre réponse que « ok » laisse le site à essayer : il
+        se reprend en relançant la commande. Le résultat n'est pas gardé : bb prod demande son propre accord"
+    "Quand des sites ont été livrés par un chantier ou une propagation lancés dans un terminal, le monorepo doit ouvrir
+     chacun dans le navigateur, l'un après l'autre, les sites statiques puis les applications, et attendre une réponse
+     avant le suivant, « ok » disant que l'essai est bon."
+    priority should
+
+  REQ-CHA-024 "Essai à faire distingué d'un échec" : event-driven
+    depends-on REQ-CHA-023
+    source "AC-009-18 ; monorepo#46 ; demande d'Anthony Caumond du 2026-12-31"
+    :: "Un site arrivé sur la est livré, même si personne ne l'a essayé : l'annoncer en échec faisait chercher une panne qui
+        n'existait pas. Sans terminal, quand un agent lance la commande, rien ne s'ouvre et tous les sites restent à essayer.
+        Un site qui ne démarre pas est à essayer aussi, avec la raison"
+    "Quand une livraison se termine, le monorepo doit nommer à part les sites livrés et essayés, les sites livrés qui restent
+     à essayer, avec leur adresse, et les projets dont la livraison a échoué, et ne rendre un code d'échec que pour ces derniers."
     priority must
 
   // avis : accord 2027-01-01 4da864057add
@@ -553,11 +574,11 @@ requirements "Propagation" scoped-to Propagation {
     :: "Un site part dès que possible, comme les autres projets. Il attend aussi ceux dont il copie des fichiers sans les
         épingler, auto-core : un fichier copié qui a changé le met en retard. Il suit le chemin d'une application, la puis
         main : son environnement d'essai est le poste, et bb prod, dans son dossier, fait la suite. Les sites sont listés par :sites,
-        dans projects.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues. Il n'y a
-        qu'un clavier : deux essais ouverts ensemble se le disputaient, et l'un passait pour fait (monorepo#37)"
+        dans projects.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues. L'essai se fait avec ceux
+        des applications, un à la fois (REQ-CHA-023)"
     "Quand les projets dont un site statique dépend, ou dont il copie des fichiers, sont à jour, le monorepo doit le
-     livrer comme les autres jusqu'à son essai sur le poste, un site à la fois, dont il donne l'adresse, laisser main telle quelle, et nommer à la fin de la
-     propagation les sites qui attendent leur mise en ligne."
+     livrer comme les autres jusqu'à son essai sur le poste, laisser main telle quelle, et nommer à la fin de la propagation
+     les sites qui attendent leur mise en ligne."
     priority must
 
   // avis : accord 2027-01-01 4dddaaa1cd1d

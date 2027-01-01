@@ -261,6 +261,7 @@ product "monorepo" {
           AC-009-09 "Un clone resté sur une autre branche que celle du chantier est signalé, et ne peut pas être livré"
           AC-009-10 "Le monorepo se modifie dans un chantier, comme un projet, et s'y livre en dernier"
           AC-009-17 "Une règle ajoutée au socle n'est livrée qu'une fois classée dans chaque projet qu'elle concerne"
+          AC-009-18 "Une fois livrés, les sites s'ouvrent un par un, les sites statiques puis les applications, et je réponds au terminal ; un site pas encore essayé n'est pas un échec"
           AC-009-08 "Les applications et les sites essayés vont en production en une commande, après affichage et accord"
         }
       }
