@@ -92,6 +92,7 @@ product "monorepo" {
     satisfaction adequately-served
   }
 
+  // avis : accord 2027-01-01 8dad1e3ead14
   goal "Projets alignés" {
     statement "Chaque projet que la propagation peut pousser est épinglé sur le dernier commit publié de ses dépendances Hephaistox"
     horizon short-term

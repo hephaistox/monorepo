@@ -10,7 +10,7 @@
 requirements "État des projets" scoped-to EtatDesProjets {
   prd-source "monorepo.prd"
 
-  // avis : accord 2027-01-01 84776e91befd
+  // avis : accord 2027-01-01 850a3de6bb1f
   REQ-VUE-001 "Liste des projets" : event-driven
     source "AC-001-01 ; monorepo#44, monorepo#51 ; décision d'Anthony Caumond du 2027-01-01"
     :: "C'étaient les dépôts clonés à côté : un projet pas cloné n'existait pas. Le nom est celui de son dossier dans un
@@ -206,6 +206,7 @@ requirements "Chantier" scoped-to Chantier {
      ou si GitHub ne répond pas, alors le monorepo doit le nommer avec ce qui reste, et ne rien supprimer."
     priority must
 
+  // avis : accord 2027-01-01 05c73450371b
   REQ-CHA-020 "Projets dépendants compris" : event-driven
     depends-on REQ-CHA-010, REQ-CHA-011
     source "AC-009-01, AC-009-11 ; monorepo#52 ; décision d'Anthony Caumond du 2027-01-01"
@@ -218,6 +219,7 @@ requirements "Chantier" scoped-to Chantier {
      qui en dépend, directement ou non, et les nommer, sauf si l'option --alone est donnée."
     priority must
 
+  // avis : accord 2027-01-01 a53964a80848
   REQ-CHA-021 "REPL d'Emacs sur les clones du chantier" : event-driven
     depends-on REQ-CHA-010, REQ-CHA-011
     source "AC-009-02 ; monorepo#53 ; auto-build:REQ-DEV-013 ; décision d'Anthony Caumond du 2027-01-01"
@@ -264,7 +266,7 @@ requirements "Chantier" scoped-to Chantier {
      racine doit être mise sur le commit livré."
     priority must
 
-  // avis : accord 2027-01-01 079fc7ec32f1
+  // avis : accord 2027-01-01 ffbe11ad0b7c
   REQ-CHA-010 "Chantier créé dans son dossier" : event-driven
     source "AC-009-11, AC-009-12 ; monorepo#44, monorepo#49 ; décision d'Anthony Caumond du 2027-01-01"
     :: "Des sessions travaillaient dans les mêmes clones, et un projet n'avait qu'une branche active : elles se gênaient. Un
@@ -376,6 +378,7 @@ requirements "Propagation" scoped-to Propagation {
      locales d'aucun projet."
     priority must
 
+  // avis : accord 2027-01-01 5edf168944be
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
     source "AC-005-03"
     :: "Tout projet qui dépend d'un autre y est, applications, sites et vigie compris : un seul oublié se met à jour à la
@@ -384,6 +387,7 @@ requirements "Propagation" scoped-to Propagation {
     "Le monorepo ne doit pousser que des projets listés dans projects.edn."
     priority must
 
+  // avis : accord 2027-01-01 857b5bff3581
   REQ-PPG-005 "Branche cible du projet" : event-driven
     source "AC-005-03"
     :: "Une application reçoit ses commits sur la, par une pull request, une fois ses contrôles réussis ; sa mise en
@@ -508,6 +512,7 @@ requirements "Propagation" scoped-to Propagation {
     "Quand une propagation nomme un projet dont le dépôt est privé sur GitHub, le monorepo doit faire suivre son nom de (P)."
     priority should
 
+  // avis : accord 2026-12-27 1dc71ed34ee4
   REQ-PPG-022 "Toutes les vagues à la suite" : event-driven
     depends-on REQ-PPG-016, REQ-PPG-019
     source "AC-005-01 ; décision d'Anthony Caumond du 2026-12-25"
@@ -525,7 +530,7 @@ requirements "Propagation" scoped-to Propagation {
      l'option --check est donnée."
     priority should
 
-  // avis : accord 2026-12-29 7e2a217f3d6f
+  // avis : accord 2027-01-01 035336cb9a49
   REQ-PPG-021 "Site statique dans les vagues, essayé sur le poste" : event-driven
     depends-on REQ-PPG-004, REQ-PPG-019
     source "AC-005-05 ; auto-build:REQ-SHP-021 ; monorepo#36 ; décision d'Anthony Caumond du 2026-12-29"
