@@ -1,6 +1,6 @@
 // monorepo — Exigences système
 // Le système nommé dans les énoncés est « le monorepo » : les tâches bb de la racine (bb.edn, src).
-// Un « projet » est un dépôt listé dans resources/propagate.edn, ou le socle ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
+// Un « projet » est un dépôt listé dans projects.edn, ou le socle ; une « dépendance » est une dépendance Hephaistox (com.github.hephaistox) d'un
 // projet ; un « sous-projet » est un dossier d'un projet avec son propre deps.edn.
 // Une exigence est vérifiée par un test de test/unit, ou sa justification dit « Sans test automatisé ».
 // Contextes : État des projets (VUE), Propagation (PPG), Outillage (OTL), Livraison (LVR),
@@ -12,11 +12,11 @@ requirements "État des projets" scoped-to EtatDesProjets {
 
   // avis : accord 2027-01-01 84776e91befd
   REQ-VUE-001 "Liste des projets" : event-driven
-    source "AC-001-01 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    source "AC-001-01 ; monorepo#44, monorepo#51 ; décision d'Anthony Caumond du 2027-01-01"
     :: "C'étaient les dépôts clonés à côté : un projet pas cloné n'existait pas. Le nom est celui de son dossier dans un
-        chantier, attendu par toutes les tâches"
+        chantier, attendu par toutes les tâches. Le fichier est à la racine, où on le voit : il ne sert pas qu'à la propagation"
     "Quand on demande les projets, le monorepo doit afficher le nom de chaque projet listé dans
-     resources/propagate.edn, celui du socle et le sien."
+     projects.edn, celui du socle et le sien."
     priority should
 
   // avis : accord 2027-01-01 a9d7dd3ae490
@@ -206,6 +206,29 @@ requirements "Chantier" scoped-to Chantier {
      ou si GitHub ne répond pas, alors le monorepo doit le nommer avec ce qui reste, et ne rien supprimer."
     priority must
 
+  REQ-CHA-020 "Projets dépendants compris" : event-driven
+    depends-on REQ-CHA-010, REQ-CHA-011
+    source "AC-009-01, AC-009-11 ; monorepo#52 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "Un changement d'auto-build, d'auto-core ou du socle touche tous les autres, par leurs dépendances, leurs fichiers partagés
+        (ext_src.edn) ou leurs règles : essayé seul, il ne se révèle cassant qu'une fois livré. Un projet sans commit est
+        livré avec les dernières versions des autres (REQ-CHA-005) : il ne reste rien à propager. La vigie est prise comme les
+        autres, mais aucun projet ne dépend d'elle. Une petite correction ne vaut pas une dizaine de clones : --alone ne prend
+        que les projets nommés"
+    "Quand on met dans un chantier un projet que projects.edn liste comme partagé, le monorepo doit y mettre aussi chaque projet
+     qui en dépend, directement ou non, et les nommer, sauf si l'option --alone est donnée."
+    priority must
+
+  REQ-CHA-021 "REPL d'Emacs sur les clones du chantier" : event-driven
+    depends-on REQ-CHA-010, REQ-CHA-011
+    source "AC-009-02 ; monorepo#53 ; auto-build:REQ-DEV-013 ; décision d'Anthony Caumond du 2027-01-01"
+    :: "CIDER lance clojure sans passer par bb : il prenait les versions épinglées, et on croyait essayer le code local. Il lit la
+        commande à lancer dans les réglages du dossier : celle du chantier ajoute les clones à ce qu'il demande. Écrits dans
+        .dir-locals-2.el, qu'Emacs lit en plus du .dir-locals.el du projet, et que git ignore dans ce seul clone. Ces
+        fichiers se refont : ils ne retiennent pas la fermeture"
+    "Quand il clone un projet dans un chantier, le monorepo doit y écrire, sans que git le voie, le réglage d'Emacs qui fait
+     prendre au REPL lancé par CIDER les clones du chantier à la place des versions épinglées."
+    priority should
+
   // avis : accord 2027-01-01 7ade7914d892
   REQ-CHA-007 "Chantier mis en production" : event-driven
     depends-on REQ-CHA-004, REQ-OTL-007
@@ -358,7 +381,7 @@ requirements "Propagation" scoped-to Propagation {
     :: "Tout projet qui dépend d'un autre y est, applications, sites et vigie compris : un seul oublié se met à jour à la
         main, et prend du retard. auto-js est mis de côté pour l'instant. auto-socle et le monorepo n'y sont pas : ils
         n'ont auto-build que pour outillage, et tiennent eux-mêmes son épinglage à jour. La vigie épingle auto-build dans le bb.edn d'un sous-dossier"
-    "Le monorepo ne doit pousser que des projets listés dans resources/propagate.edn."
+    "Le monorepo ne doit pousser que des projets listés dans projects.edn."
     priority must
 
   REQ-PPG-005 "Branche cible du projet" : event-driven
@@ -367,7 +390,7 @@ requirements "Propagation" scoped-to Propagation {
         production, bb prod, demande un accord. Un site statique aussi, dont l'environnement d'essai est le poste
         (REQ-PPG-021). Les autres, bibliothèques comprises, les reçoivent sur main, depuis une branche. La branche et la
         pull request sont faites par le bb la du projet, testé dans auto-build"
-    "Quand un projet est poussé, le monorepo doit le pousser sur la branche que resources/propagate.edn lui donne, ou sur
+    "Quand un projet est poussé, le monorepo doit le pousser sur la branche que projects.edn lui donne, ou sur
      main à défaut, n'avancer cette branche que sur le commit validé, et passer par une pull request si ce n'est pas main."
     priority must
 
@@ -509,7 +532,7 @@ requirements "Propagation" scoped-to Propagation {
     :: "Un site part dès que possible, comme les autres projets. Il attend aussi ceux dont il copie des fichiers sans les
         épingler, auto-core : un fichier copié qui a changé le met en retard. Il suit le chemin d'une application, la puis
         main : son environnement d'essai est le poste, et bb prod, dans son dossier, fait la suite. Les sites sont listés par :sites,
-        dans resources/propagate.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues. Il n'y a
+        dans projects.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues. Il n'y a
         qu'un clavier : deux essais ouverts ensemble se le disputaient, et l'un passait pour fait (monorepo#37)"
     "Quand les projets dont un site statique dépend, ou dont il copie des fichiers, sont à jour, le monorepo doit le
      livrer comme les autres jusqu'à son essai sur le poste, un site à la fois, dont il donne l'adresse, laisser main telle quelle, et nommer à la fin de la

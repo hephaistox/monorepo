@@ -93,6 +93,8 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Reviewing the rules before delivering | An opinion is written beside its rule, and refused when the text changed since | `REQ-DEC-002`, `REQ-DEC-003`, `REQ-DEC-005` |
 | Several projects at once: the chantier | The projects of `chantier.edn` take each other, and the socle, from their folder; nothing is changed in their files | `auto-build:REQ-DEV-011`, `auto-build:REQ-DEV-013`, `auto-build:REQ-DEV-015` |
 | Several projects at once: the chantier | A chantier has its own folder, with a clone of each project on its branch; a project can be added later | `REQ-CHA-010`, `REQ-CHA-011` |
+| Several projects at once: the chantier | A chantier on a project all the others share has them all, so that they are tried together before | `REQ-CHA-020` |
+| Several projects at once: the chantier | The REPL started by Emacs takes the clones of the chantier | `REQ-CHA-021` |
 | Several projects at once: the chantier | A chantier is opened for issues, and each branch is linked to one; its name is on them in the GitHub project | `REQ-CHA-015`, `REQ-CHA-017` |
 | Several projects at once: the chantier | The chantiers are listed, with the work each project holds and the projects in several of them | `REQ-CHA-012` |
 | Several projects at once: the chantier | A task runs in every project, each one after those it depends on | `REQ-CHA-001`, `REQ-CHA-002` |
