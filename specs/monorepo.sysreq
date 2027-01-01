@@ -92,10 +92,15 @@ requirements "État des projets" scoped-to EtatDesProjets {
   // avis : accord 2027-01-01 ec5ff59be3f2
   REQ-VUE-007 "Chantiers dans l'avancement" : event-driven
     depends-on REQ-VUE-004, REQ-CHA-012
-    source "AC-001-07 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
-    :: "L'avancement se lit sur GitHub (REQ-VUE-008) : un travail commité dans un chantier n'y paraîtrait pas"
-    "Quand on demande l'avancement, le monorepo doit nommer, pour chaque projet, les chantiers ouverts dont il fait
-     partie, avec le nombre de commits que chacun a à livrer."
+    source "AC-001-07 ; monorepo#44, monorepo#56 ; demande d'Anthony Caumond du 2027-01-01"
+    :: "Une ligne par projet ne suit qu'un commit : quand deux chantiers livraient le monorepo ensemble, un seul se voyait.
+        Le travail d'un chantier est celui de sa branche. Les étapes se lisent comme celles du tableau des projets, jusqu'à la
+        branche d'arrivée : la suite, la et la production, ne dépend plus du chantier. Cette liste remplace les notes « chantier …:
+        N to deliver ». Un projet sans rien à livrer n'a pas de ligne, sinon un chantier sur auto-build en aurait
+        treize ; un chantier qui n'a rien du tout le dit"
+    "Quand on demande l'avancement, le monorepo doit afficher, sous les projets, une liste par chantier ouvert qui donne,
+     pour chacun de ses projets ayant du travail, le nombre de commits à livrer, puis où en est ce travail : poussé, contrôles,
+     arrivé sur la branche d'arrivée."
     priority should
 
   // avis : accord 2027-01-01 7471b6fcea75
