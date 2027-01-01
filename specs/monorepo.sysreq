@@ -193,6 +193,7 @@ requirements "Chantier" scoped-to Chantier {
      si elle y est, puis nommer les projets qu'il contenait."
     priority must
 
+  // avis : accord 2027-01-01 fef4b5dc9e4c
   REQ-CHA-014 "Fermeture refusée s'il reste du travail" : unwanted
     depends-on REQ-CHA-006, REQ-CHA-018
     source "AC-009-07, AC-009-16 ; monorepo#44, monorepo#50, auto-socle#56 ; décision d'Anthony Caumond du 2027-01-01"
@@ -263,6 +264,7 @@ requirements "Chantier" scoped-to Chantier {
      chantier.edn, sans toucher aux autres clones."
     priority must
 
+  // avis : accord 2027-01-01 e2c01a429a3c
   REQ-CHA-018 "Réglages du poste dans chaque clone" : event-driven
     depends-on REQ-CHA-010, REQ-CHA-011
     source "AC-009-16 ; monorepo#48, auto-socle#56 ; socle:REQ-SEC-025"
