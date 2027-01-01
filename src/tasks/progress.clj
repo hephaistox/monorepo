@@ -198,8 +198,8 @@
        tag])))
 
 (defn notes
-  "What the line of a project does not say: the checks and actions that failed or run, and the chantiers it is in,
-  with what each has to deliver."
+  "What the line of a project does not say: the checks and actions that failed or run, and the work at the root. That of the
+  chantiers is told apart, see [[chantier-lines]]."
   [{:keys [error checks others la prod pushed works]}]
   (let [named (fn [state text]
                 (when-let [names (seq (mapcat :names
@@ -213,11 +213,25 @@
                      (when (= :failed (:state prod)) "production is not deployed")
                      (when pushed (named :running "running:"))]
                     (for [{:keys [chantier commits]} works
-                          :when (or chantier (pos? commits))]
-                      (str (if chantier (str "chantier " chantier) "at the root")
-                           ": "
-                           (if (zero? commits) "nothing" commits)
-                           " to deliver")))))))
+                          :when (and (nil? chantier) (pos? commits))]
+                      (str "at the root: " commits " to deliver")))))))
+
+(defn followed
+  "The `work` of a clone, with where it is on its way to the branch of arrival: `:pushed?`, its last commit being in `runs-of`, what
+  GitHub answered by commit, `:pushed` the time when known, `:checks` and `:arrived?` on the branch, whose last commit is
+  `on-target`. `checks` are those the branch waits for."
+  [{:keys [head]
+    :as work}
+   checks
+   on-target
+   runs-of]
+  (let [runs (get runs-of head)]
+    (assoc work
+           :runs runs
+           :pushed? (contains? runs-of head)
+           :pushed (first (sort (map :createdAt runs)))
+           :checks (step checks runs)
+           :arrived? (= head on-target))))
 
 (defn colored
   "`line` with its marks in color, for a terminal: what runs, with its time, on a yellow background, seen at a glance."
@@ -249,6 +263,45 @@
                                 row
                                 widths
                                 (concat row-urls (repeat nil))))))))
+
+(defn chantier-lines
+  "Under the projects, the lines of each of the `chantiers`, their names: one by project it has work for, from the `states`
+  `[repo state]`, with the commits to deliver, then the same steps as [[cells]], up to the branch of arrival. A chantier without
+  any work says so. The cells lead to GitHub when `links?`."
+  [chantiers states links?]
+  (mapcat (fn [chantier]
+            (let [works (for [[repo {:keys [name target works]}] states
+                              {:keys [commits]
+                               :as work}
+                              works
+                              :when (and (= chantier (:chantier work)) (pos? commits))]
+                          (assoc work
+                                 :repo repo
+                                 :target target
+                                 :url (str "https://github.com/hephaistox/" name)))]
+              (if (empty? works)
+                ["" (str "Chantier " chantier ": nothing to deliver")]
+                (into ["" (str "Chantier " chantier)]
+                      (table
+                       (cons ["" "to deliver" "push" "checks" "branch"]
+                             (for [{:keys [repo commits pushed? pushed checks arrived? target]}
+                                   works]
+                               [repo
+                                (str "+" commits)
+                                (if pushed? (or (hour pushed) "✓") "-")
+                                (if pushed? (mark checks) "-")
+                                (if arrived? target "-")]))
+                       (when links?
+                         (cons nil
+                               (for [{:keys [url head pushed? checks arrived? target runs]} works
+                                     :let [commit (str url "/commit/" head)]]
+                                 ;; not pushed, the commit has no page
+                                 (into [url nil]
+                                       (when pushed?
+                                         [commit
+                                          (or (run-url checks runs) (str commit "/checks"))
+                                          (when arrived? (str url "/tree/" target))]))))))))))
+   chantiers))
 
 (def answer-ms
   "How long a command is waited for: a connection cut while the computer slept never answers, and the table would stay as it
@@ -311,8 +364,8 @@
        "workflowRun{url event createdAt updatedAt workflow{name}}}}}"))
 
 (defn question
-  "The one GraphQL question on all the `projects`, `{:name :head}`: their branches, tags and the workflows of the last
-  commit of each branch and of `:head`, the one of the work to deliver. GitHub counts it as one, whatever their number, and apart from the
+  "The one GraphQL question on all the `projects`, `{:name :heads}`: their branches, tags and the workflows of the last
+  commit of each branch and of each of the `:heads`, those of the works to deliver. GitHub counts it as one, whatever their number, and apart from the
   requests of the deliveries."
   [projects]
   (str
@@ -320,7 +373,7 @@
    (str/join
     " "
     (map-indexed
-     (fn [i {:keys [name head]}]
+     (fn [i {:keys [name heads]}]
        (str
         "p"
         i
@@ -330,7 +383,10 @@
         (str/join " "
                   (for [b ["main" "la"]]
                     (str b ":ref(qualifiedName:\"refs/heads/" b "\"){target{" commit-runs "}}")))
-        (when head (str " head:object(oid:" (json/generate-string head) "){" commit-runs "}"))
+        (str/join (map-indexed
+                   (fn [n head]
+                     (str " h" n ":object(oid:" (json/generate-string head) "){" commit-runs "}"))
+                   heads))
         " tags:refs(refPrefix:\"refs/tags/\",first:100,"
         "orderBy:{field:TAG_COMMIT_DATE,direction:DESC})"
         "{nodes{name target{oid ... on Commit{committedDate} ... on Tag{tagger{date} target{oid}}}}}}"))
@@ -354,12 +410,15 @@
   "What `answer`, to the [[question]] on `projects`, says of each, in order: `{:branches {name sha} :tags {name sha}
   :tagged {name date} :runs {sha runs}}`, or its `:error`: a project GitHub does not find does not hide the others."
   [projects {:keys [data errors message]}]
-  (map-indexed (fn [i _]
+  (map-indexed (fn [i {:keys [heads]}]
                  (let [k (str "p" i)
-                       {:keys [main la head tags]
+                       {:keys [main la tags]
                         :as found}
                        (get data (keyword k))
-                       commits (remove nil? [(:target main) (:target la) head])]
+                       commits (remove nil?
+                                       (into [(:target main) (:target la)]
+                                             (map #(get found (keyword (str "h" %))))
+                                             (range (count heads))))]
                    (if found
                      {:branches (into {}
                                       (for [[b {:keys [target]}] {"main" main
@@ -505,7 +564,9 @@
         :sha sha
         ;; pushed, they are the work followed
         :local (if (or (seq work-runs) (= head on-target)) 0 local)
-        :works works
+        :works
+        (for [work works]
+          (update (followed work checks on-target runs-of) :runs (partial mapv #(to-logs dir %))))
         :pushed (first (sort (map :createdAt runs)))
         :checks (step checks runs)
         :others (others checks runs)
@@ -543,6 +604,8 @@
       ;; nothing is wrong with the project: the whole reading is done again
       (when (late? e) (throw e))
       {:name name
+       :target target
+       :works works
        :error (ex-message e)})))
 
 (def refresh-ms
@@ -618,19 +681,22 @@
                                  :name (clones/repository-name repo)
                                  :works works
                                  :head (:head (first (filter (comp pos? :commits) works)))
+                                 :heads (distinct (map :head (filter (comp pos? :commits) works)))
                                  :kind (kind-of config repo)
                                  :target target
                                  :address (get-in config [:addresses repo])
                                  :local-address (get-in config [:local-addresses repo])
                                  :checks (get-in config [:checks repo] [ship/validation])}))))]
     (->> (ask root projects)
-         (pmap (fn [{:keys [repo dir name]
+         (pmap (fn [{:keys [repo dir name target works]
                      :as project}
                     answer]
                  [repo
                   (if dir
                     (read-project dir project answer)
                     {:name name
+                     :target target
+                     :works works
                      :error (or (:error answer) "not read on GitHub")})])
                projects)
          doall)))
@@ -647,8 +713,8 @@
        " s"))
 
 (defn- show!
-  "Prints the `states` of the projects read `at` this time; `live?` in a terminal, `reason` why they are not up to date."
-  [{:keys [title errorln]} live? {:keys [at states]} reason]
+  "Prints the `states` of the projects read `at` this time, then the `chantiers` open; `live?` in a terminal, `reason` why they are not up to date."
+  [{:keys [title errorln]} live? {:keys [at states chantiers]} reason]
   (let [rows (cons columns (map (fn [[repo state]] (into [repo] (cells state))) states))
         urls (when live? (cons nil (map (comp links second) states)))]
     ;; the screen is cleared once all is read: the former table stays meanwhile
@@ -660,11 +726,12 @@
             :let [told (notes state)]
             :when (seq told)]
       (println (str repo " - " (str/join "; " told))))
+    (run! println (map (if live? colored identity) (chantier-lines chantiers states live?)))
     (when live? (println (str "\nUpdated every " (quot refresh-ms 1000) " s, Ctrl-C to stop")))
     (when reason (errorln (stale reason at)))))
 
 (defn run
-  "Tells where each project of the monorepo in `root` is, itself included, in the order they are delivered: in a terminal, the same table is updated until
+  "Tells where each project of the monorepo in `root` is, itself included, in the order they are delivered, then where the work of each chantier open is: in a terminal, the same table is updated until
   Ctrl-C; else, or with `--once`, it is printed once. When GitHub does not answer, the last table stays, with the time since
   when, and it is asked again. Returns an exit code, a failure when a project can't be read."
   [{:keys [errorln normalln]
@@ -683,6 +750,7 @@
       (let [{:keys [states reason]
              :as reading}
             (try {:at (java.time.LocalTime/now)
+                  :chantiers (clones/chantiers root)
                   :states (read-all printers root tmp dirs)}
                  (catch Exception e
                    (if (late? e)

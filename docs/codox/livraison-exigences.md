@@ -111,6 +111,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Several projects at once: the chantier | A chantier is closed on request, and only when nothing would be lost | `REQ-CHA-006`, `REQ-CHA-014` |
 | Several projects at once: the chantier | From the folder of a chantier, a command is about it, without naming it | `REQ-CHA-016` |
 | Where each project is | Each step of every project, up to production, is read when asked for, and never written | `REQ-VUE-004` |
+| Where each project is | Under the projects, each chantier open has its list: the commits to deliver of each of its projects, and how far they are | `REQ-VUE-007` |
 | If something goes wrong | Each command can be run alone, to resume after a failure | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
 | If something goes wrong | A project that fails in a propagation keeps its former pins, and only those depending on it wait; its copy is kept | `REQ-PPG-007`, `REQ-PPG-012` |
 | If something goes wrong | `bb prod` can be run alone after a failure | `auto-build:REQ-SHP-008` |

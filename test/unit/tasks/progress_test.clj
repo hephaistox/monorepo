@@ -92,13 +92,15 @@
 (deftest question-test
   (testing "REQ-VUE-004 one question for all the projects"
     (let [q (sut/question [{:name "a"
-                            :head "h1"}
+                            :heads ["h1" "h2"]}
                            {:name "b"
-                            :head "h2"}])]
+                            :heads ["h3"]}
+                           {:name "c"}])]
       (is (= ["p0:repository(owner:\"hephaistox\",name:\"a\")"
-              "p1:repository(owner:\"hephaistox\",name:\"b\")"]
+              "p1:repository(owner:\"hephaistox\",name:\"b\")"
+              "p2:repository(owner:\"hephaistox\",name:\"c\")"]
              (re-seq #"p\d:repository\([^)]*\)" q)))
-      (is (= ["h1" "h2"] (map second (re-seq #"object\(oid:\"([^\"]+)\"" q))))
+      (is (= ["h1" "h2" "h3"] (map second (re-seq #"object\(oid:\"([^\"]+)\"" q))))
       (is (= (count (filter #{\{} q)) (count (filter #{\}} q)))))))
 
 (deftest answers-test
@@ -115,7 +117,8 @@
                   :checkSuites {:nodes suites}})
         answer {:data {:p0 {:main {:target (commit "m" suite {:status "QUEUED"})}
                             :la nil
-                            :head (commit "h" (assoc suite :status "IN_PROGRESS" :conclusion nil))
+                            :h0 nil
+                            :h1 (commit "h" (assoc suite :status "IN_PROGRESS" :conclusion nil))
                             :tags {:nodes [{:name "1.0.0"
                                             :target {:oid "t"
                                                      :tagger {:date at-1}
@@ -126,7 +129,10 @@
                        :p1 nil}
                 :errors [{:path ["p1"]
                           :message "not found"}]}
-        [a b] (sut/answers [{:name "a"} {:name "b"}] answer)]
+        [a b] (sut/answers [{:name "a"
+                             :heads ["not pushed" "h"]}
+                            {:name "b"}]
+                           answer)]
     (testing "REQ-VUE-004 the branches, the tags on the commit they name, the workflows by commit"
       (is (= {"main" "m"} (:branches a)))
       (is (= {"1.0.0" "c"
@@ -298,10 +304,7 @@
 
 (deftest notes-test
   (testing "REQ-VUE-004 what failed, what runs is named under the table"
-    (is (= ["failed: Audit"
-            "running: CodeQL"
-            "chantier file: 3 to deliver"
-            "chantier other: nothing to deliver"]
+    (is (= ["failed: Audit" "running: CodeQL" "at the root: 2 to deliver"]
            (sut/notes (assoc base
                              :checks {:state :failed
                                       :names ["Audit"]}
@@ -309,11 +312,55 @@
                                       :names ["CodeQL"]}
                              :works [{:chantier "file"
                                       :commits 3}
-                                     {:chantier "other"
-                                      :commits 0}
-                                     {:commits 0}]))))
+                                     {:commits 2}]))))
     (is (= ["no"] (sut/notes {:error "no\nmore"})))
     (is (empty? (sut/notes base)))))
+
+(deftest chantiers-test
+  (let [runs-of {"pushed1" [(assoc (run-of "A" "failure" at-2) :url "run")]
+                 "arrived1" [(run-of "A" "success" at-2)]
+                 "new1" []}
+        work (fn [chantier head commits]
+               (sut/followed {:chantier chantier
+                              :head head
+                              :commits commits}
+                             ["A"]
+                             "arrived1"
+                             runs-of))
+        h0 (sut/hour "2026-01-01T10:00:00Z")
+        states [["build"
+                 {:name "auto-build"
+                  :target "main"
+                  :works [(work "one" "local1" 3) (work "two" "pushed1" 1)]}]
+                ["app"
+                 {:name "app"
+                  :target "la"
+                  :works [(work "one" "arrived1" 2) (work "two" "new1" 4) (work "empty" "x" 0)]}]
+                ["root"
+                 {:name "root"
+                  :error "no"
+                  :works [{:chantier "one"
+                           :head "x"
+                           :commits 5}
+                          {:commits 9}]}]]
+        lines (sut/chantier-lines ["empty" "one" "two"] states false)
+        words #(clojure.string/split (clojure.string/trim %) #" {2,}")]
+    (testing
+      "REQ-VUE-007 each chantier open has its list, the work of each of its projects, step by step"
+      (is (= [["Chantier empty: nothing to deliver"]
+              ["Chantier one"]
+              ["to deliver" "push" "checks" "branch"]
+              ["build" "+3" "-" "-" "-"]
+              ["app" "+2" h0 (str "✓ " h2) "la"]
+              ["root" "+5" "-" "-" "-"]
+              ["Chantier two"]
+              ["to deliver" "push" "checks" "branch"]
+              ["build" "+1" h0 "✗" "-"]
+              ["app" "+4" "✓" "▶" "-"]]
+             (map words (remove #{""} lines)))))
+    (testing "REQ-VUE-007 a step leads to GitHub, the one that failed to its run"
+      (is (some #(clojure.string/includes? % "]8;;run")
+                (sut/chantier-lines ["two"] states true))))))
 
 (deftest width-test
   (testing "REQ-VUE-004 a line holds in a terminal of 100 characters"

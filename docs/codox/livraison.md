@@ -318,7 +318,7 @@ The delivery of 31 December 2026, eleven projects, landing left out, confirms th
 
 | Column | What it tells |
 | --- | --- |
-| **commit**, **here** | the last commit pushed, and how many the chantiers still have to deliver; under the table, each chantier is named with its own |
+| **commit**, **here** | the last commit pushed, and how many the chantiers still have to deliver |
 | **push** | when it reached GitHub |
 | **checks** | the critical ones, those its branch waits for |
 | **branch** | `la` or `main`, once it has the commit |
@@ -327,7 +327,9 @@ The delivery of 31 December 2026, eleven projects, landing left out, confirms th
 | **prod** | read the same way for every project: ✓ all is delivered, and since when; « 3 waiting », the commits that wait for `bb prod`. The production of a library is its last version, that of auto-socle and of the monorepo is their `main`, where they are used from. « main » alone: never released, what runs elsewhere is not known here |
 | **version** | the last version of a library |
 
-Under the table, what failed or runs is named, and the changes not committed.
+Under the table, what failed or runs is named.
+
+Then comes a list for each chantier open, a line for each of its projects with work to deliver: how many commits, then **push**, **checks** and **branch**, read as above. What follows, `la` and production, is in the table of the projects. A chantier without any work says so.
 
 In the terminal, each cell is a link, if the terminal knows them: a step leads to its page on GitHub, or to the run that failed or runs; **la** and **prod** lead to the site itself, **version** to its tag.
 
