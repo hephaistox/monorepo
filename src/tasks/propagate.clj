@@ -535,11 +535,12 @@
               "Static sites tried here, not online yet, once agreed `bb prod` in the directory of each: "
               (names to-put-online))))
           (when (empty? left) (normalln "Every project is up to date")))
-        ;; the copy a project keeps after a failure is a worktree of its clone
+        ;; the checks are read from the clones: they are deleted after. The copy a project keeps after a failure is a worktree of
+        ;; its clone
         (if failed?
-          (normalln "The clones are kept in" (uri-str (:dir tree)))
-          (fs/delete-tree (:dir tree)))
-        (if (and (not failed?) (or (not-any? :gh pushed) (watch-runs printers pushed))) 0 1)))))
+          (do (normalln "The clones are kept in" (uri-str (:dir tree))) 1)
+          (try (if (or (not-any? :gh pushed) (watch-runs printers pushed)) 0 1)
+               (finally (fs/delete-tree (:dir tree)))))))))
 
 (defn run
   "`bb propagate <project> [--sequence] [--except <project>] [--only <project>] [--check] [--dry-run]`."

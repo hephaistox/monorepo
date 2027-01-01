@@ -554,6 +554,35 @@
           (is (= ["`lib_c`: no `main` on GitHub, left out"] @errors))
           (fs/delete-tree (:dir tree)))))))
 
+(deftest checks-read-test
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        remotes (fs/path tmp "remotes")
+        _ (write-files root {sut/config-file {:projects ["lib"]}})
+        _ (repo! (fs/path tmp "work") remotes "lib" {"deps.edn" {}})
+        seen (atom [])
+        say (constantly nil)]
+    (testing "REQ-PPG-013: the checks are read in the clones, deleted only after"
+      (with-redefs [clones/address #(str (fs/path remotes (str % ".git")))
+                    sut/github-repo (constantly "o/lib")
+                    sut/private? (constantly false)
+                    sut/deliver-projects! (constantly {"lib" {:status :pushed
+                                                              :sha "s"}})
+                    sut/watch-runs (fn [_ pushed]
+                                     (reset! seen (mapv (juxt :dir (comp fs/exists? :dir)) pushed))
+                                     true)]
+        (is (= 0
+               (sut/propagate {:title say
+                               :normalln say
+                               :errorln say
+                               :uri-str identity}
+                              root
+                              "lib"
+                              {})))
+        (is (= [true] (map second @seen)))
+        (is (not-any? fs/exists? (map first @seen)) "nothing is left")))
+    (fs/delete-tree tmp)))
+
 (defn- local-state
   "What a propagation must leave as is in the repo `dir`: files, current branch, local branches."
   [dir]
