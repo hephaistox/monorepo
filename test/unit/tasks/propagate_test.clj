@@ -124,7 +124,12 @@
         (constantly
          (fn
           [repository]
-          (str (fs/path remotes (str (clojure.string/replace repository "-" "_") ".git"))))))
+          ;; `auto-socle` keeps its name, `lib-core` is in `lib_core`
+          (->>
+           [repository (clojure.string/replace repository "-" "_")]
+           (map (fn [n] (str (fs/path remotes (str n ".git")))))
+           (sort-by (complement fs/exists?))
+           first))))
        ;; who tries a static site presses Enter
        (alter-var-root (resolve 'la/typed!) (constantly (constantly "")))
        (println :exit (t/run level1-header args)))
@@ -280,6 +285,63 @@
       (is (= busy0 (remote-sha remotes "busy" "main"))))
     (testing "REQ-PPG-015: a name that is no project is told, nothing is pushed"
       (is (str/includes? (propagate root ["tool" "--except" "bsy"]) ":exit 1")))))
+
+(deftest root-test
+  (let [tmp (fs/create-temp-dir)
+        root (fs/path tmp "mono")
+        work (fs/path tmp "work")
+        remotes (fs/path tmp "remotes")
+        tool0 (repo! work remotes "tool" {"deps.edn" {}})
+        pin {:deps {'com.github.hephaistox/tool {:git/sha tool0}}}
+        _ (repo! work remotes "auto-socle" {"bb.edn" pin})
+        _ (repo! work
+                 remotes
+                 "monorepo"
+                 {"bb.edn" pin
+                  ".gitignore" "target\n"
+                  ".zprintrc" (slurp ".zprintrc")
+                  "projects.edn" {:projects ["tool" "auto-socle" "monorepo"]}})
+        _ (git tmp "clone" "-q" (fs/path remotes "monorepo.git") root)
+        head #(git root "rev-parse" "HEAD")
+        change! #(publish! (fs/path work "tool") {"src.clj" %} %)
+        pinned #(get-in (remote-edn remotes % "main" "bb.edn")
+                        [:deps 'com.github.hephaistox/tool :git/sha])]
+    (testing "REQ-PPG-011: nothing moves with --dry-run, the root neither"
+      (let [before (head)]
+        (change! "(ns a)")
+        (is (str/includes? (propagate root ["tool" "--dry-run"]) ":exit 0"))
+        (is (= before (head) (remote-sha remotes "monorepo" "main")))))
+    (testing "REQ-PPG-004: the socle and the monorepo receive the change as the others do"
+      (let [tool1 (change! "(ns b)")
+            out (propagate root ["tool"])]
+        (is (str/includes? out ":exit 0") out)
+        (is (= tool1 (pinned "auto-socle") (pinned "monorepo")))
+        (testing "REQ-PPG-024: the root follows the monorepo"
+          (is (str/includes? out "The root is on the commit delivered"))
+          (is (= (remote-sha remotes "monorepo" "main") (head))))))
+    (testing "REQ-PPG-024: a root with a change not committed is left as it is, and told"
+      (let [before (head)
+            tool2 (change! "(ns c)")
+            _ (spit (str (fs/path root ".zprintrc")) "{}")
+            out (propagate root ["tool"])]
+        (is (= tool2 (pinned "monorepo")))
+        (is (= before (head)))
+        (is (= "{}" (slurp (str (fs/path root ".zprintrc")))))
+        (is (str/includes? out "it has changes not committed"))
+        (git root "checkout" "-q" ".zprintrc")))
+    (testing "REQ-PPG-024: so is one on another branch, or with a commit of its own"
+      (git root "switch" "-q" "-c" "other")
+      (let [before (head)]
+        (change! "(ns d)")
+        (is (str/includes? (propagate root ["tool"]) "it is not on `main`"))
+        (is (= before (head))))
+      (git root "switch" "-q" "main")
+      (git root "commit" "-q" "--allow-empty" "-m" "own")
+      (let [before (head)]
+        (change! "(ns e)")
+        (is (str/includes? (propagate root ["tool"]) "has work of its own"))
+        (is (= before (head)))))
+    (fs/delete-tree tmp)))
 
 (deftest only-test
   (let [graph {"core" #{"build"}

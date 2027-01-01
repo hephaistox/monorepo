@@ -12,7 +12,7 @@
    [tasks.clones          :as clones]
    [tasks.propagate       :as propagate]))
 
-(def socle "The project of the socle, that no propagation updates." "auto-socle")
+(def socle "The project of the socle." "auto-socle")
 
 (defn kind-of
   "What delivering `repo` means, from the `config` of `bb propagate`: `:application`, `:site`, `:branch` when it is used
@@ -575,7 +575,7 @@
   dependencies, as they are on their delivery branch. One that can't be is asked again the next time."
   [root config tmp dirs]
   (->>
-    (conj (vec (:projects config)) socle clones/monorepo)
+    (distinct (concat (:projects config) [socle clones/monorepo]))
     (remove @dirs)
     (mapv
      (fn [repo]
@@ -606,7 +606,7 @@
   (let [config (propagate/read-config root)
         _ (read-files! root config tmp dirs)
         works (clones/works root)
-        repos (conj (vec (:projects config)) socle)
+        repos (vec (remove #{clones/monorepo} (distinct (concat (:projects config) [socle]))))
         projects (->> (ordered (dependencies printers @dirs repos) repos)
                       ;; the last one a delivery goes through
                       (#(concat % [clones/monorepo]))

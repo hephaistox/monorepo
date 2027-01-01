@@ -1,6 +1,6 @@
 ;; The projects, read by all the commands of the monorepo (src/tasks/propagate.clj, `read-config`).
-;; :projects - the projects `bb propagate` may push to: every one depending on another, but auto_js, set aside for now, and
-;; auto-socle, that has auto-build as its tooling only and keeps its pin by itself. Another repo of the directory is never touched.
+;; :projects - the projects `bb propagate` may push to: every one depending on another, this monorepo included, but auto_js, set
+;; aside for now. Another repo is never touched.
 ;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
 ;; applications and static sites: they receive them on `la`, by a pull request; `bb prod` then moves their `main`.
 ;; :sites - the static sites: the trial environment of their `la` is the computer, they are started there once it moved.
@@ -19,6 +19,7 @@
              "landing" "https://hephaistox.fr"}
  :checks {"agora" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "auto-network-design" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
+          "auto-socle" ["Commit validation" "Vulnerabilities"]
           "auto_build" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "auto_core" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "auto_opti" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
@@ -28,11 +29,13 @@
           "himalaya" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "landing"
           ["Commit validation" "Vulnerabilities" "Dependencies up to date" "Audit" "Links"]
+          "monorepo" ["Commit validation" "Vulnerabilities" "Dependencies up to date"]
           "vigie" ["Commit validation" "Vulnerabilities"]}
  :local-addresses {"escaliers-blues" "http://localhost:8123"
                    "himalaya" "http://127.0.0.1:8097"}
  :projects ["agora"
             "auto-network-design"
+            "auto-socle"
             "auto_build"
             "auto_core"
             "auto_opti"
@@ -41,6 +44,7 @@
             "escaliers-blues"
             "himalaya"
             "landing"
+            "monorepo"
             "vigie"]
  :shared ["auto_build" "auto_core" "auto-socle"]
  :sites ["escaliers-blues" "himalaya"]

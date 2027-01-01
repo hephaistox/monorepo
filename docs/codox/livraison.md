@@ -71,7 +71,7 @@ The case at best:
 - **All at once**: finishing a project unlocks all those that waited for it. They are prepared together, the short blue bars, and GitHub checks them together. The two static sites are among them.
 - **In order**: a project moves once the one it depends on has moved. auto-network-design waits for auto-sim; no application waits for auto-sim.
 - **Promote**: the three applications and the two static sites at the same time. One after the other, add about 6 min.
-- **Not in the drawing**: monorepo and auto-socle use auto-build as a tool only, and update their own pin. The tag comes last, and is not timed.
+- **Not in the drawing**: monorepo and auto-socle, updated at the same time as auto-core. The tag comes last, and is not timed.
 
 <br>
 
@@ -159,7 +159,7 @@ For a change of auto-build:
 
 | Wave | Projects, all at once |
 | --- | --- |
-| **1** | auto-core, vigie |
+| **1** | auto-core, vigie, auto-socle, monorepo |
 | **2**, unlocked by auto-core | auto-opti, landing, box63, agora, escaliers-blues, himalaya |
 | **3**, unlocked by auto-opti | auto-sim |
 | **4**, unlocked by auto-sim | auto-network-design |
@@ -172,6 +172,7 @@ For a change of auto-build:
 
 - **A project has to be adapted**: it keeps its former version. Adapt it in a chantier, with the library when both change; they are delivered together.
 - **A static site starts as soon as possible**, like any other project: in the wave after the projects it pins, or copies files from. Its trial environment is your computer: once GitHub has checked it, the command gives its address there, one site at a time; try it, then press Enter. It is not online until `bb prod`, in its folder.
+- **The monorepo is one of the projects**: once it has moved, the root, where you run the command, is put on its new commit. With a change not committed, another branch or a commit of its own, the root is left as it is, and the command says so.
 - **A private repository** is followed by (P) in what the command prints.
 - **auto-build changes again on the way**: the projects already done are late again, and come back in the first wave.
 - **On Mondays at 5:00 UTC**, the automatic update moves every project still late, static sites included.

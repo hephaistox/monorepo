@@ -258,38 +258,6 @@
     (is (= "test monorepo " (str (last (:ran (run (delivering-monorepo {}) "test"))))))
     (is (not-any? #(str/includes? % "monorepo") (:ran (run (monorepo false content) "hello"))))))
 
-(deftest update-root-test
-  (testing "REQ-CHA-009: the root is moved to the commit delivered, unless it is elsewhere"
-    (let [tmp (str (fs/create-temp-dir))
-          at (fn [d] (str (fs/path tmp d)))
-          head #(str/trim (:out (git (at %) "rev-parse" "HEAD")))
-          deliver! (fn [message]
-                     (git (at "work")
-                          "-c"
-                          "user.name=t" "-c"
-                          "user.email=t@t" "commit"
-                          "-q" "--allow-empty"
-                          "-m" message)
-                     (git (at "work") "push" "-q" "origin" "HEAD:main"))
-          told (atom [])
-          update! #(sut/update-root! {:normalln (fn [& _])
-                                      :errorln (fn [& texts] (swap! told conj (first texts)))}
-                                     (at "root"))]
-      (git tmp "init" "-q" "--bare" "-b" "main" "hub")
-      (git tmp "clone" "-q" "hub" "work")
-      (deliver! "first")
-      (git tmp "clone" "-q" "hub" "root")
-      (deliver! "second")
-      (update!)
-      (is (= (head "work") (head "root")))
-      (is (empty? @told))
-      (git (at "root") "switch" "-q" "-c" "other")
-      (deliver! "third")
-      (update!)
-      (is (not= (head "work") (head "root")))
-      (is (str/includes? (first @told) "not on `main`"))
-      (fs/delete-tree tmp))))
-
 (deftest branch-test
   (let [names ["app" "auto_core" "other" "socle"]
         dir-of clone-of

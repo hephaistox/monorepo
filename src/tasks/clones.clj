@@ -73,3 +73,16 @@
             (when (git? root)
               [{:repo monorepo
                 :dir (str root)}]))))
+
+(defn update-root!
+  "Moves `root`, where the commands run, to the commit of `main` just delivered. One on another branch, or that git refuses to move, is
+  left as it is, and told."
+  [{:keys [normalln errorln]} root]
+  (when (fs/exists? (fs/path root ".git"))
+    (let [git (fn [& args] (apply ship/sh root "git" args))]
+      (if (and (= "main" (:out (git "branch" "--show-current")))
+               (:ok? (git "fetch" "-q" "origin"))
+               (:ok? (git "merge" "-q" "--ff-only" "origin/main")))
+        (normalln "The root is on the commit delivered")
+        (errorln
+         "The root is not on the commit delivered: it is not on `main`, or has work of its own")))))

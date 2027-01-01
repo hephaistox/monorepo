@@ -13,4 +13,6 @@
                         :normalln #(swap! printed conj %)}
                        root)
       (is (= ["app, auto-socle, lib, monorepo"] @printed))
+      (is (= ["monorepo" "lib" "auto-socle"] (sut/all {:projects ["monorepo" "lib"]}))
+          "One that is listed is told once")
       (fs/delete-tree root))))

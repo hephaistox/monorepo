@@ -15,6 +15,9 @@
   projects it copies files from too; once checked, it is started on the computer, and `main` does not move: its own
   `bb prod` puts it online. A private repository is told by (P).
 
+  The monorepo is one of the projects: once its `main` moved, the root, where the command runs, follows, unless work is under
+  way there.
+
   With `--check`, every project is tested here first, one after the other, and pushed only when its tests
   pass. With `--except <project>`, that project is left alone, as one not allowed. With `--only <project>`, only that
   project follows, once those it depends on did. The chains of the commits pushed are awaited at the end."
@@ -467,6 +470,15 @@
       (#{"--sequence" "-s"} a) (recur more (assoc res :sequence? true))
       :else (recur more (update res :projects (fnil conj []) a)))))
 
+(defn- follow-root!
+  "Moves `root` to the commit of the monorepo just delivered, see [[tasks.clones/update-root!]]; changes not committed there leave it as it is."
+  [{:keys [errorln]
+    :as printers}
+   root]
+  (if (str/blank? (:out (git root "status" "--porcelain")))
+    (clones/update-root! printers root)
+    (errorln "The root is not on the commit delivered: it has changes not committed")))
+
 (defn propagate
   "Propagates the change of `source` in the monorepo at `root` (see the namespace). Returns an exit code."
   [{:keys [title normalln errorln uri-str]
@@ -536,6 +548,7 @@
         (doseq [[repo {:keys [status reason]}] results
                 :when (#{:failed :skipped} status)]
           (errorln (format "%-10s %s: %s" (shown projects repo) (name status) reason)))
+        (when (= :pushed (get-in results [clones/monorepo :status])) (follow-root! printers root))
         (let [left (into #{}
                          (remove #(#{:pushed :up-to-date :dry-run} (get-in results [% :status])))
                          late)

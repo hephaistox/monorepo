@@ -194,18 +194,6 @@
                        task
                        args))))
 
-(defn update-root!
-  "Moves `root`, where the commands run, to the commit of `main` just delivered. One on another branch, or that git refuses to move, is
-  left as it is, and told."
-  [{:keys [normalln errorln]} root]
-  (when (fs/exists? (fs/path root ".git"))
-    (if (and (= "main" (git-answer root "branch" "--show-current"))
-             (git-answer root "fetch" "-q" "origin")
-             (git-answer root "merge" "-q" "--ff-only" "origin/main"))
-      (normalln "The root is on the commit delivered")
-      (errorln
-       "The root is not on the commit delivered: it is not on `main`, or has work of its own"))))
-
 (defn deliver-chantier
   "`bb chantier la`: tells what each project of the `chantier` in `dir` would deliver, and with `go?`, once
   asked, delivers them all at the same time, each as soon as those it depends on are pushed, see [[tasks.la/deliver-all!]]: its own
@@ -331,7 +319,7 @@
         (if done?
           (normalln "All is delivered")
           (normalln "Run again, the command goes on with what is left"))
-        (when (= :delivered (results clones/monorepo)) (update-root! printers root))
+        (when (= :delivered (results clones/monorepo)) (clones/update-root! printers root))
         (if (every? #{:delivered} (vals results)) 0 1)))))
 
 (defn promote-chantier

@@ -2,6 +2,7 @@
   (:require
    [auto-build.tasks.ship :as ship]
    [babashka.fs           :as fs]
+   [clojure.string        :as str]
    [clojure.test          :refer [deftest is testing]]
    [tasks.clones          :as sut]
    [tasks.progress        :as progress]))
@@ -46,3 +47,30 @@
       (git root "init" "-q")
       (is (= ["lib_core" "monorepo"] (map :repo (sut/works root)))))
     (fs/delete-tree tmp)))
+
+(deftest update-root-test
+  (testing "REQ-CHA-009: the root is moved to the commit delivered, unless it is elsewhere"
+    (let [tmp (str (fs/create-temp-dir))
+          at (fn [d] (str (fs/path tmp d)))
+          head #(git (at %) "rev-parse" "HEAD")
+          deliver! (fn [message]
+                     (git (at "work") "commit" "-q" "--allow-empty" "-m" message)
+                     (git (at "work") "push" "-q" "origin" "HEAD:main"))
+          told (atom [])
+          update! #(sut/update-root! {:normalln (fn [& _])
+                                      :errorln (fn [& texts] (swap! told conj (first texts)))}
+                                     (at "root"))]
+      (git tmp "init" "-q" "--bare" "-b" "main" "hub")
+      (git tmp "clone" "-q" "hub" "work")
+      (deliver! "first")
+      (git tmp "clone" "-q" "hub" "root")
+      (deliver! "second")
+      (update!)
+      (is (= (head "work") (head "root")))
+      (is (empty? @told))
+      (git (at "root") "switch" "-q" "-c" "other")
+      (deliver! "third")
+      (update!)
+      (is (not= (head "work") (head "root")))
+      (is (str/includes? (first @told) "not on `main`"))
+      (fs/delete-tree tmp))))
