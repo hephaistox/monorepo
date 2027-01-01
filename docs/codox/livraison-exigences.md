@@ -144,6 +144,7 @@ These requirements are about delivery, but change nothing in what the page says 
 | `auto-build:REQ-SHP-012` | an option for the delay the projects have to take a commit |
 | `auto-build:REQ-SHP-014` | how a delivery sets the chantier apart |
 | `auto-build:REQ-SHP-022` | what the command waits for when GitHub refuses for a while |
+| `auto-build:REQ-SHP-025` | what the message keeps when commits are squashed: the removals agreed |
 | `auto-build:REQ-SHP-020` | an option to test on the computer too, what GitHub checks anyway |
 | `auto-build:REQ-PUB-001` | the arguments the command asks for |
 | `auto-build:REQ-PUB-009` | how the tag reaches GitHub |
