@@ -5,4 +5,5 @@
                                            ".github/workflows/dependabot_merge.yml"
                                            ".github/workflows/dependencies.yml"
                                            ".github/workflows/deps_check.yml"
+                                           ".github/workflows/release.yml"
                                            ".github/workflows/vulnerabilities.yml"]}}

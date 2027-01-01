@@ -1,0 +1,89 @@
+name: Release
+# Shared by the hephaistox libraries, copied from auto-build by `bb copy`.
+# A version is published by the chain only (socle:REQ-CHD-001): started by `bb prod 1.3.2`, or from the Actions
+# tab. Every commit of main is a release candidate, checked when it reached main and tried by the projects using it:
+# nothing is tested again. `bb deploy` puts the tag on this very commit, once
+# it is on main, validated, and the tag does not exist (socle:REQ-BIB-010, socle:REQ-BIB-011), nothing blocks it on
+# GitHub: no stray branch, issue labelled « bloquant » nor pull request, the workflows green (socle:REQ-BIB-008), and every
+# internal consumer pins it on its validated main, the production of an application included (socle:REQ-BIB-009,
+# socle:REQ-CHD-015). Its documentation is online already, published when the commit reached main (REQ-DOC-010).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version to publish, e.g. 1.3.2
+        type: string
+        required: true
+      message:
+        description: Message of the version
+        type: string
+        required: true
+      commit:
+        description: Commit of main to publish, the one that was tried
+        type: string
+        required: true
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    permissions:
+      # the tag is pushed with the token of the workflow
+      contents: write
+      actions: read
+      # read to know nothing blocks it in the repository
+      issues: read
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          # main and the tags too
+          fetch-depth: 0
+      - name: Versions of the tools
+        # Fixed in .github/tool-versions.env, out of the workflows (socle:REQ-CHD-012, socle:REQ-MAJ-008)
+        run: grep -E '^[A-Z0-9_]+=' .github/tool-versions.env >> "$GITHUB_ENV"
+      - name: Cache clojure dependencies
+        # Restored before the first bb or clojure call, so a run does not depend on Maven Central and
+        # GitHub answering: both refuse robots with 429 at times (auto-build:REQ-NFR-009, socle:REQ-CHD-011)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+            ~/.deps.clj
+          key: cljdeps-${{ github.workflow }}-${{ hashFiles('deps.edn', 'bb.edn') }}
+          restore-keys: cljdeps-${{ github.workflow }}-
+      - name: Install java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+      - name: Install clojure tools
+        uses: DeLaGuardo/setup-clojure@904f30e4c15ed93873427f018aac3de830a2f04a #v13.8.0
+        with:
+          cli: ${{ env.CLOJURE_CLI_VERSION }}
+          bb: ${{ env.BB_VERSION }}
+      - name: Dependencies of bb
+        # The first bb call fetches what bb.edn declares (auto-build in a project): a source that refuses it
+        # is tried again 30 then 60 s later (auto-build:REQ-NFR-009, socle:REQ-CHD-011)
+        run: |
+          for attempt in 1 2 3; do
+            bb prepare && exit 0
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::The dependencies of bb could not be fetched, tried again in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+      - name: Publish the version
+        # The token of the workflow opens this repository only: the private consumers are read with CONSUMERS_TOKEN, a
+        # read-only one (auto-build:REQ-PUB-014). The tag is pushed with the token of the workflow, kept by the checkout
+        env:
+          GH_TOKEN: ${{ secrets.CONSUMERS_TOKEN || github.token }}
+          TAG: ${{ inputs.tag }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          bb deploy -t "$TAG" -m "$MESSAGE"

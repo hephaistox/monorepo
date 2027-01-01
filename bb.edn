@@ -29,6 +29,9 @@
    "Every rule of the page on delivery is held by a requirement, and every requirement told there"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.delivery :as td]]
    :task (System/exit (td/check level1-header "."))}
+  deploy {:doc "Tag a version, by the Release workflow only, started by `bb prod`"
+          :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.deploy :as deploy]]
+          :task (System/exit (deploy/deploy level1-header "." "main" (current-task)))}
   deps
   {:doc
    "Upgrade auto-build, and the tools of the chain published for 7 days (at once for a fix: --security)"
@@ -84,10 +87,11 @@
   local {:doc "Try by hand, before delivering: what propagate would push, without pushing"
          :requires [[auto-build.echo :refer [level1-header]] [tasks.propagate :as tp]]
          :task (System/exit (tp/run level1-header (concat *command-line-args* ["--dry-run"])))}
-  prod {:doc
-        "Release: `bb prod 1.2.3` tags the current commit, already on main, validated and tried"
-        :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.ship :as ship]]
-        :task (System/exit (ship/promote level1-header "." path))}
+  prod
+  {:doc
+   "Release: `bb prod 1.2.3` has the chain tag the current commit, already on main, validated and tried"
+   :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.ship :as ship]]
+   :task (System/exit (ship/promote level1-header "." path))}
   progress {:doc "Follow each project on its way to production, until Ctrl-C; --once prints it once"
             :requires [[auto-build.echo :refer [level1-header]] [tasks.progress :as tp]]
             :task (System/exit (apply tp/run level1-header "." *command-line-args*))}
