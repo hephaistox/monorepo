@@ -20,6 +20,12 @@ Règles :
   `propres/<projet>/avis`), les recopier avec `bb decisions --apply <fichier>`, commiter les seuls avis. Un accord donné
   sur un texte inchangé ne se redemande pas. « never reviewed », dans `bb tidy`, dit seulement qu'aucun avis n'est
   recopié.
+- Une fonctionnalité n'est développée qu'une fois sa spec relue et acceptée par l'utilisateur
+  (https://github.com/hephaistox/auto-socle/issues/54) : écrire d'abord la spec, seule, la lui faire lire, attendre son
+  accord sur ce texte exact, recopier cet avis, puis coder. Cela vaut pour tout élément ajouté, modifié, même dans sa
+  seule raison, ou retiré, dans les `.prd`, `.sysreq`, `.arch` et `.domain`. Un accord sur l'idée ne vaut pas accord sur
+  le texte, et un texte modifié ensuite se fait relire à nouveau. Ne sont pas concernées : une mise à jour de
+  dépendances, une correction qui remet le code en accord avec une spec inchangée.
 - Un commit qui termine une issue finit par « Closes #12 », une ligne par issue : sa livraison la ferme
   (socle:REQ-DPT-019). Une issue traitée en partie est citée sans ce mot.
 - Livrer ici : `bb la -m "…"`, qui lance `bb bp`, puis une branche, et `main` une fois sa
