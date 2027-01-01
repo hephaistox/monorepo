@@ -322,16 +322,6 @@ requirements "Chantier" scoped-to Chantier {
      ses projets, et renvoie à ses issues sans rien laisser à remplir."
     priority must
 
-  REQ-CHA-025 "Travail limité à son chantier" : event-driven
-    depends-on REQ-CHA-010, REQ-CHA-011
-    source "AC-009-11 ; demande d'Anthony Caumond du 2027-01-01"
-    :: "Plusieurs sessions travaillent en même temps, chacune dans son chantier : celle qui en sort change le travail d'une
-        autre sans qu'elle le sache. Lire ailleurs reste permis. Un travail qui relève d'un autre chantier se dit à
-        l'utilisateur. C'est une consigne lue par Claude au démarrage : rien ne l'empêche d'en sortir"
-    "Quand il crée un chantier, le monorepo doit écrire dans son CLAUDE.md la consigne de ne rien modifier, commiter, livrer ni
-     supprimer hors du dossier de ce chantier."
-    priority must
-
   // avis : accord 2027-01-01 61ec17fce405
   REQ-CHA-011 "Projet ajouté à un chantier" : event-driven
     depends-on REQ-CHA-010
