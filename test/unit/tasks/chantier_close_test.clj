@@ -45,7 +45,7 @@
       (git root "init" "-q" "--bare" "-b" target bare)
       (git root "clone" "-q" bare clone)
       (git clone "switch" "-q" "-C" target)
-      (write! "target\n.env\n" clone ".gitignore")
+      (write! "target\n.env\n.dev-db/\nconf/\n" clone ".gitignore")
       (commit! clone "published")
       (git clone "push" "-q" "origin" target)
       (git clone "switch" "-q" "-c" "file")
@@ -69,6 +69,15 @@
             args)
      :printed (str/join "\n" @printed)}))
 
+(defn- keep!
+  "Keeps `path` for `core` in the monorepo, and links it in its clone."
+  [root path]
+  (write! "KEY=value" root "secrets" "core" path)
+  (let [link (fs/path root "chantiers" "file" "core" path)]
+    (fs/create-dirs (fs/parent link))
+    (fs/create-sym-link link
+                        (fs/relativize (fs/parent link) (fs/path root "secrets" "core" path)))))
+
 (defn- clone-of [root & path] (str (apply fs/path root "chantiers" "file" path)))
 
 (defn- branches
@@ -90,6 +99,16 @@
       (is (not (fs/exists? (clone-of root))))
       (is (= #{"la"} (branches root "app")))
       (is (= #{"main"} (branches root "core")))
+      (fs/delete-tree root {:force true})))
+  (testing
+    "REQ-CHA-014: a link to secrets/ or a development database does not keep it open, and what is linked stays"
+    (let [root (monorepo)]
+      (run! (partial keep! root) [".env" "conf/a.edn"])
+      (write! "x" (clone-of root "core" ".dev-db" "base"))
+      (let [{:keys [code printed]} (run root "close" "file")] (is (= 0 code) printed))
+      (is (not (fs/exists? (clone-of root))))
+      (is (= ["KEY=value" "KEY=value"]
+             (map #(slurp (str (fs/path root "secrets" "core" %))) [".env" "conf/a.edn"])))
       (fs/delete-tree root {:force true})))
   (testing "REQ-CHA-006: a branch already deleted on GitHub is no matter"
     (let [root (monorepo)]
@@ -116,6 +135,14 @@
              ["a change" #(write! "x" % "file") "not committed: file"]
              ["a file" #(write! "x" % "été.txt") "not tracked: été.txt"]
              ["a file of settings" #(write! "x" % ".env") "ignored by git: .env"]
+             ["a link elsewhere"
+              #(fs/create-sym-link (fs/path % ".env") "/elsewhere/.env")
+              "ignored by git: .env"]
+             ["a file of settings beside a link"
+              (fn [dir]
+                (keep! (str (fs/path dir "../../..")) "conf/a.edn")
+                (write! "x" dir "conf" "b.edn"))
+              "ignored by git: conf/"]
              ["a stash" (fn [dir] (write! "x" dir "file") (git dir "stash" "-q")) "stashed: "]
              ["no GitHub" #(git % "remote" "set-url" "origin" "/absent") "GitHub does not answer"]
              ["a note beside the clones" #(write! "x" (fs/parent %) "idées.md") "idées.md"]

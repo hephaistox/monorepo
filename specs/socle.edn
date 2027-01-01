@@ -631,6 +631,13 @@
                   "Le projet ne livre ni dépendance ni outil : ceux de sa chaîne restent à part"
                   :le "2026-12-26"
                   :lu "0fb700d5c789"}
+   "REQ-SEC-025"
+   {:titre "Réglages d'un poste gardés hors du clone"
+    :statut :sans-objet
+    :raison
+    "Les tâches du monorepo ne lisent ni secret ni réglage propre à un poste ; secrets/ garde ceux des projets, qu'il lie dans leurs clones sans les lire (REQ-CHA-018)"
+    :le "2027-01-01"
+    :lu "0138377ca4d9"}
    "REQ-STR-001"
    {:titre "Tests par propriété pour ce qui vaut pour toute entrée"
     :statut :tenue

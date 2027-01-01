@@ -255,6 +255,45 @@
         (is (str/includes? printed why))))
     (is (some? sim))))
 
+(deftest secrets-test
+  (let [{:keys [root hub]
+         :as monorepo}
+        (monorepo)
+        work (str (fs/path hub "agora-work"))
+        keep! (fn [repo path]
+                (let [file (fs/path root "secrets" repo path)]
+                  (fs/create-dirs (fs/parent file))
+                  (spit (str file) "KEY=hidden")))]
+    (spit (str (fs/path work ".gitignore")) ".env\nconf/\n")
+    (commit! work "settings ignored")
+    (git work "push" "-q" "origin" "la")
+    (run! (partial keep! "agora") [".env" "conf/a.edn" "open.edn" ".DS_Store"])
+    (testing "REQ-CHA-018: nothing is kept for a project, nothing is linked"
+      (is (= 0 (:code (run monorepo #{} "open" "file" "auto_sim" "-i" "auto-sim#12"))))
+      (is (= "" (git (clone monorepo "file" "auto_sim") "status" "--porcelain" "--ignored"))))
+    (testing "REQ-CHA-018: linked at the same path, at the opening and when a project is added"
+      (doseq [[chantier args] {"file" ["add" "file" "agora"]
+                               "autre" ["open" "autre" "agora" "-i" "agora#3"]}
+              :let [{:keys [code printed]} (apply run monorepo #{} args)
+                    at (partial clone monorepo chantier "agora")]]
+        (is (= 0 code) printed)
+        (doseq [path [".env" "conf/a.edn"]]
+          (is (fs/sym-link? (at path)))
+          (is (fs/relative? (fs/read-link (at path))))
+          (is (= (str (fs/path root "secrets" "agora" path)) (str (fs/canonicalize (at path)))))
+          (is (str/includes? printed (str path " linked"))))
+        (is (= "" (git (at) "status" "--porcelain")) "git sees none of them")
+        (testing "REQ-CHA-018: one git does not ignore is named, not linked; no content is shown"
+          (is (not (fs/exists? (at "open.edn"))))
+          (is (str/includes? printed "open.edn is not linked"))
+          (is (not (str/includes? printed "hidden")))
+          (is (not (str/includes? printed ".DS_Store"))))))
+    (testing "REQ-CHA-018: a failure takes back the links, not what is kept"
+      (is (= 1
+             (:code (run monorepo #{"auto_sim"} "open" "raté" "agora" "auto_sim" "-i" "agora#3"))))
+      (is (not (fs/exists? (clone monorepo "raté"))))
+      (is (= "KEY=hidden" (slurp (str (fs/path root "secrets" "agora" ".env"))))))))
+
 (deftest refusal-test
   (let [{:keys [root sim agora]
          :as monorepo}

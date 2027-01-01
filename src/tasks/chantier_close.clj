@@ -9,12 +9,13 @@
    [clojure.string              :as str]
    [tasks.chantier-list         :as chantier-list]
    [tasks.clones                :as clones]
-   [tasks.propagate             :as propagate]))
+   [tasks.propagate             :as propagate]
+   [tasks.secrets               :as secrets]))
 
 (def rebuilt
-  "The files git ignores that the tools write again by themselves. Any other, as a file of settings or a local database, is nowhere
-  else."
-  #{".DS_Store" ".clj-kondo" ".cpcache" ".eslintcache" ".idea" ".lsp" ".npm" ".nrepl-port"
+  "The files git ignores that the tools write again by themselves. Any other, as a file of settings, is nowhere else.
+  `.dev-db` is the development database of agora: it is made again, without its trial accounts."
+  #{".DS_Store" ".clj-kondo" ".cpcache" ".dev-db" ".eslintcache" ".idea" ".lsp" ".npm" ".nrepl-port"
     ".shadow-cljs" "audit-report.json" "codox" "node_modules" "target" "target-tools"})
 
 (def own-files
@@ -28,8 +29,8 @@
 
 (defn leftovers
   "What the clone in `dir` has that its branch `target` on GitHub does not, a line each, or why it can't be known. `branch`, the one
-  of the chantier, may have commits on GitHub that are not here."
-  [dir target branch]
+  of the chantier, may have commits on GitHub that are not here. A link to the settings kept in `root` is not one."
+  [root dir target branch]
   (if-not (:ok? (ship/sh dir "git" "fetch" "-q" "--prune" "origin"))
     ["GitHub does not answer"]
     (try (let [refs (chantier-list/lines dir
@@ -47,7 +48,9 @@
                                                    "--branch" "--ignored")
                          :let [path (subs line 3)]
                          :when (not (or (str/starts-with? line "##") ;; the branch, first: a first line may lose its blanks
-                                        (and (str/starts-with? line "!!") (rebuilt? path))))]
+                                        (and (str/starts-with? line "!!")
+                                             (or (rebuilt? path)
+                                                 (secrets/linked? root (fs/path dir path))))))]
                      (str (cond
                             (str/starts-with? line "!!") "ignored by git: "
                             (str/starts-with? line "??") "not tracked: "
@@ -91,7 +94,8 @@
                      (cond
                        (not (git? repo)) ["not cloned, remove it from chantier.edn"]
                        (= branch (target repo)) [(str "on " branch ", that is not to be deleted")]
-                       :else (doall (leftovers (str (fs/path dir repo)) (target repo) branch)))]))
+                       :else (doall
+                              (leftovers root (str (fs/path dir repo)) (target repo) branch)))]))
                  repos))
           others (sort (remove (into own-files repos) there))]
       (if (or (seq left) (seq others))

@@ -21,7 +21,8 @@
    [tasks.issues                :as issues]
    [tasks.progress              :as progress]
    [tasks.projects              :as projects]
-   [tasks.propagate             :as propagate]))
+   [tasks.propagate             :as propagate]
+   [tasks.secrets               :as secrets]))
 
 (defn- fail! [& texts] (throw (ex-info (str/join " " texts) {::refused true})))
 
@@ -337,7 +338,14 @@
 (defn- create-all!
   "Creates the branch of each of `wanted` then its clone in `dir`, and runs `write!`. When something fails, all of it is
   taken back, and `new-dirs` deleted."
-  [{:keys [normalln errorln]} {:keys [create-linked!]} root dir wanted new-dirs write!]
+  [{:keys [normalln errorln]
+    :as printers}
+   {:keys [create-linked!]}
+   root
+   dir
+   wanted
+   new-dirs
+   write!]
   (let [created (atom [])]
     (try (doseq [{:keys [repo branch repository]
                   :as project}
@@ -346,7 +354,8 @@
              (fail! "GitHub did not create the branch" branch "of" repository))
            (swap! created conj project)
            (clone! root project (fs/path dir repo))
-           (normalln repo "- cloned, on" branch))
+           (normalln repo "- cloned, on" branch)
+           (secrets/link! printers root repo (fs/path dir repo)))
          (write!)
          (catch Exception e
            (when-let [left (seq (take-back! root @created new-dirs))]
