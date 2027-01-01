@@ -858,4 +858,24 @@ requirements "Décisions" scoped-to Decisions {
     "Si un élément de spec est ajouté, modifié ou retiré dans plusieurs chantiers ouverts, alors le monorepo doit le
      signaler dans la relecture de chacun, avec le nom des autres."
     priority must
+
+  REQ-DEC-011 "Texte corrigé pendant la relecture" : event-driven
+    depends-on REQ-DEC-002, REQ-DEC-005, REQ-DEC-009
+    source "AC-008-10 ; monorepo#45 ; demande d'Anthony Caumond du 2027-01-01"
+    :: "Pour changer un mot, il fallait l'expliquer, attendre qu'une session réécrive le texte, puis le relire. Un texte écrit
+        par celui qui relit vaut accord sur ce texte exact : il ne se relit pas. Se corrigent l'énoncé, la raison et un
+        critère d'acceptation, seulement dans un chantier, où le texte se commite. Une règle du socle se corrige une fois,
+        dans auto-socle : les projets qui l'ont classée ne sont pas à refaire, sauf si leur classement ne tient plus"
+    "Quand on lui donne un texte corrigé pendant la relecture d'un chantier, le monorepo doit le faire écrire dans la spec à
+     la place de l'ancien, avec l'accord de celui qui l'a corrigé, sans rien commiter."
+    priority should
+
+  REQ-DEC-012 "Texte corrigé refusé" : unwanted
+    depends-on REQ-DEC-011
+    source "AC-008-10 ; monorepo#45"
+    :: "Écraser un texte changé entre-temps perdrait le travail d'une session, et une spec que specy ne lit plus bloque
+        toutes les commandes"
+    "Si le texte de la spec a changé depuis la relecture, ou si specy refuse le texte corrigé, alors le monorepo doit le dire,
+     laisser la spec telle quelle, et rendre un code d'échec."
+    priority must
 }
