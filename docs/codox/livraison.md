@@ -217,7 +217,7 @@ A change of a rule of the [socle](https://github.com/hephaistox/auto-socle), of 
 | --- | --- | --- |
 | **Read** | `bb decisions`: gathers what the chantier adds, changes or removes, committed or not, with the former text. At the root of the monorepo, it gathers every rule, and how each project applies it, as published | 11 s at the root, for 13 projects |
 | **Judge** | in the review page: agreement or refusal, with a comment | you |
-| **Write back** | `bb decisions --apply <file>`: writes each opinion beside its rule. It refuses one given on a text that changed since | not timed |
+| **Write back** | `bb decisions --apply <file>`: writes each opinion beside its rule, and each text corrected in the review in its spec. It refuses one given on a text that changed since | not timed |
 | **Commit** | `git commit`, the opinions only; they are delivered with the rest | – |
 | **Audit** | after `bb la`, on its own: compares each justification that changed with the code, and updates the review page | ≈ 3 min after `la` or `main` moved, seen once |
 

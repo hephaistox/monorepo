@@ -8,7 +8,7 @@ The socle sets rules for every project, and each project says how it applies the
 
 1. **Read**: `bb decisions` writes two files in `target/decisions`: in the directory of a chantier, what it changes; at the root of the monorepo, everything that is published.
 2. **Judge**: a review page shows them, and exports the opinions as JSON. That page is not in this repository.
-3. **Write back**: in the chantier, `bb decisions --apply <file>` has each project write its opinions beside the decisions they judge, by its own `bb socle --opinions`.
+3. **Write back**: in the chantier, `bb decisions --apply <file>` has each project write its opinions beside the decisions they judge, by its own `bb socle --opinions`. A text corrected in the review is written in the spec first, agreed on as written.
 4. **Deliver**: nothing is committed. Look at the changes with git, commit them, then deliver, [as any change](livraison.html#reviewing-the-rules-before-delivering).
 
 > The two files describe private projects. They stay in `target`, ignored by git: never commit nor publish them, nor a page made from them.
@@ -75,6 +75,9 @@ The file given to `--apply` holds one object per opinion:
 | `data.lu` | for each project, the fingerprint of what was read, `h` in the files |
 | `data.non` | the projects a refusal is about |
 | `data.d` | for a decision of a project only: the project `p`, the file `f` and the `id` of the decision |
+| `data.corrige` | for a decision of a project, with `accord` only: the texts corrected, a list of `{"avant": …, "apres": …}` |
+
+**A corrected text** is a statement, a reason or an acceptance criterion. `avant` is the whole former text, without the quotes, on one line; `apres` the new one, which can't hold a `"`: use « ». It is written in the place of the former one, and the agreement holds for the new text, so nobody reads it again. Nothing is committed. The spec is left as it was, and the command fails, when its text changed since it was read, when specy refuses the new one, or when the agreement can't be written. A rule of the socle is corrected once, in the specs of auto-socle.
 
 ## When an opinion is out of date
 
@@ -90,4 +93,4 @@ A rule that is held is judged on its reason. When only its proof changes, the op
 
 ## What holds these rules
 
-The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008 to REQ-DEC-010, in the system requirements of the monorepo.
+The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008 to REQ-DEC-010, REQ-DEC-013 and REQ-DEC-014, in the system requirements of the monorepo.

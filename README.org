@@ -66,7 +66,7 @@ From the directory of the chantier, a command is about all of it. At the root, t
 | =bb add landing=   | Adds a project, for the issues of the chantier, or for the one given with =--issue=            |
 | =bb status=        | Changes not committed, pins that are not the commits here, dependencies taken from a directory |
 | =bb test=          | The tests of all, in the order of the dependencies; =bb lint=, =bb bp= and =bb deps-check= too |
-| =bb decisions=     | Writes what the chantier adds, changes or removes in the specs, with the former text, to be reviewed; =--apply <file>= has each project write the opinions given, by its own =bb socle --opinions=, without committing |
+| =bb decisions=     | Writes what the chantier adds, changes or removes in the specs, with the former text, to be reviewed; =--apply <file>= has each project write the opinions given, by its own =bb socle --opinions=, without committing; a text corrected in the review is written in the spec with the agreement, or refused, the spec left as it was, when the text changed since or specy can't read it |
 | =bb la=            | Shows what each project would deliver; =--go= delivers it                                      |
 | =bb prod=          | Shows what production would get; =--go= puts it there                                          |
 | =bb close=         | Deletes the chantier, see below                                                                |

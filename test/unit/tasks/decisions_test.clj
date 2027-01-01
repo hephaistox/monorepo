@@ -463,6 +463,126 @@ requirements \"R\" scoped-to R {
         (is (= 1 (run nil "--apply" "f")))))
     (fs/delete-tree root {:force true})))
 
+(deftest correction-test
+  (let [root (fs/create-temp-dir)
+        dir (str (fs/path root "p"))
+        said (atom [])
+        say (fn [& texts] (swap! said conj (str/join " " texts)) nil)
+        file "specs/p.sysreq"
+        text (spec [["REQ-P-001" "Un."] ["REQ-P-002" "Deux\n     lignes."]])
+        [one two] (spec-decisions/read-file file text)
+        now #(slurp (str (fs/path dir file)))
+        ;; does what `bb socle --opinions` of auto-build does of a decision of the project
+        socle-task
+        '(let
+          [{[[file [[id {:keys [verdict le lu]}]]]] :specs}
+           (update (clojure.edn/read-string (slurp (second *command-line-args*))) :specs seq)
+           text
+           (slurp file)]
+          (when (babashka.fs/exists? "refuses") (System/exit 1))
+          (spit
+           file
+           (clojure.string/replace
+            text
+            (re-pattern "(?m)^  (REQ-P-002)")
+            (str "  // avis : " (name verdict) " " le " " lu "\n  $1"))))
+        apply-with! (fn [data]
+                      (let [f (str (fs/path root "reviews.json"))]
+                        (reset! said [])
+                        (spit f
+                              (json/generate-string [{:id (:id two)
+                                                      :data (merge {:v "accord"
+                                                                    :c ""
+                                                                    :le "2027-01-01"
+                                                                    :lu {"p" (:h two)}
+                                                                    :corrige [{:avant "Deux lignes."
+                                                                               :apres "Deux\nbis."}]
+                                                                    :d {:p "p"
+                                                                        :f file
+                                                                        :id (:id two)}}
+                                                                   data)}]))
+                        (sut/apply! {:title say
+                                     :normalln say
+                                     :errorln say
+                                     :uri-str str}
+                                    (str root)
+                                    {:dirs {"p" dir}}
+                                    f)))
+        said? (fn [s] (some #(str/includes? % s) @said))
+        left-alone? (fn [code why] (and (= 1 code) (= text (now)) (said? why)))]
+    (write! text dir file)
+    (git dir "init" "-q")
+    (git dir "remote" "add" "origin" "git@h:o/p.git")
+    (write! (pr-str {:tasks {'socle socle-task}}) dir "bb.edn")
+    (with-redefs [sut/with-socle (fn [_ _ f] (f (str root)))
+                  sut/specy-refusal (fn [_ _ text]
+                                      (when (str/includes? text "illisible") "line 3"))]
+      (testing
+        "REQ-DEC-014: a text changed since, or that specy refuses, is left as it is, and fails"
+        (is (left-alone? (apply-with! {:lu {"p" "0123456789ab"}}) "changed since it was read"))
+        (is (left-alone? (apply-with! {:corrige [{:avant "Deux lignes."
+                                                  :apres "illisible"}]})
+                         "specy refuses it: line 3"))
+        (is (left-alone? (apply-with! {:corrige [{:avant "Trois."
+                                                  :apres "Quatre."}]})
+                         "not there"))
+        (is (left-alone? (apply-with! {:corrige [{:avant "Deux lignes."
+                                                  :apres "dit \"oui\""}]})
+                         "use « »"))
+        (is (left-alone? (apply-with! {:d {:p "p"
+                                           :f "../p.sysreq"
+                                           :id (:id two)}})
+                         "no spec of the project")))
+      (testing "REQ-DEC-014: without its agreement written, the text is not corrected"
+        (write! "" dir "refuses")
+        (is (left-alone? (apply-with! {}) "left as it was"))
+        (fs/delete (fs/path dir "refuses")))
+      (testing "REQ-DEC-013: a rule of the socle is corrected in the socle only"
+        (is (left-alone? (apply-with! {:d nil}) "in the specs of the socle")))
+      (testing
+        "REQ-DEC-013: the text is written in the place of the former one, agreed on, not committed"
+        (is (= 0 (apply-with! {})))
+        (let [[one' two' :as all] (spec-decisions/read-file file (now))]
+          (is (= 2 (count all)))
+          (is (= (:h one) (:h one')) "the others are left alone")
+          (is (= "Deux bis." (:enonce two')))
+          (is (= ["accord" (:h two')] ((juxt :verdict :lu) (:avis two'))))
+          (is (str/includes? (git dir "status" "--porcelain") "??"))))
+      (testing "REQ-DEC-013: given again, it is already there"
+        (let [before (now)]
+          (is (= 0 (apply-with! {})))
+          (is (said? "already corrected"))
+          (is (= before (now))))))
+    (fs/delete-tree root)))
+
+(deftest corrected-text-test
+  (let [correct (fn [file text & corrections]
+                  (let [{:keys [id h]} (first (spec-decisions/read-file file text))]
+                    (spec-decisions/correct file
+                                            text
+                                            id
+                                            h
+                                            (for [[a b] corrections]
+                                              {:avant a
+                                               :apres b}))))]
+    (testing "REQ-DEC-013: the statement and the reason, on lines cut as the others"
+      (let
+        [long-text (str/join " " (repeat 30 "mot long"))
+         text
+         "  REQ-P-001 \"T\" : ubiquitous\n    :: \"Ancienne\n        raison\"\n    \"Un.\"\n    priority must\n"
+         after (:text (correct "p.sysreq" text ["Ancienne raison" long-text] ["Un." "Une."]))
+         [{:keys [enonce champs]}] (spec-decisions/read-file "p.sysreq" after)]
+        (is (= ["Une." [["Pourquoi" long-text]]] [enonce champs]))
+        (is (every? #(>= 120 (count %)) (str/split-lines after)))
+        (is (re-find #"\n        \S" after) "below the first word")))
+    (testing "REQ-DEC-013: an acceptance criterion"
+      (is (str/includes?
+           (:text (correct
+                   "p.prd"
+                   "  feature FEAT-001 \"F\" {\n    summary \"S\"\n    AC-001-01 \"Avant\"\n  }\n"
+                   ["Avant" "Après $1"]))
+           "AC-001-01 \"Après $1\"")))))
+
 (deftest parse-args-test
   (testing "REQ-DEC-002: the two uses of the command"
     (is (= {} (sut/parse-args nil)))

@@ -528,16 +528,20 @@
        (not (str/blank? c)) (assoc :commentaire (str/trim c)))]))
 
 (defn spec-opinions
-  "The opinions of `reviews` on the decisions of the projects themselves: `{[project file] [[id avis] …]}`."
+  "The opinions of `reviews` on the decisions of the projects themselves: `{[project file] [[id avis] …]}`. `:corrige`, in one, is the
+  text written by who agrees, see [[correct!]]."
   [reviews]
-  (->> (for [{{:keys [v c le lu d]} :data} reviews
+  (->> (for [{{:keys [v c le lu d corrige]} :data} reviews
              :when (and d (#{"accord" "refus"} v))
              :let [{:keys [p f id]} d]]
          [[p f]
-          [id {:verdict (keyword v)
-               :le le
-               :lu (get lu (keyword p))
-               :commentaire c}]])
+          [id
+           (cond-> {:verdict (keyword v)
+                    :le le
+                    :lu (get lu (keyword p))
+                    :commentaire c}
+             ;; whoever refuses a text does not correct it
+             (and (= "accord" v) (seq corrige)) (assoc :corrige corrige))]])
        (reduce (fn [by-file [k opinion]] (update by-file k (fnil conj []) opinion)) (sorted-map))))
 
 (defn to-write
@@ -569,6 +573,85 @@
              (do (normalln (uri-str project)) (print said) (flush)))
            exit)
          (finally (fs/delete-if-exists f)))))
+
+(defn specy-refusal
+  "Why specy refuses `text` as the spec `file` of the project in `dir`, `nil` when it reads it. The text is read beside a copy of the
+  other specs: the project is left alone."
+  [dir file text]
+  (let [tmp (fs/create-temp-dir)
+        f (fs/path tmp (fs/file-name file))]
+    (try (doseq [spec (fs/glob (fs/parent (fs/path dir file)) "*.{prd,sysreq,arch,domain}")]
+           (fs/copy spec tmp))
+         (spit (str f) text)
+         (let [{:keys [exit out err]} (p/shell {:out :string
+                                                :err :string
+                                                :continue true}
+                                               "specy"
+                                               "validate"
+                                               (str f))]
+           (when-not (zero? exit)
+             (or (some-> (first (lines (str err "\n" out)))
+                         (str/replace (str tmp "/") ""))
+                 "it says nothing")))
+         (catch java.io.IOException _ "specy can't be run here")
+         (finally (fs/delete-tree tmp {:force true})))))
+
+(defn- correct!
+  "Writes in the spec `file` of the `project` in `dir` the text corrected in `avis`, the agreement on the decision `id`, then has the
+  project write this agreement, on the new text, `socle` being the directory of the socle. Returns an exit code: the spec is as it was after a failure."
+  [{:keys [normalln errorln]
+    :as printers}
+   project
+   {:keys [dir socle]}
+   file
+   [id
+    {:keys [lu corrige]
+     :as avis}]]
+  (let [f (str (fs/path dir file))
+        ;; only a spec of the project, at its root or in `specs`
+        before (when (and (seq (spec-files true file)) (fs/exists? f)) (slurp f))
+        {:keys [text h already? refused]} (if before
+                                            (spec-decisions/correct file before id lu corrige)
+                                            {:refused "it is no spec of the project"})
+        named (or (when before
+                    (some #(when (= id (:id %)) (:nom %)) (spec-decisions/read-file file before)))
+                  id)
+        refused (or refused
+                    (when text
+                      (some->> (specy-refusal dir file text)
+                               (str "specy refuses it: "))))]
+    (cond
+      refused (do (errorln project "-" named "in" (str file ", correction not written:") refused) 1)
+      already? (do (normalln project "-" named "already corrected") 0)
+      :else (do (spit f text)
+                (let [code (try (have-written! printers
+                                               project
+                                               dir
+                                               {:socle socle
+                                                :specs {file [[id
+                                                               (-> avis
+                                                                   (dissoc :corrige)
+                                                                   (assoc :lu h))]]}})
+                                (catch Exception e (errorln (ex-message e)) 1))]
+                  (if (zero? code)
+                    (normalln project "-" named "corrected in" file)
+                    (do
+                      (spit f before)
+                      (errorln project "-" named "left as it was, the agreement can't be written")))
+                  code)))))
+
+(defn- corrections-apart
+  "The `write` of a project, see [[sort-out]], in two: `[corrections write]`, the corrections, `[file opinion]` each, and the rest."
+  [{:keys [specs]
+    :as write}]
+  (let [corrected? (comp :corrige second)
+        others (into (sorted-map)
+                     (keep (fn [[file by-id]]
+                             (when-let [by-id (seq (remove corrected? by-id))] [file (vec by-id)])))
+                     specs)]
+    [(for [[file by-id] specs opinion (filter corrected? by-id)] [file opinion])
+     (cond-> (dissoc write :specs)
+       (seq others) (assoc :specs others))]))
 
 (defn- sort-out
   "The `opinions` on a project, as [[to-write]] gives them, apart: `:write`, for it to write, `:removals`, the lines a commit has to say
@@ -609,7 +692,8 @@
 (defn apply!
   "Has the opinions of `file`, the reviews of the page as JSON, `{:id :data}` each, written by the projects of the `chantier` of the
   monorepo in `root`, whose clones are `dirs`, `{repo dir}`, each by its own command: nothing is committed. The page has the
-  opinions on every project: those on the others are only told. The rules judged are those of the socle as it is in the
+  opinions on every project: those on the others are only told. A text corrected in the review is written first, see [[correct!]].
+  A rule of the socle is corrected in the specs of the socle only. The rules judged are those of the socle as it is in the
   chantier. Returns an exit code, a failure when an opinion could not be written."
   [{:keys [title normalln errorln]
     :as printers}
@@ -623,38 +707,55 @@
                    (for [[repo dir] dirs]
                      [(project-name dir) (or (read-clone dir (arrival config repo)) {:dir dir})]))
         others (elsewhere root config chantier (keys dirs))
+        {misplaced true
+         reviews false}
+        (group-by (fn [{:keys [data]}] (boolean (and (seq (:corrige data)) (nil? (:d data)))))
+                  reviews)
         {given true
          absent false}
         (group-by #(contains? here (key %)) (to-write reviews))]
+    (when (seq misplaced)
+      (errorln "A rule is corrected in the specs of the socle, not written:"
+               (str/join ", " (sort (map :id misplaced)))))
     (when absent
       (normalln "Not in the chantier, their opinions are not written:"
                 (str/join ", " (sort (map key absent)))))
-    (or (with-socle
-         root
-         (update-vals here :dir)
-         (fn [socle-dir]
-           (let [rules (registry/socle-requirements socle-dir [])]
-             (reduce
-              (fn [code [project opinions]]
-                (let [{:keys [write removals elsewhere]}
-                      (sort-out (assoc (here project) :project project) others rules opinions)]
-                  (when (seq elsewhere)
-                    (normalln project
-                              "- judged on the text of another chantier, left to it:"
-                              (str/join ", " elsewhere)))
-                  (when (seq removals)
-                    (normalln project "- removals agreed, the message of the commit says:")
-                    (run! normalln removals))
-                  (if (empty? write)
-                    code
-                    (max code
-                         (have-written! printers
-                                        project
-                                        (:dir (here project))
-                                        (assoc write :socle (str (fs/canonicalize socle-dir))))))))
-              0
-              (sort-by key given)))))
-        (do (errorln "Can't read the socle") 1))))
+    (or
+     (with-socle
+      root
+      (update-vals here :dir)
+      (fn [socle-dir]
+        (let [rules (registry/socle-requirements socle-dir [])
+              socle (str (fs/canonicalize socle-dir))]
+          (reduce (fn [code [project opinions]]
+                    (let [{:keys [write removals elsewhere]}
+                          (sort-out (assoc (here project) :project project) others rules opinions)
+                          dir (:dir (here project))
+                          [corrections write] (corrections-apart write)
+                          code (reduce (fn [code [file opinion]]
+                                         (max code
+                                              (correct! printers
+                                                        project
+                                                        {:dir dir
+                                                         :socle socle}
+                                                        file
+                                                        opinion)))
+                                       code
+                                       corrections)]
+                      (when (seq elsewhere)
+                        (normalln project
+                                  "- judged on the text of another chantier, left to it:"
+                                  (str/join ", " elsewhere)))
+                      (when (seq removals)
+                        (normalln project "- removals agreed, the message of the commit says:")
+                        (run! normalln removals))
+                      (if (empty? write)
+                        code
+                        (max code
+                             (have-written! printers project dir (assoc write :socle socle))))))
+                  (if (seq misplaced) 1 0)
+                  (sort-by key given)))))
+     (do (errorln "Can't read the socle") 1))))
 
 (def usage "bb decisions [<file>] | --apply <file>")
 
