@@ -19,6 +19,7 @@
    [tasks.chantier-close        :as chantier-close]
    [tasks.chantier-list         :as chantier-list]
    [tasks.chantier-open         :as chantier-open]
+   [tasks.chantier-rules        :as chantier-rules]
    [tasks.clones                :as clones]
    [tasks.decisions             :as decisions]
    [tasks.la                    :as la]
@@ -197,7 +198,8 @@
 (defn deliver-chantier
   "`bb chantier la`: tells what each project of the `chantier` in `dir` would deliver, and with `go?`, once
   asked, delivers them all at the same time, each as soon as those it depends on are pushed, see [[tasks.la/deliver-all!]]: its own
-  `bb la` runs its fast tests, GitHub the others. `only`, when not empty, restricts it to these projects. Returns an exit code."
+  `bb la` runs its fast tests, GitHub the others. `only`, when not empty, restricts it to these projects. Nothing leaves when a
+  project did not classify a rule of the socle delivered, see [[tasks.chantier-rules]]. Returns an exit code."
   [{:keys [title subtitle normalln errorln uri-str]
     :as printers}
    root
@@ -246,6 +248,15 @@
       (do (errorln "Clones not on the branch of the chantier, nothing is delivered") 1)
       (seq dirty) (do (errorln "Changes not committed, nothing is delivered:" (str/join ", " dirty))
                       1)
+      (and (seq (get-in states [socle :work]))
+           (ready socle)
+           (chantier-rules/tell-blocked!
+            printers
+            (chantier-rules/blocked root config dirs ready (dirs socle))))
+      (do (errorln "Each project would refuse them at once, nothing is delivered:"
+                   (uri-str "bb socle")
+                   "in each gives the entries to write")
+          1)
       (not go?) (do (normalln "Nothing is delivered yet. Once agreed:"
                               (uri-str (str "bb chantier la " named " --go")))
                     0)

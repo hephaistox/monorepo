@@ -254,6 +254,7 @@ When a change touches several projects, develop them together on your computer, 
 - **At the root, the same commands name the chantier**: `bb chantier test file`, `bb chantier la file --go`.
 - **Everything is committed first**: a single change not committed in a project to deliver, and nothing leaves.
 - **GitHub checks them all at the same time**, and each branch moves once its checks succeeded and the projects it depends on moved, as with `bb propagate`. The socle goes first: the checks of the others read the one online.
+- **A rule added to the socle is classified in each project first**: `bb la` names the rules missing in `specs/socle.edn` of a project, in the chantier or not, and nothing leaves. Each project would refuse them as soon as the socle is online.
 - **During the delivery, change nothing in the folders** of the projects not delivered yet, from another session either.
 - **Each static site is served on your computer** once checked, one at a time, and only the monorepo waits for you. The command gives its address: try it, then press Enter. They are not online until `bb prod --go`.
 - **A failure** only holds back the projects that depend on it, stopped if they had started. Fix it and run the same command again: it goes on with what is left.

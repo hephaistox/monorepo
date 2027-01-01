@@ -345,6 +345,43 @@
       (is (= 0 (:code res)))
       (is (= ["auto_core"] (delivered res))))))
 
+(deftest la-rules-test
+  (let [commit (fn [root n file text]
+                 (let [dir (clone-of root n)]
+                   (fs/create-dirs (fs/parent (fs/path dir file)))
+                   (spit (str (fs/path dir file)) text)
+                   (git dir "add" "-A")
+                   (git dir "commit" "-q" "-m" "rules")))
+        with-rule
+        (fn [classified]
+          (let [root (delivering-monorepo {})]
+            (commit
+             root
+             "socle"
+             "socle_all.sysreq"
+             "// Inclut : rien\n  REQ-AAA-001 \"T\" : ubiquitous\n    \"T\"\n    priority must\n")
+            (commit root
+                    "app"
+                    "specs/socle.edn"
+                    (pr-str {:adopte ["socle_all.sysreq"]
+                             :exigences {"socle_all.sysreq" classified}}))
+            root))]
+    (testing
+      "REQ-CHA-022: a rule not classified is told before the agreement, and nothing is delivered"
+      (doseq [args [["la"] ["la" "--go"]]
+              :let [{:keys [code printed ran]} (apply la (with-rule {}) args)]]
+        (is (= 1 code))
+        (is (empty? ran))
+        (is (str/includes? printed "REQ-AAA-001 - in app"))))
+    (testing "REQ-CHA-022: the others can leave without the socle"
+      (let [res (la (with-rule {}) "la" "--only" "app" "--go")]
+        (is (= 0 (:code res)))
+        (is (= ["app"] (delivered res)))))
+    (testing "REQ-CHA-022: once classified, the socle leaves, the first"
+      (let [res (la (with-rule {"REQ-AAA-001" {:statut :tenue}}) "la" "--go")]
+        (is (= 0 (:code res)))
+        (is (= "socle" (first (delivered res))))))))
+
 (defn- tried-monorepo
   "A monorepo where the application `app` has a commit on `la`, the static site `site` too, and the
   application `same` nothing new; `lib` is a library. The task `prod` writes in `ran` its project, and fails in

@@ -103,6 +103,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Several projects at once: the chantier | A version is never published from the chantier | `REQ-CHA-003` |
 | Several projects at once: the chantier | What would leave is shown first; nothing leaves without approval, or with a change not committed | `REQ-CHA-004` |
 | Several projects at once: the chantier | Each project is delivered by its own `bb la` as soon as those it depends on are pushed, and its branch moves after theirs; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007`, `auto-build:REQ-SHP-013`, `auto-build:REQ-SHP-017` |
+| Several projects at once: the chantier | The socle does not leave while a project has not classified one of its rules: each would refuse it at once | `REQ-CHA-022` |
 | Several projects at once: the chantier | A project left on another branch than the one of the chantier is named, and nothing is delivered | `REQ-CHA-008`, `auto-build:REQ-DEV-017` |
 | Several projects at once: the chantier | The monorepo is in a chantier as a project is, and delivered after them all | `REQ-CHA-009` |
 | Several projects at once: the chantier | A chantier is closed on request, and only when nothing would be lost | `REQ-CHA-006`, `REQ-CHA-014` |

@@ -118,6 +118,7 @@
                    [tasks.chantier-close-test]
                    [tasks.chantier-list-test]
                    [tasks.chantier-open-test]
+                   [tasks.chantier-rules-test]
                    [tasks.chantier-test]
                    [tasks.clones-test]
                    [tasks.decisions-test]
@@ -136,6 +137,7 @@
                                                       'tasks.chantier-close-test
                                                       'tasks.chantier-list-test
                                                       'tasks.chantier-open-test
+                                                      'tasks.chantier-rules-test
                                                       'tasks.chantier-test
                                                       'tasks.clones-test
                                                       'tasks.decisions-test
