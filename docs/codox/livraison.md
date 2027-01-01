@@ -311,16 +311,17 @@ The delivery of 31 December 2026, eleven projects, landing left out, confirms th
 | Column | What it tells |
 | --- | --- |
 | **commit**, **here** | the last commit pushed, and how many are still only on your computer |
-| **pushed** | when it reached GitHub |
+| **push** | when it reached GitHub |
 | **checks** | the critical ones, those its branch waits for |
 | **branch** | `la` or `main`, once it has the commit |
 | **others** | the actions nothing waits for: Documentation, CodeQL… |
 | **la** | for an application, its deployment on Clever Cloud: ▶ since it started, ✓ once over; for a static site, ▶ local while it is served on this computer |
-| **prod** | the same for production, or how many commits wait for `bb prod`; for a library, its last version and the commits since |
+| **prod** | read the same way for every project: ✓ all is delivered, and since when; « 3 waiting », the commits that wait for `bb prod`. The production of a library is its last version, that of auto-socle and of the monorepo is their `main`, where they are used from. « main » alone: never released, what runs elsewhere is not known here |
+| **version** | the last version of a library |
 
 Under the table, what failed or runs is named, and the changes not committed.
 
-In the terminal, each cell is a link, if the terminal knows them: a step leads to its page on GitHub, or to the run that failed or runs; **la** and **prod** lead to the site itself.
+In the terminal, each cell is a link, if the terminal knows them: a step leads to its page on GitHub, or to the run that failed or runs; **la** and **prod** lead to the site itself, **version** to its tag.
 
 It is read on GitHub and on Clever Cloud, and updated in the terminal every 10 seconds until Ctrl-C; `--once` shows it once. Clever Cloud does not tell when a deployment ended: when the table did not see it end, ✓ comes with the time it started. It is never written in a file: this repository is public, some projects are not.
 

@@ -14,10 +14,12 @@
 (def socle "The project of the socle, that no propagation updates." "auto-socle")
 
 (defn kind-of
-  "What delivering `repo` means, from the `config` of `bb propagate`: `:application`, `:site` or `:library`."
+  "What delivering `repo` means, from the `config` of `bb propagate`: `:application`, `:site`, `:branch` when it is used
+  from its branch, without a version, or `:library`."
   [config repo]
   (cond
     (some #{repo} (:sites config)) :site
+    (some #{repo} (:used-from-branch config)) :branch
     (= "la" (propagate/target-branch config repo)) :application
     :else :library))
 
@@ -107,16 +109,20 @@
                  " "
                  (hour (or over at)))))
 
-(def columns ["" "commit" "here" "pushed" "checks" "branch" "others" "la" "prod"])
+(def columns ["" "commit" "here" "push" "checks" "branch" "others" "la" "prod" "version"])
 
 (def legend
   "✓ done   ▶ running   ✗ failed   here: commits not pushed yet   others: actions nothing waits for")
 
+(def prod-legend
+  "What the column of production says, the same for every kind of project."
+  "prod: ✓ all is delivered   N waiting: commits waiting for bb prod   main: never released")
+
 (defn cells
   "The cells of the line of a project, a step each, see [[columns]]: short, for the line to hold in a terminal, [[notes]]
   tells the rest. The commit followed, `:sha`, is the last one pushed, `:local` ones being only here; `:arrived?` on its
-  `:target`, `:pushed` first at that time. `:la` and `:prod` are its deployments, `:ahead` what production waits for; a
-  library has a `:version` instead."
+  `:target`, `:pushed` first at that time. `:la` and `:prod` are its deployments, `:ahead` what production waits for. The
+  production of a library is its last `:version`, that of a project used from its branch is this branch."
   [{:keys
     [error kind sha local target pushed checks arrived? others la la-address prod version ahead]}]
   (if error
@@ -133,13 +139,12 @@
        :site (if la-address "▶ local" "-")
        "")
      (cond
-       (= :library kind) (cond
-                           (nil? version) ""
-                           (zero? ahead) version
-                           :else (str version " +" ahead))
        prod (mark prod)
+       ;; never released: what runs somewhere is not known here
+       (and (= :library kind) (nil? version)) target
        (zero? ahead) "-"
-       :else (str ahead " waiting"))]))
+       :else (str ahead " waiting"))
+     (or version "")]))
 
 (def ^:private failures
   "How GitHub ends a run or a job that failed."
@@ -163,11 +168,13 @@
   "Where each of the [[cells]] leads, `nil` for nowhere, after the page of the project itself: the page of GitHub on the
   step, the run itself when it failed or runs, then the trial environment, `:la-address`, and production, `:address`, or its
   deployment when it failed. The one of a failed run is its logs, see [[failed-job]]. What
-  waits for production leads to its commits, a version to its tag."
+  waits for production leads to its commits, a version to its tag, what is used from its branch to this branch."
   [{:keys
     [name error kind sha target checks others arrived? prod version ahead runs address la-address]}]
   (let [repo (str "https://github.com/hephaistox/" name)
-        commit (str repo "/commit/" sha)]
+        commit (str repo "/commit/" sha)
+        tag (when version (str repo "/releases/tag/" version))
+        branch (str repo "/tree/" target)]
     (if error
       [repo]
       [repo
@@ -175,15 +182,19 @@
        nil
        (str repo "/commits/" (if arrived? target sha))
        (or (run-url checks runs) (str commit "/checks"))
-       (str repo "/tree/" target)
+       branch
        (or (run-url others runs) (str repo "/actions"))
        la-address
        (cond
-         version (str repo "/releases/tag/" version)
-         (= :library kind) nil
+         (= :branch kind) branch
+         (= :library kind) (cond
+                             (nil? version) branch
+                             (zero? ahead) tag
+                             :else (str repo "/compare/" version "..." target))
          (= :failed (:state prod)) (or (deploy-url runs) address)
          (or prod (zero? ahead)) address
-         :else (str repo "/compare/main..." target))])))
+         :else (str repo "/compare/main..." target))
+       tag])))
 
 (defn notes
   "What the line of a project does not say: the checks and actions that failed or run, and how its clone is."
@@ -304,29 +315,30 @@
   commit of each branch and of `:head`, the commit here. GitHub counts it as one, whatever their number, and apart from the
   requests of the deliveries."
   [projects]
-  (str "{"
-       (str/join
-        " "
-        (map-indexed
-         (fn [i {:keys [name head]}]
-           (str "p"
-                i
-                ":repository(owner:\"hephaistox\",name:"
-                (json/generate-string name)
-                "){"
-                (str/join
-                 " "
-                 (for [b ["main" "la"]]
-                   (str b ":ref(qualifiedName:\"refs/heads/" b "\"){target{" commit-runs "}}")))
-                " head:object(oid:"
-                (json/generate-string head)
-                "){"
-                commit-runs
-                "} tags:refs(refPrefix:\"refs/tags/\",first:100,"
-                "orderBy:{field:TAG_COMMIT_DATE,direction:DESC})"
-                "{nodes{name target{oid ... on Tag{target{oid}}}}}}"))
-         projects))
-       "}"))
+  (str
+   "{"
+   (str/join
+    " "
+    (map-indexed
+     (fn [i {:keys [name head]}]
+       (str
+        "p"
+        i
+        ":repository(owner:\"hephaistox\",name:"
+        (json/generate-string name)
+        "){"
+        (str/join " "
+                  (for [b ["main" "la"]]
+                    (str b ":ref(qualifiedName:\"refs/heads/" b "\"){target{" commit-runs "}}")))
+        " head:object(oid:"
+        (json/generate-string head)
+        "){"
+        commit-runs
+        "} tags:refs(refPrefix:\"refs/tags/\",first:100,"
+        "orderBy:{field:TAG_COMMIT_DATE,direction:DESC})"
+        "{nodes{name target{oid ... on Commit{committedDate} ... on Tag{tagger{date} target{oid}}}}}}"))
+     projects))
+   "}"))
 
 (defn- runs-in
   "The workflows of a `commit` of the answer, as [[step]] takes them; the checks of other tools are left out."
@@ -342,8 +354,8 @@
             :headBranch (:name branch)})))
 
 (defn answers
-  "What `answer`, to the [[question]] on `projects`, says of each, in order: `{:branches {name sha} :tags {name sha} :runs
-  {sha runs}}`, or its `:error`: a project GitHub does not find does not hide the others."
+  "What `answer`, to the [[question]] on `projects`, says of each, in order: `{:branches {name sha} :tags {name sha}
+  :tagged {name date} :runs {sha runs}}`, or its `:error`: a project GitHub does not find does not hide the others."
   [projects {:keys [data errors message]}]
   (map-indexed (fn [i _]
                  (let [k (str "p" i)
@@ -361,6 +373,10 @@
                                   (for [{:keys [name target]} (:nodes tags)]
                                     ;; an annotated tag is on the commit it names
                                     [name (or (get-in target [:target :oid]) (:oid target))]))
+                      :tagged
+                      (into {}
+                            (for [{:keys [name target]} (:nodes tags)]
+                              [name (or (get-in target [:tagger :date]) (:committedDate target))]))
                       :runs (into {} (map (juxt :oid runs-in)) commits)}
                      {:error (or (some #(when (= k (first (:path %))) (:message %)) errors)
                                  (:message (first errors))
@@ -463,7 +479,7 @@
   GitHub answered on it, see [[answers]]."
   [dir
    {:keys [kind target checks head name address local-address]}
-   {:keys [branches tags error]
+   {:keys [branches tags tagged error]
     runs-of :runs}]
   (try
     (when error (throw (ex-info error {})))
@@ -504,9 +520,17 @@
         :others (others checks runs)
         :arrived? (= sha on-target)}
        (case kind
-         :library (let [version (last-version (keys tags))]
+         :library (let [version (last-version (keys tags))
+                        ahead (if version (ahead-of dir (get tags version) on-target) 0)]
                     {:version version
-                     :ahead (if version (ahead-of dir (get tags version) on-target) 0)})
+                     :ahead ahead
+                     :prod (when (and version (zero? ahead))
+                             {:state :ok
+                              :at (get tagged version)})})
+         :branch {:ahead 0
+                  :prod (when (= sha on-target)
+                          {:state :ok
+                           :at (:at (step checks runs))})}
          :application {:la (with-end (:la apps) sha (deployment (activity (:la apps)) sha))
                        :ahead (if online? 0 (ahead-of dir main on-target))
                        :prod (when online?
@@ -601,7 +625,7 @@
     (when live? (print "\u001b[2J\u001b[H"))
     (title "Where the projects are, at" (time-of-day at))
     (run! println (map (if live? colored identity) (table rows urls)))
-    (println (str "\n" (if live? (colored legend) legend)))
+    (println (str "\n" (str/join "\n" (map (if live? colored identity) [legend prod-legend]))))
     (doseq [[repo state] states
             :let [told (notes state)]
             :when (seq told)]

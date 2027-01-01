@@ -4,6 +4,7 @@
 ;; :target-branches - the branch a project receives its commits on, `main` when not listed. The other ones are
 ;; applications and static sites: they receive them on `la`, by a pull request; `bb prod` then moves their `main`.
 ;; :sites - the static sites: the trial environment of their `la` is the computer, they are started there once it moved.
+;; :used-from-branch - the projects taken from their branch, never from a version: production is this branch.
 ;; :addresses - what production serves, for the links of `bb progress`: the address of the trial environment is read in the
 ;; project.
 ;; :local-addresses - where a static site is served on the computer to be tried: its trial environment.
@@ -44,4 +45,5 @@
                    "box63" "la"
                    "escaliers-blues" "la"
                    "himalaya" "la"
-                   "landing" "la"}}
+                   "landing" "la"}
+ :used-from-branch ["auto-socle" "monorepo"]}

@@ -48,11 +48,15 @@ requirements "État des projets" scoped-to EtatDesProjets {
         répond ; --once l'affiche une fois. Laissé ouvert, il ne doit pas épuiser le quota
         de GitHub, commun aux livraisons, qui échouent alors (monorepo#38) : une lecture est une seule question, comptée à part.
         Une connexion coupée par la veille du poste ne répond jamais : le tableau restait figé, sans le dire (monorepo#43).
-        Un appel est donc abandonné après 30 s, le dernier tableau reste, avec l'heure où il a été lu, et la question est reposée"
+        Un appel est donc abandonné après 30 s, le dernier tableau reste, avec l'heure où il a été lu, et la question est reposée.
+        La production avait un affichage par sorte de projet, illisible (demande d'Anthony Caumond du 2026-12-31) : elle se
+        lit partout de même, la version à part. Celle d'une bibliothèque est sa dernière version ; auto-socle et le monorepo
+        s'utilisent depuis leur branche, y arriver suffit ; un projet jamais publié montre sa branche, ce qui tourne ailleurs
+        n'étant pas su ici"
     "Quand on demande l'avancement, le monorepo doit afficher, pour chaque projet dans l'ordre de livraison et pour lui-même, son commit, puis où il
      en est de chaque étape : poussé sur GitHub, contrôles attendus, branche d'arrivée, autres actions, déploiement de la
-     commencé puis fini, déploiement de production commencé puis fini, ou la version d'une bibliothèque, et ce que la
-     production attend, sans rien modifier ni écrire dans un fichier."
+     commencé puis fini, production, et la dernière version d'une bibliothèque. La production doit se lire de la même façon
+     pour tous : faite, et à quelle heure, en cours, en échec, ou le nombre de commits qu'elle attend, sans rien modifier ni écrire dans un fichier."
     priority should
 
   REQ-VUE-005 "Issues du travail local visibles sur GitHub" : event-driven

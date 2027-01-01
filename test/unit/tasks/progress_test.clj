@@ -7,11 +7,13 @@
 
 (def ^:private config
   {:sites ["site"]
+   :used-from-branch ["socle"]
    :target-branches {"app" "la"}})
 
 (deftest kind-of-test
   (testing "REQ-VUE-004 The way to production depends on the kind of project"
-    (is (= [:application :site :library] (map #(sut/kind-of config %) ["app" "site" "lib"])))))
+    (is (= [:application :site :library :branch]
+           (map #(sut/kind-of config %) ["app" "site" "lib" "socle"])))))
 
 (deftest last-version-test
   (testing "REQ-VUE-004 The version in production is the highest one, not a release candidate"
@@ -116,9 +118,11 @@
                             :head (commit "h" (assoc suite :status "IN_PROGRESS" :conclusion nil))
                             :tags {:nodes [{:name "1.0.0"
                                             :target {:oid "t"
+                                                     :tagger {:date at-1}
                                                      :target {:oid "c"}}}
                                            {:name "0.9.0"
-                                            :target {:oid "d"}}]}}
+                                            :target {:oid "d"
+                                                     :committedDate at-2}}]}}
                        :p1 nil}
                 :errors [{:path ["p1"]
                           :message "not found"}]}
@@ -128,6 +132,10 @@
       (is (= {"1.0.0" "c"
               "0.9.0" "d"}
              (:tags a)))
+      (is (= {"1.0.0" at-1
+              "0.9.0" at-2}
+             (:tagged a))
+          "the time of the tag, or of its commit")
       (is (= {:state :ok
               :at at-2}
              (sut/step ["A"] (get-in a [:runs "m"]))))
@@ -155,9 +163,14 @@
 (def ^:private h1 (sut/hour at-1))
 (def ^:private h2 (sut/hour at-2))
 
+(defn- prod-cell
+  "The cell of production of [[base]] with `state`."
+  [state]
+  (get (zipmap (rest sut/columns) (sut/cells (merge base state))) "prod"))
+
 (deftest cells-test
   (testing "REQ-VUE-004 an application, a step each, and what waits for production"
-    (is (= ["0123456" "+2" h1 (str "✓ " h2) "la" "▶" (str "▶ " h1) "3 waiting"]
+    (is (= ["0123456" "+2" h1 (str "✓ " h2) "la" "▶" (str "▶ " h1) "3 waiting" ""]
            (sut/cells (assoc base
                              :local 2
                              :others {:state :running
@@ -165,11 +178,9 @@
                              :la {:state :running
                                   :at at-1}))))
     (is (= (str "✓ " h2)
-           (last (sut/cells (assoc base
-                                   :prod
-                                   {:state :ok
-                                    :at at-1
-                                    :over at-2}))))))
+           (prod-cell {:prod {:state :ok
+                              :at at-1
+                              :over at-2}}))))
   (testing "REQ-VUE-004 a check that fails, the branch not reached"
     (is (= ["✗" "-"]
            (take 2
@@ -179,18 +190,31 @@
                                          :checks {:state :failed
                                                   :names ["Audit"]})))))))
   (testing "REQ-VUE-004 a site is tried on the computer, a library has a version"
-    (is (= ["-" "3 waiting"] (take-last 2 (sut/cells (assoc base :kind :site)))))
+    (is (= ["-" "3 waiting" ""] (take-last 3 (sut/cells (assoc base :kind :site)))))
     (is (= "▶ local" (nth (sut/cells (assoc base :kind :site :la-address "http://localhost:1")) 6))
         "tried on this computer")
-    (is (= "-" (last (sut/cells (assoc base :ahead 0)))) "nothing waits")
-    (is (= ["1.0.0 +4" "1.0.0" ""]
-           (map #(last (sut/cells (merge base {:kind :library} %)))
+    (is (= "-" (prod-cell {:ahead 0})) "nothing waits")
+    (is (= [["4 waiting" "1.0.0"] [(str "✓ " h1) "1.0.0"] ["main" ""]]
+           (map #(take-last 2
+                            (sut/cells (merge base
+                                              {:kind :library
+                                               :target "main"}
+                                              %)))
                 [{:version "1.0.0"
                   :ahead 4}
                  {:version "1.0.0"
-                  :ahead 0}
+                  :ahead 0
+                  :prod {:state :ok
+                         :at at-1}}
                  {:version nil
-                  :ahead 0}])))))
+                  :ahead 0}]))
+        "what waits is told as for an application, the version is apart"))
+  (testing "REQ-VUE-004 a project used from its branch is delivered once there"
+    (is (= [(str "✓ " h2) "-"]
+           (map #(prod-cell (assoc % :kind :branch :ahead 0))
+                [{:prod {:state :ok
+                         :at at-2}}
+                 {:arrived? false}])))))
 
 (deftest served?-test
   (testing "REQ-VUE-004 the site is told as being tried only when its server answers"
@@ -213,8 +237,13 @@
     (testing "REQ-VUE-004 what waits leads to its commits, a version to its tag"
       (is (= (str gh "/compare/main...la") (get (by-column app) "prod")))
       (is (= (str gh "/compare/main...la") (get (by-column (assoc app :kind :site)) "prod")))
-      (is (= (str gh "/releases/tag/1.0.0")
-             (get (by-column (assoc app :kind :library :version "1.0.0")) "prod"))))
+      (let [lib (assoc app :kind :library :target "main" :version "1.0.0")
+            tag (str gh "/releases/tag/1.0.0")]
+        (is (= [(str gh "/compare/1.0.0...main") tag] (map (by-column lib) ["prod" "version"])))
+        (is (= tag (get (by-column (assoc lib :ahead 0)) "prod")))
+        (is (= (str gh "/tree/main")
+               (get (by-column (dissoc lib :version)) "prod")
+               (get (by-column (assoc app :kind :branch :target "main")) "prod")))))
     (testing "REQ-VUE-004 what failed leads to its last run"
       (is (= "u2"
              (get (by-column (assoc app
@@ -282,17 +311,19 @@
 
 (deftest width-test
   (testing "REQ-VUE-004 a line holds in a terminal of 100 characters"
-    (is (> 100
-           (apply max
-                  (count sut/legend)
-                  (map count
-                       (sut/table [(into ["auto-network-design"]
-                                         (sut/cells (assoc base
-                                                           :local 12
-                                                           :others (:checks base)
-                                                           :la (:checks base)
-                                                           :ahead 100)))
-                                   sut/columns])))))))
+    (is (>= 100
+            (apply max
+                   (count sut/legend)
+                   (count sut/prod-legend)
+                   (map count
+                        (sut/table [(into ["auto-network-design"]
+                                          (sut/cells (assoc base
+                                                            :local 12
+                                                            :others (:checks base)
+                                                            :la (:checks base)
+                                                            :version "2026.12.2"
+                                                            :ahead 100)))
+                                    sut/columns])))))))
 
 (deftest late-test
   (testing "REQ-VUE-004 a command that never answers is stopped, and told apart from one that fails"
