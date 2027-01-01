@@ -370,6 +370,7 @@ requirements "Propagation" scoped-to Propagation {
      des fichiers qu'il partage."
     priority must
 
+  // avis : accord 2027-01-01 f44ef8a9e11b
   REQ-PPG-003 "Travail en cours intact" : ubiquitous
     source "AC-005-02"
     :: "La propagation se lance pendant qu'on travaille ailleurs : tout se fait dans des copies de travail temporaires,
@@ -378,7 +379,7 @@ requirements "Propagation" scoped-to Propagation {
      locales d'aucun projet, la racine exceptée."
     priority must
 
-  // avis : accord 2027-01-01 5edf168944be
+  // avis : accord 2027-01-01 d71e83802acc
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
     source "AC-005-03 ; monorepo#55"
     :: "Tout projet qui dépend d'un autre y est, applications, sites, vigie, auto-socle et monorepo compris : un seul oublié
@@ -544,6 +545,7 @@ requirements "Propagation" scoped-to Propagation {
      propagation les sites qui attendent leur mise en ligne."
     priority must
 
+  // avis : accord 2027-01-01 4dddaaa1cd1d
   REQ-PPG-024 "Racine mise sur le commit propagé" : event-driven
     depends-on REQ-PPG-003, REQ-PPG-004
     source "AC-005-01 ; monorepo#55"
