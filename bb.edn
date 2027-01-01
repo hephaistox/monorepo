@@ -114,6 +114,7 @@
         :extra-paths ["test/unit"]
         :requires [[clojure.test :as t]
                    [tasks.chain-test]
+                   [tasks.chantier-clojure-test]
                    [tasks.chantier-close-test]
                    [tasks.chantier-list-test]
                    [tasks.chantier-open-test]
@@ -131,6 +132,7 @@
                    [tasks.spec-decisions-test]
                    [tasks.status-test]]
         :task (let [{:keys [fail error]} (t/run-tests 'tasks.chain-test
+                                                      'tasks.chantier-clojure-test
                                                       'tasks.chantier-close-test
                                                       'tasks.chantier-list-test
                                                       'tasks.chantier-open-test
