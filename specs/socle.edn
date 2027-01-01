@@ -357,13 +357,13 @@
     :raison
     "Une spec ajoutée, modifiée ou retirée sans l'accord du mainteneur sur ce texte exact n'arrive pas sur la branche d'intégration"
     :le "2027-01-01"
-    :lu "39741d4340b6"}
+    :lu "39741d4340b6" :avis {:verdict :accord, :le "2027-01-01", :lu "8413adccce82"}}
    "REQ-DPT-021" {:titre "Serveurs d'un poste propres à chaque clone"
                   :statut :sans-objet
                   :raison
                   "Aucune commande du projet ne lance de serveur ni de base de données sur un poste"
                   :le "2027-01-01"
-                  :lu "391ceae17506"}
+                  :lu "391ceae17506" :avis {:verdict :accord, :le "2027-01-01", :lu "a8ad9654129c"}}
    "REQ-DPT-022"
    {:titre "Rien ne tourne après la commande"
     :statut :ecart
@@ -373,7 +373,7 @@
     "Les programmes lancés par `bb la` (src/tasks/la.clj) et `bb progress` (src/tasks/progress.clj) ne sont pas arrêtés quand la commande reçoit un SIGTERM : une livraison interrompue continuerait"
     :raison
     "Une commande finie, interrompue ou en échec ne laisse tourner aucun programme qu'elle a lancé ; après un arrêt brutal, le lancement suivant arrête ce qui reste"
-    :lu "f3875362f693"}
+    :lu "f3875362f693" :avis {:verdict :accord, :le "2027-01-01", :lu "aca159a2e45e"}}
    "REQ-EXP-002"
    {:titre "Licence des ressources livrées"
     :statut :tenue
