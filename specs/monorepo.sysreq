@@ -379,7 +379,7 @@ requirements "Propagation" scoped-to Propagation {
      locales d'aucun projet, la racine exceptée."
     priority must
 
-  // avis : accord 2027-01-01 d71e83802acc
+  // avis : accord 2027-01-01 726605cba969
   REQ-PPG-004 "Projets autorisés seulement" : ubiquitous
     source "AC-005-03 ; monorepo#55"
     :: "Tout projet qui dépend d'un autre y est, applications, sites, vigie, auto-socle et monorepo compris : un seul oublié
