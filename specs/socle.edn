@@ -349,6 +349,31 @@
     :raison
     "Le commit qui termine une issue la nomme par « Closes », et sa livraison sur la branche d'intégration la ferme"
     :lu "9b9999c12720"}
+   "REQ-DPT-020"
+   {:titre "Specs livrées une fois acceptées"
+    :statut :tenue
+    :preuve
+    "bb gha, lancé par « Commit validation », refuse chaque élément changé sans accord et le nomme (auto-build:REQ-MNT-039) ; main ne reçoit qu'un commit dont cette validation a réussi"
+    :raison
+    "Une spec ajoutée, modifiée ou retirée sans l'accord du mainteneur sur ce texte exact n'arrive pas sur la branche d'intégration"
+    :le "2027-01-01"
+    :lu "39741d4340b6"}
+   "REQ-DPT-021" {:titre "Serveurs d'un poste propres à chaque clone"
+                  :statut :sans-objet
+                  :raison
+                  "Aucune commande du projet ne lance de serveur ni de base de données sur un poste"
+                  :le "2027-01-01"
+                  :lu "391ceae17506"}
+   "REQ-DPT-022"
+   {:titre "Rien ne tourne après la commande"
+    :statut :ecart
+    :issue 58
+    :le "2027-01-01"
+    :detail
+    "Les programmes lancés par `bb la` (src/tasks/la.clj) et `bb progress` (src/tasks/progress.clj) ne sont pas arrêtés quand la commande reçoit un SIGTERM : une livraison interrompue continuerait"
+    :raison
+    "Une commande finie, interrompue ou en échec ne laisse tourner aucun programme qu'elle a lancé ; après un arrêt brutal, le lancement suivant arrête ce qui reste"
+    :lu "f3875362f693"}
    "REQ-EXP-002"
    {:titre "Licence des ressources livrées"
     :statut :tenue
