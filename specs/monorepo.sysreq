@@ -567,11 +567,11 @@ requirements "Décisions" scoped-to Decisions {
   REQ-DEC-001 "Chaque décision du socle en entier" : event-driven
     source "AC-008-01"
     :: "Une décision se juge avec tout ce qu'elle entraîne : lue projet par projet, ou sans ses raisons, elle ne se juge
-        pas. Les specs publiées sont la seule source, le fichier s'en refait à tout moment. Il décrit des projets privés :
+        pas. Les specs sont la seule source, le fichier s'en refait à tout moment. Il décrit des projets privés :
         il reste dans target, jamais commité ni publié"
     "Quand on demande les décisions, le monorepo doit écrire dans un fichier chaque exigence du socle, avec son sujet,
      son énoncé et sa raison, et, pour chaque projet voisin à qui elle s'applique, son statut, sa justification, l'exigence qui l'écarte
-     et l'issue qui la suit, lus sur la branche publiée du projet, sauf si REQ-DEC-007 ou REQ-DEC-008 en donne une autre."
+     et l'issue qui la suit, lus dans le dossier du projet (REQ-DEC-008)."
     priority must
 
   REQ-DEC-002 "Avis gardé dans le registre" : event-driven
@@ -601,7 +601,7 @@ requirements "Décisions" scoped-to Decisions {
         extérieur, un conteneur, un composant ou un environnement de l'architecture ; une entité, un agrégat, un
         invariant ou une réaction du domaine. Le vocabulaire (types, champs, commandes) n'en est pas une"
     "Quand on demande les décisions, le monorepo doit écrire dans un second fichier, projet par projet, chaque décision
-     des specs publiées du projet, avec son énoncé, ses raisons et sa place dans le fichier."
+     des specs du projet, avec son énoncé, ses raisons et sa place dans le fichier."
     priority must
 
   REQ-DEC-005 "Avis gardé au-dessus de la décision" : event-driven
@@ -623,25 +623,13 @@ requirements "Décisions" scoped-to Decisions {
      choix, sauf celles qui écartent une règle du socle."
     priority must
 
-  // avis : accord 2026-12-27 8a971c1d4372
-  REQ-DEC-007 "Décisions lues sur une branche locale" : event-driven
-    depends-on REQ-DEC-001, REQ-DEC-002
-    source "AC-008-06 ; décision d'Anthony Caumond du 2026-12-26 ; monorepo#25"
-    :: "Une relecture se livre à la fin d'un thème : d'ici là, ses textes ne sont que sur une branche locale. Livrée, la
-        branche disparaît, projet par projet : le repli évite de lire un texte dépassé, ou d'échouer"
-    "Quand on donne une branche avec l'option --branch, le monorepo doit lire sur cette branche locale le socle et chaque
-     projet où elle porte un travail non publié, lire les autres sur leur branche publiée, et nommer les uns et les autres."
-    priority should
-
-  // avis : accord 2026-12-28 194ec01ac1c2
-  REQ-DEC-008 "Décisions du chantier lues en cours" : state-driven
-    depends-on REQ-DEC-001, REQ-DEC-002, REQ-DEC-007
-    source "AC-008-07 ; décision d'Anthony Caumond du 2026-12-28 ; code : src/tasks/decisions.clj:branch-of"
-    :: "La relecture sert à juger ce qui est en cours : lues une fois publiées, les décisions se jugent trop tard. Le
-        chantier dit déjà quels clones sont en cours, et chacun a sa branche : rien à nommer. L'option --branch
-        l'emporte. Ce qui n'est pas commité n'est pas lu"
-    "Tant qu'un chantier est ouvert et qu'aucune branche n'est donnée, le monorepo doit lire le socle et chaque projet du
-     chantier sur la branche ouverte dans leur clone, là où elle porte un travail non publié, lire les autres sur leur
-     branche publiée, nommer les uns et les autres, et dire dans le fichier lesquels ne sont pas publiés."
-    priority should
+  REQ-DEC-008 "Projets lus tels qu'ils sont dans leur dossier" : event-driven
+    depends-on REQ-DEC-001, REQ-DEC-004
+    source "AC-008-07 ; décision d'Anthony Caumond du 2027-01-01 ; code : src/tasks/decisions.clj"
+    :: "La relecture sert à accepter une spec avant son développement : lue une fois publiée, elle arrive trop tard. Une seule
+        règle, sans option ni tri : ce qui est dans le dossier est dans la relecture"
+    "Quand on demande les décisions, le monorepo doit lire le socle et chaque projet tels qu'ils sont dans leur dossier,
+     commités ou non, sans y toucher, donner pour chacun sa branche et son état (non commité, commité mais non poussé, ou
+     poussé), et marquer à relire chaque élément ajouté, modifié ou retiré qui n'a pas d'accord sur ce texte exact."
+    priority must
 }
