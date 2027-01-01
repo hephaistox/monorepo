@@ -12,8 +12,8 @@
 
   By default, one wave: every project whose dependencies are up to date, all at once; run again, once they are tried, it
   does the next one. With `--sequence`, the waves follow each other to the last project. A static site waits for the
-  projects it copies files from too; once checked, it is started on the computer, and `main` does not move: its own
-  `bb prod` puts it online. A private repository is told by (P).
+  projects it copies files from too; once checked, `main` does not move: its own `bb prod` puts it online. The static sites,
+  then the applications, are tried one by one once all is delivered, see `tasks.trials`. A private repository is told by (P).
 
   The monorepo is one of the projects: once its `main` moved, the root, where the command runs, follows, unless work is under
   way there.
@@ -32,7 +32,8 @@
    [clojure.string               :as str]
    [tasks.clones                 :as clones]
    [tasks.common                 :refer [monorepo-deps]]
-   [tasks.la                     :as la]))
+   [tasks.la                     :as la]
+   [tasks.trials                 :as trials]))
 
 ;; ********************************************************************************
 ;; Shell
@@ -146,8 +147,8 @@
     (spit (str (fs/path w f)) (git! repo-dir "show" (str ref ":" f)))))
 
 (defn- read-project
-  "Reads in `w` what the project in `repo-dir` depends on, as published on `target`, `:head` being that commit. A `site?` is `:waiting?` when its `main` has not the commit
-  published: it waits for its `bb prod`."
+  "Reads in `w` what the project in `repo-dir` depends on, as published on `target`, `:head` being that commit. It is `:waiting?` when its `main` has not the commit
+  published: a `site?` or an application waits for its `bb prod`."
   [repo-dir w target site?]
   (let [remote-ref (str "refs/remotes/origin/" target)
         main "refs/remotes/origin/main"]
@@ -156,7 +157,7 @@
      :repo-dir repo-dir
      :target target
      :site? site?
-     :waiting? (boolean (and site?
+     :waiting? (boolean (and (not= "main" target)
                              (has-ref? repo-dir main)
                              (not= (sha-of repo-dir main) (sha-of repo-dir remote-ref))))
      :head (sha-of repo-dir remote-ref)}))
@@ -261,12 +262,7 @@
   [log]
   (if (str/includes? log "Unknown option: \"--pins-only\"")
     "its auto-build does not know `bb la --pins-only`: deliver it once by `bb la --keep --pins`, in its directory"
-    (or (->> (str/split-lines (str/replace log #"\u001b\[[0-9;]*m" ""))
-             (map #(str/replace % #"^[\s!>*]+" ""))
-             (remove str/blank?)
-             (remove #(str/starts-with? % "Its copy is kept in"))
-             last)
-        "it says nothing")))
+    (or (la/last-said log) "it says nothing")))
 
 (defn deliver-projects!
   "Delivers the projects of `order`, see `tasks.la/deliver-all!`, each by its own `bb la --pins-only`, its output being
@@ -302,19 +298,14 @@
                         _ (say! #(normalln (shown projects repo)
                                            "- being delivered, followed in"
                                            (uri-str (str log))))
-                        address (get-in projects [repo :local-address])
                         result (try (la/deliver!
                                      {:dir (get-in projects [repo :repo-dir])
                                       :env {}
                                       :args (la-args printers projects repo shas told opts)
                                       :log (str log)
                                       :told told
-                                      :trial (when (and (get-in projects [repo :site?])
-                                                        (not dry-run?))
-                                               {:address address
-                                                :tell! (fn []
-                                                         (say! #(normalln (shown projects repo)
-                                                                          (la/to-try address))))})}
+                                      :site? (and (get-in projects [repo :site?]) (not dry-run?))
+                                      :address (get-in projects [repo :local-address])}
                                      (fn [sha] (free!) (pushed! sha))
                                      stopped?)
                                     (finally (free!)))]
@@ -479,6 +470,24 @@
     (clones/update-root! printers root)
     (errorln "The root is not on the commit delivered: it has changes not committed")))
 
+(defn- trials-of
+  "What there is to try of `repos`, see [[tasks.trials/to-try]]."
+  [root projects results repos]
+  (let [log #(str (fs/path (fs/canonicalize root) "target" "propagate" (str %1 %2)))]
+    (into []
+          (keep (fn [r]
+                  (let [{:keys [repo-dir target site? local-address]} (get projects r)]
+                    (trials/to-try repo-dir
+                                   {:name (shown projects r)
+                                    :target target
+                                    :site? site?
+                                    :address local-address
+                                    :log (log r "-trial.log")
+                                    :reason (when (and site?
+                                                       (= :pushed (get-in results [r :status])))
+                                              (la/not-started (slurp (log r ".log"))))}))))
+          repos)))
+
 (defn propagate
   "Propagates the change of `source` in the monorepo at `root` (see the namespace). Returns an exit code."
   [{:keys [title normalln errorln uri-str]
@@ -539,7 +548,13 @@
                       :dir repo-dir
                       :sha sha
                       :gh gh})
-            failed? (some #(#{:failed :skipped} (:status %)) (vals results))]
+            failed? (some #(#{:failed :skipped} (:status %)) (vals results))
+            left
+            (into #{} (remove #(#{:pushed :up-to-date :dry-run} (get-in results [% :status]))) late)
+            to-put-online (sort (filter #(and (not (left %))
+                                              (or (= :pushed (get-in results [% :status]))
+                                                  (get-in projects [% :waiting?])))
+                                        followers))]
         (title "Propagation of" source "is done")
         (doseq [{:keys [repo sha gh]} pushed]
           (normalln (format "%-10s %s"
@@ -549,23 +564,17 @@
                 :when (#{:failed :skipped} status)]
           (errorln (format "%-10s %s: %s" (shown projects repo) (name status) reason)))
         (when (= :pushed (get-in results [clones/monorepo :status])) (follow-root! printers root))
-        (let [left (into #{}
-                         (remove #(#{:pushed :up-to-date :dry-run} (get-in results [% :status])))
-                         late)
-              to-put-online (sort (filter #(and (get-in projects [% :site?])
-                                                (not (left %))
-                                                (or (= :pushed (get-in results [% :status]))
-                                                    (get-in projects [% :waiting?])))
-                                          followers))]
-          (when (seq left)
-            (normalln (str "Next, once these are tried, by the same command: "
-                           (names (next-repos graph left)))))
-          (when (seq to-put-online)
-            (normalln
-             (str
-              "Static sites tried here, not online yet, once agreed `bb prod` in the directory of each: "
-              (names to-put-online))))
-          (when (empty? left) (normalln "Every project is up to date")))
+        (when-not (:dry-run? opts)
+          (trials/try-all! printers (trials-of root projects results to-put-online)))
+        (when (seq left)
+          (normalln (str "Next, once these are tried, by the same command: "
+                         (names (next-repos graph left)))))
+        (when-let [sites (seq (filter #(get-in projects [% :site?]) to-put-online))]
+          (normalln
+           (str
+            "Static sites not online yet, once tried and agreed `bb prod` in the directory of each: "
+            (names sites))))
+        (when (empty? left) (normalln "Every project is up to date"))
         ;; the checks are read from the clones: they are deleted after. The copy a project keeps after a failure is a worktree of
         ;; its clone
         (if failed?

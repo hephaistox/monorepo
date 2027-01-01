@@ -69,7 +69,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | Consumers pin the commit as soon as it is on its branch; each one moves only after its dependencies | `auto-build:REQ-MNT-032`, `REQ-PPG-016` |
 | The commands in detail | A wave is every late project that waits for no other one; `--sequence` does all the waves | `REQ-PPG-019`, `REQ-PPG-022` |
 | The commands in detail | With `--only`, only the named consumer moves, after those it depends on | `REQ-PPG-018` |
-| The commands in detail | A static site starts once the projects it pins or copies files from are ready; checked, it is served on the computer, and `bb prod` puts it online | `REQ-PPG-021`, `auto-build:REQ-SHP-011`, `auto-build:REQ-SHP-021` |
+| The commands in detail | A static site starts once the projects it pins or copies files from are ready; checked, it is tried on the computer with the other sites, and `bb prod` puts it online | `REQ-PPG-021`, `REQ-CHA-023`, `auto-build:REQ-SHP-011`, `auto-build:REQ-SHP-021` |
 | The commands in detail | Each consumer takes the last versions by its own command, from its published version, in a temporary copy: the work in progress is not touched | `REQ-PPG-003`, `REQ-OTL-007`, `auto-build:REQ-SHP-018`, `auto-build:REQ-SHP-019` |
 | The commands in detail | Once the monorepo has moved, the root is put on its new commit, unless work is under way there | `REQ-PPG-024` |
 | The commands in detail | A private repository is followed by (P) | `REQ-PPG-023` |
@@ -103,6 +103,8 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Several projects at once: the chantier | A version is never published from the chantier | `REQ-CHA-003` |
 | Several projects at once: the chantier | What would leave is shown first; nothing leaves without approval, or with a change not committed | `REQ-CHA-004` |
 | Several projects at once: the chantier | Each project is delivered by its own `bb la` as soon as those it depends on are pushed, and its branch moves after theirs; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007`, `auto-build:REQ-SHP-013`, `auto-build:REQ-SHP-017` |
+| Several projects at once: the chantier | Once all is delivered, the sites are opened one by one in a terminal, the static sites then the applications; `ok` says the trial is good | `REQ-CHA-023` |
+| Several projects at once: the chantier | At the end, the sites tried, those still to try with their address, and the failures are told apart; only a failure gives a code of failure | `REQ-CHA-024` |
 | Several projects at once: the chantier | The socle does not leave while a project has not classified one of its rules: each would refuse it at once | `REQ-CHA-022` |
 | Several projects at once: the chantier | A project left on another branch than the one of the chantier is named, and nothing is delivered | `REQ-CHA-008`, `auto-build:REQ-DEV-017` |
 | Several projects at once: the chantier | The monorepo is in a chantier as a project is, and delivered after them all | `REQ-CHA-009` |

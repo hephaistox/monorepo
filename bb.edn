@@ -131,7 +131,8 @@
                    [tasks.propagate-test]
                    [tasks.shared-test]
                    [tasks.spec-decisions-test]
-                   [tasks.status-test]]
+                   [tasks.status-test]
+                   [tasks.trials-test]]
         :task (let [{:keys [fail error]} (t/run-tests 'tasks.chain-test
                                                       'tasks.chantier-clojure-test
                                                       'tasks.chantier-close-test
@@ -150,7 +151,8 @@
                                                       'tasks.propagate-test
                                                       'tasks.shared-test
                                                       'tasks.spec-decisions-test
-                                                      'tasks.status-test)]
+                                                      'tasks.status-test
+                                                      'tasks.trials-test)]
                 (System/exit (if (zero? (+ fail error)) 0 1)))}
   tidy
   {:doc

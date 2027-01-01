@@ -24,7 +24,8 @@
    [tasks.decisions             :as decisions]
    [tasks.la                    :as la]
    [tasks.propagate             :as propagate]
-   [tasks.status                :as status]))
+   [tasks.status                :as status]
+   [tasks.trials                :as trials]))
 
 (def delivering
   "The tasks that publish, refused, and why. `la` and `prod` are apart, see [[deliver-chantier]] and
@@ -225,7 +226,7 @@
                                 #(str "waits for " %)))
         ready (set/difference chosen (set (keys out)))
         site? (set (:sites config))
-        ;; what is shown in order: the sites, that wait for a trial, then the monorepo, whose code delivers them all
+        ;; what is shown in order: the sites, then the monorepo, whose code delivers them all
         order (->> (concat (map #(remove (conj site? clones/monorepo) %)
                                 (propagate/layers graph (keys graph)))
                            [(sort (filter site? (keys graph)))
@@ -286,16 +287,14 @@
                               ["--keep"]
                               (concat ["--keep" "--pins"] pins ["--pushed" (str told)]))
                        _ (say! normalln r "- being delivered, followed in" (uri-str (log r)))
-                       address (get-in config [:local-addresses r])
                        result (la/deliver!
                                {:dir (dirs r)
                                 :env (if (= r socle) {} env)
                                 :args args
                                 :log (log r)
                                 :told told
-                                :trial (when (site? r)
-                                         {:address address
-                                          :tell! #(say! normalln r (la/to-try address))})}
+                                :site? (site? r)
+                                :address (get-in config [:local-addresses r])}
                                (fn [sha]
                                  (say! normalln r "- pushed," (subs sha 0 (min 7 (count sha))))
                                  (when (and (libs r) (< 1 (count (propagate/downstream graph r))))
@@ -311,9 +310,9 @@
                      (say! errorln r "- stopped, one it depends on failed"))
                    result))))
             by-result (update-vals (group-by val results) #(str/join ", " (sort (map key %))))
-            sites (filter #(= :delivered (results %)) (:sites config))
-            applications (filter #(= :delivered (results %))
-                                 (remove (set sites) (keys (:target-branches config))))
+            online (sort (filter #(and (= :delivered (results %))
+                                       (= "la" (propagate/target-branch config %)))
+                                 (keys results)))
             done? (and (empty? only) (every? #{:delivered} (vals results)) (empty? out))]
         (title "Chantier: what is delivered")
         (when-let [ok (:delivered by-result)] (normalln "Delivered:" ok))
@@ -321,16 +320,26 @@
         (when-let [skipped (:skipped by-result)]
           (errorln "Not delivered, one they depend on failed:" skipped))
         (doseq [[r why] (sort out)] (normalln "Not delivered:" r "-" why))
-        (when (seq applications)
-          (normalln (str "To try on la, then, once agreed, `bb chantier prod " named "`:")
-                    (str/join ", " (sort applications))))
-        (when (seq sites)
-          (normalln (str "Validated, not online yet, once agreed `bb chantier prod " named "`:")
-                    (str/join ", " (sort sites))))
+        ;; before the trials, that may be left by Ctrl-C
+        (when (= :delivered (results clones/monorepo)) (clones/update-root! printers root))
+        (trials/try-all!
+         printers
+         (keep (fn [r]
+                 (trials/to-try (dirs r)
+                                {:name r
+                                 :target (propagate/target-branch config r)
+                                 :site? (site? r)
+                                 :address (get-in config [:local-addresses r])
+                                 :log
+                                 (str (fs/path (fs/canonicalize dir) "target" (str r "-trial.log")))
+                                 :reason (when (site? r) (la/not-started (slurp (log r))))}))
+               online))
+        (when (seq online)
+          (normalln (str "Once tried and agreed, `bb chantier prod " named "`:")
+                    (str/join ", " online)))
         (if done?
           (normalln "All is delivered")
           (normalln "Run again, the command goes on with what is left"))
-        (when (= :delivered (results clones/monorepo)) (clones/update-root! printers root))
         (if (every? #{:delivered} (vals results)) 0 1)))))
 
 (defn promote-chantier

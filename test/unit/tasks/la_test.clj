@@ -90,44 +90,36 @@
       (testing "REQ-PPG-016: it is stopped with the one it depends on"
         (is (= :skipped (follow true "sleep 20")))))))
 
-(deftest try-site-test
+(deftest site-test
   (with-redefs [sut/poll-ms 10]
     (let [dir (fs/create-temp-dir)
-          typed (java.util.concurrent.LinkedBlockingQueue.)
-          told (atom [])
-          site (fn [n script]
-                 (let [log (str (fs/path dir n))]
-                   [(p/process {:out (fs/file log)
-                                :err :out}
-                               "sh"
-                               "-c"
-                               script)
-                    log]))
-          serve "echo On this computer: bb local; echo http://a; read -r _ || exit 1; sleep 0.1"
-          try! (fn [n [la log]]
-                 (sut/try-site! la
-                                log
-                                {:address "http://a"
-                                 :tell! #(do (swap! told conj [n (.size typed)]) (.put typed ""))}
-                                typed))]
+          deliver (fn [script site?]
+                    (let [log (str (fs/path dir "log"))]
+                      (with-redefs [sut/start-la! (fn [_ _ _ log]
+                                                    (p/process {:out (fs/file log)
+                                                                :err :out}
+                                                               "sh"
+                                                               "-c"
+                                                               script))]
+                        [(sut/deliver! {:log log
+                                        :told (str (fs/path dir "told"))
+                                        :site? site?
+                                        :address "http://a"}
+                                       (constantly nil)
+                                       (constantly false))
+                         (sut/not-started (slurp log))])))
+          refused
+          "echo '! la has it, but it could not be tried here: try it by `bb local`'; exit 1"]
       (testing
-        "REQ-PPG-021, REQ-CHA-005: two sites are tried one after the other, an Enter for each"
-        (.put typed "too early")
-        (let [sites {"a" (site "a" serve)
-                     "b" (site "b" serve)}]
-          (run! deref (mapv (fn [[n s]] (future (try! n s))) sites))
-          (is (= #{"a" "b"} (set (map first @told))))
-          (is (= [0 0] (map (fn [[la _]] (:exit @la)) (vals sites))))))
-      (testing "REQ-PPG-021: one that ends before it is served asks for nothing"
-        (reset! told [])
-        (try! "c" (site "c" "echo http://a; exit 1"))
-        (is (empty? @told)))
-      (testing "REQ-PPG-021: without a keyboard, it fails instead of passing for tried"
-        (let [[la log] (site "d" serve)]
-          (sut/try-site! la
-                         log
-                         {:address "http://a"
-                          :tell! (constantly nil)}
-                         (sut/keyboard (java.io.BufferedReader. (java.io.StringReader. ""))))
-          (is (= 1 (:exit @la)))))
+        "REQ-CHA-005: a static site started by its delivery is stopped at once, nobody is waited for"
+        (is (= [:delivered nil]
+               (deliver "echo On this computer: bb local; echo http://a; read -r _ || exit 1"
+                        true))))
+      (testing "REQ-CHA-024: one that does not start is delivered, and why is told"
+        (let [[result reason] (deliver refused true)]
+          (is (= :delivered result))
+          (is (re-find #"could not be tried here" reason))))
+      (testing "REQ-CHA-024: one GitHub refuses has failed"
+        (is (= [:failed nil] (deliver "echo Commit validation fails; exit 1" true)))
+        (is (= :failed (first (deliver refused false)))))
       (fs/delete-tree dir))))

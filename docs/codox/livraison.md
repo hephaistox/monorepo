@@ -151,7 +151,7 @@ Run it at the root of the monorepo: `bb propagate auto_core`. It reads every pro
 | **Pin** | in each consumer, its own `bb la --pins-only`: from the version published, in a temporary copy, one commit with the new commit of the library and the shared files, on its own branch. Your work in progress is not touched | ≈ 7 s per project, those of a wave together |
 | **GitHub checks** | the same as for `bb la`, in every consumer at the same time | 1 min 37 |
 | **Fast-forward** | each consumer moves once the projects it depends on have moved: `la` for an application or a static site, `main` for the others | – |
-| **Open the site** | for a static site, on your computer: this is its `la` | – |
+| **Try the sites** | once the wave is delivered, each site opens in your browser, one at a time: the static sites, served on your computer, then the applications, on `la` | – |
 
 **It works wave by wave.** A wave is every project that waits for no other one: they all start at once. The command stops at the end of the wave, for your acceptance testing. Run the same command again for the next wave.
 
@@ -171,7 +171,8 @@ For a change of auto-build:
 | `bb propagate auto_build --only auto_core` | the project you name, refused if one of its dependencies is late |
 
 - **A project has to be adapted**: it keeps its former version. Adapt it in a chantier, with the library when both change; they are delivered together.
-- **A static site starts as soon as possible**, like any other project: in the wave after the projects it pins, or copies files from. Its trial environment is your computer: once GitHub has checked it, the command gives its address there, one site at a time; try it, then press Enter. It is not online until `bb prod`, in its folder.
+- **A static site starts as soon as possible**, like any other project: in the wave after the projects it pins, or copies files from. Its trial environment is your computer. It is not online until `bb prod`, in its folder.
+- **The sites are tried at the end**, as with `bb la` in a chantier: type `ok` when one is good, anything else leaves it to try.
 - **The monorepo is one of the projects**: once it has moved, the root, where you run the command, is put on its new commit. With a change not committed, another branch or a commit of its own, the root is left as it is, and the command says so.
 - **A private repository** is followed by (P) in what the command prints.
 - **auto-build changes again on the way**: the projects already done are late again, and come back in the first wave.
@@ -256,7 +257,8 @@ When a change touches several projects, develop them together on your computer, 
 - **GitHub checks them all at the same time**, and each branch moves once its checks succeeded and the projects it depends on moved, as with `bb propagate`. The socle goes first: the checks of the others read the one online.
 - **A rule added to the socle is classified in each project first**: `bb la` names the rules missing in `specs/socle.edn` of a project, in the chantier or not, and nothing leaves. Each project would refuse them as soon as the socle is online.
 - **During the delivery, change nothing in the folders** of the projects not delivered yet, from another session either.
-- **Each static site is served on your computer** once checked, one at a time, and only the monorepo waits for you. The command gives its address: try it, then press Enter. They are not online until `bb prod --go`.
+- **You try the sites at the end**, and no project waits for you. Each one opens in your browser, one at a time: the static sites, served on your computer, then the applications, the first whose `la` runs the commit delivered first, for 20 min at most. Type `ok` when it is good; anything else leaves it to try. Nothing is kept of your answers: run again, the command asks for every site that production does not have yet. None is in production until `bb prod --go`.
+- **The last lines tell apart** the sites tried, those still to try, with their address, and the failures. A site that does not start on your computer is still to try, with the reason: `la` has it. Only a failure gives a code of failure.
 - **A failure** only holds back the projects that depend on it, stopped if they had started. Fix it and run the same command again: it goes on with what is left.
 
 **How long it takes.** The delivery of 28 December 2026, twelve projects, took **26 min**. The command then tested everything on the computer first, and waited for a whole wave to be over before pushing the next one:
@@ -304,7 +306,7 @@ The delivery of 31 December 2026, eleven projects, landing left out, confirms th
 | 4 min 40 | box63 runs on `la` |
 
 - **The longest checks on GitHub**: auto-sim 2 min 55, himalaya 2 min 39, escaliers-blues 2 min 10, auto-core, auto-network-design and the monorepo about 2 min, agora 1 min 47, auto-build 48 s.
-- **Run without a terminal**, by an assistant for example, the command cannot wait for your Enter: it says that the static sites failed, though `la` has them. Try them by `bb local`, in their folder.
+- **Run without a terminal**, by an assistant for example, the command opens nothing: all the sites are still to try, with their address, and this is no failure. Run it again in a terminal, or try a static site by `bb local`, in its folder.
 
 <br>
 

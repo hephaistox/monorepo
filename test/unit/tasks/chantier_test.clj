@@ -7,7 +7,8 @@
    [clojure.string       :as str]
    [clojure.test         :refer [deftest is testing]]
    [tasks.chantier       :as sut]
-   [tasks.la             :as la]))
+   [tasks.la             :as la]
+   [tasks.trials         :as trials]))
 
 (defn- lib [n] (symbol "com.github.hephaistox" n))
 
@@ -111,6 +112,8 @@
          "git"
          args))
 
+(defn- clone-of [root n] (str (fs/path root "chantiers" "file" n)))
+
 (defn- delivering-monorepo
   "A monorepo of git projects, each with its remote and one commit to deliver: `app` depends on `auto_core` and on
   `old`, that has no task `la`, only when `old?`; `other` on `auto_core`; `site` is a static site; the monorepo itself has
@@ -145,6 +148,8 @@
                        (Thread/sleep 100)
                        (recur (inc n)))))
                   (when (and endless? (= n "app")) '(Thread/sleep 60000))
+                  (when (and (= n "site") (not fails?))
+                    '(babashka.process/shell "git push -q origin HEAD:la"))
                   (when fails? '(System/exit 1))))]
          (fs/create-dirs dir)
          (fs/create-dirs remote)
@@ -174,8 +179,14 @@
     (project "other" ["auto-core"] true)
     (project "socle" [] true)
     (when old? (project "old" [] false))
-    (when site? (project "site" ["auto-core"] true))
-    (spit (str (fs/path root "projects.edn")) (pr-str {:sites ["site"]}))
+    (when site?
+      (project "site" ["auto-core"] true)
+      (git (clone-of root "site") "push" "-q" "origin" "main~:refs/heads/la")
+      (git (clone-of root "site") "branch" "-q" "-M" "la"))
+    (spit (str (fs/path root "projects.edn"))
+          (pr-str {:sites ["site"]
+                   :target-branches {"site" "la"}
+                   :local-addresses {"site" "http://localhost:1"}}))
     (project "monorepo" [] true)
     (spit (str (fs/path chantier "chantier.edn"))
           (pr-str {:branch branch
@@ -193,15 +204,14 @@
   [root & args]
   (let [fetched (atom [])]
     (with-redefs [la/fetch-lib! (fn [l _] (swap! fetched conj (name l)))
-                  la/poll-ms 20]
+                  la/poll-ms 20
+                  trials/terminal? (constantly false)]
       (assoc (apply run root (concat args)) :fetched @fetched))))
 
 (defn- delivered
   "The projects whose task `la` ran, in order."
   [{:keys [ran]}]
   (keep #(second (re-find #"^la (\S+)" %)) ran))
-
-(defn- clone-of [root n] (str (fs/path root "chantiers" "file" n)))
 
 (deftest la-test
   (testing "REQ-CHA-004: what would be delivered is told, nothing runs before the agreement"
@@ -225,7 +235,8 @@
       (is (= ["socle" "auto_core"] (take 2 (delivered res))))
       (is (= #{"app" "other" "site"} (set (take 3 (drop 2 (delivered res))))))
       (is (= "la monorepo --keep --pins" (last ran)) "it delivers them before itself")
-      (is (str/includes? printed "once agreed `bb chantier prod file`: site"))
+      (is (str/includes? printed "site - http://localhost:1") "REQ-CHA-024: not tried, no failure")
+      (is (str/includes? printed "Once tried and agreed, `bb chantier prod file`: site"))
       (is (some #{"la socle --keep"} ran) "the socle keeps its pins")
       (is (some #{(str "la app --keep --pins --pin " (lib "auto-core") "=auto_core-sha")} ran))
       (is (= ["auto-core"] fetched) "the one others pin, before they do")

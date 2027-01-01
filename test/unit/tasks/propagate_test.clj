@@ -96,6 +96,7 @@
         '[tasks.propagate :as t]
         '[tasks.la :as la]
         '[tasks.clones :as clones]
+        '[tasks.trials :as trials]
         '[babashka.fs :as fs]
         '[babashka.process :as p]
         '[auto-build.echo :refer [level1-header]])
@@ -130,8 +131,8 @@
            (map (fn [n] (str (fs/path remotes (str n ".git")))))
            (sort-by (complement fs/exists?))
            first))))
-       ;; who tries a static site presses Enter
-       (alter-var-root (resolve 'la/typed!) (constantly (constantly "")))
+       ;; the tests may run in a terminal: nobody is there to try a site
+       (alter-var-root (resolve 'trials/terminal?) (constantly (constantly false)))
        (println :exit (t/run level1-header args)))
      {:keys [out err]}
      (p/shell {:dir (str root)
@@ -445,16 +446,19 @@
         (is (str/includes? out ":exit 0") out)
         (is (= (remote-sha remotes "core" "main")
                (pin "opti" "deps.edn" 'com.github.hephaistox/core)))
-        (testing "REQ-PPG-021: a static site is tried here, at an address told, not put online"
-          (is (str/includes? out "served on http://localhost:1: try it, then press Enter"))
+        (testing
+          "REQ-PPG-021, REQ-CHA-024: a static site not tried, without a terminal, is told with its address, not put online"
+          (is (str/includes? out "still to try, by the same command in a terminal"))
+          (is (str/includes? out "site - http://localhost:1"))
           (is (str/includes? out "`bb prod` in the directory of each: site"))
           (is (= tool1
                  (get-in (remote-edn remotes "site" "la" "bb.edn")
                          [:deps 'com.github.hephaistox/tool :git/sha])))
           (is (= site0 (remote-sha remotes "site" "main"))))))
-    (testing "REQ-PPG-021: tried, it is not done again, but told until `bb prod`"
+    (testing "REQ-PPG-021, REQ-CHA-023: it is not done again, but to try and told until `bb prod`"
       (let [out (propagate root ["tool"])]
         (is (str/includes? out "Now: tool\n") out)
+        (is (str/includes? out "site - http://localhost:1"))
         (is (str/includes? out "`bb prod` in the directory of each: site")))
       (git site-dir "fetch" "-q" "origin")
       (git site-dir "push" "-q" "origin" "origin/la:main")
