@@ -209,8 +209,8 @@
    {:titre "Même structure de dossiers dans chaque projet"
     :statut :tenue
     :preuve
-    "Relecture du 2026-12-24 de l'arborescence : src/tasks, test/unit/tasks, resources/propagate.edn, specs/, docs/codox"
-    :le "2026-12-24"
+    "Relecture du 2027-01-01 de l'arborescence : src/tasks, test/unit/tasks, projects.edn, specs/, docs/codox"
+    :le "2027-01-01"
     :avis {:verdict :accord
            :le "2026-12-28"
            :lu "da344468826b"}
