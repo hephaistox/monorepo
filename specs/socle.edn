@@ -109,10 +109,13 @@
     :statut :tenue
     :preuve
     "`bb prod` lance le workflow Release et le suit ; `bb deploy` refuse de publier hors de la chaîne (auto-build:REQ-PUB-010) ; documentation.yml publie la documentation"
+    :le "2027-01-01"
+    :avis {:verdict :accord
+           :le "2027-01-01"
+           :lu "55fbcb94bf61"}
     :raison
     "Déployer, publier une version et publier la documentation se font dans la chaîne ; une commande du poste ne fait que le demander et en suivre le résultat"
-    :le "2027-01-01"
-    :lu "878a3d637123" :avis {:verdict :accord, :le "2027-01-01", :lu "55fbcb94bf61"}}
+    :lu "878a3d637123"}
    "REQ-COD-001"
    {:titre "Code sans historique des modifications"
     :statut :tenue

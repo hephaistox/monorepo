@@ -195,11 +195,11 @@ Run it once your acceptance testing is done. It is your approval, and nothing is
 | | | prepares the tested copy (15 s), sends it to OVH (28 s), checks the site (6 s) | 49 s |
 | | **Total** | | **about 1 min**, to time again |
 | **Library** | Release | `bb prod 1.2.3`: puts the tag on the release candidate, publishes the version | not timed |
-| **Tooling** | Tag | `bb prod 1.2.3`: puts the tag on the release candidate | not timed |
+| **Tooling** | Release | the same, without users to wait for | not timed |
 
 For a library, promote the applications that use it first, then the library.
 
-**A library waits for what still runs on `main`**, its documentation included: run `bb prod 1.2.3` right after `bb la`, it names the workflows it waits for, one hour at most, then starts Release. Anything else that blocks the version is told at once, and nothing is started: a workflow that failed, a branch left over, an open pull request, an issue labelled « bloquant ».
+**A library or a tool waits for what still runs on `main`**, its documentation included: run `bb prod 1.2.3` right after `bb la`, it names the workflows it waits for, one hour at most, then starts Release. Anything else that blocks the version is told at once, and nothing is started: a workflow that failed, an issue or a pull request labelled « bloquant », or this label missing in the repository. Other branches and pull requests are only named: the version is put on one commit, they change nothing to it.
 
 **An application can also be released from the page of the vigie**, on a phone for example. Its button starts the same Deploy as `bb prod`: the same checks, the same commit, and `la` is switched off afterwards. It shows only when `la` is healthy and holds a validated commit that production does not have. For a static site, a library or a tool, use `bb prod`.
 
@@ -346,7 +346,7 @@ It is read on GitHub and on Clever Cloud, and updated in the terminal every 10 s
 - **A project fails in `bb propagate`**: it keeps its former pins, and still works. Only those that depend on it wait. Its copy is kept, to look into it.
 - **Acceptance testing fails**: fix it, and start again from `bb la`.
 - **The deployment fails**: run `bb prod` again, it resumes. For a static site, the old version stays online.
-- **`bb prod` answers « Not published, nothing is started »**: the version of the library is not out. Fix what it names, run the same command again.
+- **`bb prod` answers « Not published, nothing is started »**: the version is not out. Fix what it names, run the same command again.
 
 <br>
 

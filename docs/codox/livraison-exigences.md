@@ -73,11 +73,11 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | Each consumer takes the last versions by its own command, from its published version, in a temporary copy: the work in progress is not touched | `REQ-PPG-003`, `REQ-OTL-007`, `auto-build:REQ-SHP-018`, `auto-build:REQ-SHP-019` |
 | The commands in detail | Once the monorepo has moved, the root is put on its new commit, unless work is under way there | `REQ-PPG-024` |
 | The commands in detail | A private repository is followed by (P) | `REQ-PPG-023` |
-| The commands in detail | A candidate only comes from a validated commit, and nothing in the repository blocks it | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-SHP-005` |
+| The commands in detail | A candidate only comes from a validated commit, and nothing in the repository blocks it | `socle:REQ-BIB-008`, `auto-build:REQ-PUB-002`, `auto-build:REQ-PUB-011`, `auto-build:REQ-PUB-015`, `auto-build:REQ-SHP-005` |
 | The commands in detail | The documentation of a library is published each time `main` changes, and nothing waits for it | `socle:REQ-BIB-012`, `auto-build:REQ-DOC-010` |
 | The commands in detail | Each consumer is pinned on the commit and tested, an adaptation too, on its branch, before its main branch moves | `socle:REQ-BIB-006`, `REQ-PPG-001`, `REQ-PPG-002`, `REQ-PPG-005`, `REQ-PPG-006`, `REQ-PPG-013` |
 | The commands in detail | The issues a work cites or closes show it, in their label and in the GitHub projects | `auto-build:REQ-SHP-024`, `REQ-VUE-005` |
-| The commands in detail | `bb prod` of a library waits for the workflows running on `main`, one hour at most, and tells at once what else blocks the version | `auto-build:REQ-SHP-023` |
+| The commands in detail | `bb prod` of a library or a tool waits for the workflows running on `main`, one hour at most, and tells at once what else blocks the version | `auto-build:REQ-SHP-023` |
 | The commands in detail | The final version waits until every consumer has validated this commit on its `main` | `socle:REQ-BIB-009`, `socle:REQ-BIB-016`, `auto-build:REQ-PUB-012`, `auto-build:REQ-PUB-013`, `auto-build:REQ-PUB-014` |
 | The commands in detail | The final tag is put on the commit that was tried, and never changes | `socle:REQ-BIB-010`, `socle:REQ-BIB-011`, `auto-build:REQ-PUB-006`, `auto-build:REQ-PUB-008`, `auto-build:REQ-PUB-012`, `REQ-LVR-004` |
 | The commands in detail | An approval is always asked for, once the candidate is tried everywhere; it covers the production of the applications and the final version | `auto-build:REQ-SHP-007` |
@@ -152,6 +152,7 @@ These requirements are about delivery, but change nothing in what the page says 
 | `auto-build:REQ-SHP-012` | an option for the delay the projects have to take a commit |
 | `auto-build:REQ-SHP-014` | how a delivery sets the chantier apart |
 | `auto-build:REQ-SHP-022` | what the command waits for when GitHub refuses for a while |
+| `auto-build:REQ-SHP-026` | what a delivery that failed leaves on GitHub, deleted by the next one |
 | `auto-build:REQ-SHP-025` | what the message keeps when commits are squashed: the removals agreed |
 | `auto-build:REQ-SHP-020` | an option to test on the computer too, what GitHub checks anyway |
 | `auto-build:REQ-PUB-001` | the arguments the command asks for |
