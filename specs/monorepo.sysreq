@@ -243,16 +243,17 @@ requirements "Chantier" scoped-to Chantier {
 
   // avis : accord 2027-01-01 079fc7ec32f1
   REQ-CHA-010 "Chantier créé dans son dossier" : event-driven
-    source "AC-009-11, AC-009-12 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
+    source "AC-009-11, AC-009-12 ; monorepo#44, monorepo#49 ; décision d'Anthony Caumond du 2027-01-01"
     :: "Des sessions travaillaient dans les mêmes clones, et un projet n'avait qu'une branche active : elles se gênaient. Un
         dossier par chantier donne à chacun ses clones, et un Claude qui n'y voit que le sien, avec le CLAUDE.md de la racine
         en plus. Des clones entiers : des copies de travail git (worktree) partageraient les remises de côté et refuseraient
         la même branche deux fois. Un travail dans un seul projet est un chantier d'un projet : on ne travaille que là, la racine
-        n'a pas de clone (REQ-VUE-008). git ignore chantiers/"
+        n'a pas de clone (REQ-VUE-008). Le but, les limites et les décisions sont dans les issues : chacun les lit sur GitHub, et
+        fermer le chantier ne les perd pas. git ignore chantiers/"
     "Quand on crée un chantier avec un nom et des projets, le monorepo doit créer le dossier chantiers/<nom>, y cloner
      chacun par ssh, sur une branche du nom du chantier qui part du dernier commit de sa branche d'arrivée sur GitHub, et y
-     écrire un chantier.edn qui déclare ces projets et cette branche, et un CLAUDE.md qui nomme le chantier et ses projets et laisse
-     à remplir son but, ses issues et ses limites."
+     écrire un chantier.edn qui déclare ces projets et cette branche, et un CLAUDE.md qui nomme le chantier et
+     ses projets, et renvoie à ses issues sans rien laisser à remplir."
     priority must
 
   // avis : accord 2027-01-01 61ec17fce405
