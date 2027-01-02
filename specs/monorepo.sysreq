@@ -861,6 +861,23 @@ requirements "Décisions" scoped-to Decisions {
      signaler dans la relecture de chacun, avec le nom des autres."
     priority must
 
+  REQ-DEC-015 "Tous les chantiers ouverts dans la relecture" : event-driven
+    depends-on REQ-DEC-008, REQ-DEC-009
+    source "AC-008-11 ; monorepo#64 ; demande d'Anthony Caumond du 2027-01-02"
+    :: "La liste des chantiers à relire était tenue à la main : un chantier oublié n'était pas relu, un chantier fermé restait.
+        Un chantier est ouvert tant que son dossier est dans chantiers"
+    "Quand on demande les décisions sans nommer de chantier, le monorepo doit écrire, en plus de ce qui est publié, la relecture
+     de chaque chantier présent dans le dossier chantiers et la liste de ces chantiers, même de ceux qui ne changent aucune
+     spec."
+    priority must
+
+  REQ-DEC-016 "Heure de la lecture" : event-driven
+    depends-on REQ-DEC-001
+    source "AC-008-11 ; monorepo#62 ; demande d'Anthony Caumond du 2027-01-02"
+    :: "Un avis porte sur ce qui a été lu à ce moment-là. Le jour seul ne dit pas si une modification de la journée y est"
+    "Quand on demande les décisions, le monorepo doit écrire avec elles le jour et l'heure où il les a lues."
+    priority should
+
   // avis : accord 2027-01-01 9d004cfce8a6
   REQ-DEC-013 "Texte corrigé pendant la relecture" : event-driven
     depends-on REQ-DEC-002, REQ-DEC-005, REQ-DEC-009
