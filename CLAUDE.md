@@ -47,6 +47,8 @@ monorepo aussi ; la racine ne sert qu'à lancer les commandes. Dans un chantier 
 - Faire relire ses specs : `bb decisions`, puis mettre à jour la page avec `target/decisions/decisions.json` et
   `propres.json`, sous les noms `chantier-<nom>-decisions.json` et `chantier-<nom>-propres.json`, et le nom du chantier dans
   `chantiers.json`. Ne pas toucher aux autres fichiers de la page : chaque chantier a les siens.
+- Un chantier se livre une seule fois, en entier, puis se ferme. Reprendre une livraison qui a échoué est la même livraison ;
+  une correction trouvée ensuite a son propre chantier.
 - `bb close` supprime le chantier, seulement à la demande de l'utilisateur ; l'enlever alors de la page.
 
 Pièges :
