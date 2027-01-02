@@ -137,7 +137,8 @@
                    [tasks.shared-test]
                    [tasks.spec-decisions-test]
                    [tasks.status-test]
-                   [tasks.trials-test]]
+                   [tasks.trials-test]
+                   [tasks.vulns-test]]
         :task (let [{:keys [fail error]} (t/run-tests 'tasks.audit-test
                                                       'tasks.chain-test
                                                       'tasks.chantier-clojure-test
@@ -158,7 +159,8 @@
                                                       'tasks.shared-test
                                                       'tasks.spec-decisions-test
                                                       'tasks.status-test
-                                                      'tasks.trials-test)]
+                                                      'tasks.trials-test
+                                                      'tasks.vulns-test)]
                 (System/exit (if (zero? (+ fail error)) 0 1)))}
   tidy
   {:doc
@@ -167,6 +169,6 @@
    :task (System/exit (or (build-tidy/tidy level1-header "." "main" []) 0))}
   vulns
   {:doc
-   "Published vulnerabilities of the tools of the chain, of auto-build and of the third-party steps"
-   :requires [[auto-build.echo :refer [level1-header]] [auto-build.tasks.vulns :as build-vulns]]
-   :task (System/exit (build-vulns/vulns level1-header "."))}}}
+   "Published vulnerabilities of the tools of the chain, of auto-build, of codox and of the third-party steps"
+   :requires [[auto-build.echo :refer [level1-header]] [tasks.vulns :as tv]]
+   :task (System/exit (tv/run level1-header "."))}}}

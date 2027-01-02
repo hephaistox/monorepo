@@ -1,10 +1,14 @@
 (ns tasks.shared-test
   "`bb copy` on a temporary monorepo."
   (:require
-   [babashka.fs  :as fs]
-   [clojure.test :refer [deftest is testing]]
-   [tasks.common :refer [auto-build-dir]]
-   [tasks.shared :as sut]))
+   [auto-build.tasks.copy         :as build-copy]
+   [babashka.fs                   :as fs]
+   [clojure.test                  :refer [deftest is testing]]
+   [clojure.test.check            :as tc]
+   [clojure.test.check.generators :as gen]
+   [clojure.test.check.properties :as prop]
+   [tasks.common                  :refer [auto-build-dir]]
+   [tasks.shared                  :as sut]))
 
 (deftest copy-test
   (testing
@@ -26,3 +30,16 @@
       (is (= (slurp (str (fs/path auto-build-dir script))) (slurp (file script))))
       (is (fs/executable? (file script)))
       (is (= "kept" (slurp (file "kept.txt"))) "What the links stand for is not deleted"))))
+
+(deftest own-versions-property-test
+  (testing
+    "REQ-PPG-014: whatever the versions, each one only the project sets is kept, the shared ones are taken"
+    (let [env-file (gen/fmap #(apply str (for [[i v] %] (str "V" i "_VERSION=" v "\n")))
+                             (gen/map (gen/choose 0 9) (gen/choose 0 99)))
+          versions #(into {} (map (comp vec rest)) (re-seq #"(?m)^(\w+)=(.*)$" %))
+          {:keys [pass? shrunk]} (tc/quick-check
+                                  200
+                                  (prop/for-all [shared env-file own env-file]
+                                                (= (merge (versions own) (versions shared))
+                                                   (versions (build-copy/merge-env shared own)))))]
+      (is pass? (pr-str (:smallest shrunk))))))

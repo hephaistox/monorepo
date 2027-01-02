@@ -15,6 +15,5 @@ target
 chantier.edn
 chantier.closed.edn
 chantiers
-# The settings of this computer, linked in the chantiers (REQ-CHA-018); reglages, until it is renamed
+# The settings of this computer, linked in the chantiers (REQ-CHA-018)
 /secrets
-reglages

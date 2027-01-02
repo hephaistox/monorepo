@@ -38,11 +38,23 @@
       :source-paths ["src"]
       :source-uri "https://github.com/hephaistox/monorepo/blob/{git-commit}/{filepath}#L{line}"})))
 
+(defn- build-deps
+  "The `deps.edn` of auto-build."
+  []
+  (edn/read-string (slurp (str (fs/path auto-build-dir "deps.edn")))))
+
+(defn codox-deps
+  "The `deps.edn` of what runs codox: its vulnerabilities are looked up too (socle:REQ-MAJ-004), see `tasks.vulns`."
+  []
+  (let [deps (build-deps)]
+    {:aliases {:codox (select-keys (codox-alias deps) [:extra-deps])}
+     :mvn/repos (:mvn/repos deps)}))
+
 (defn- codox
   "Runs codox with the pages `pages`. The code is read with the libraries of `bb.edn` and those babashka embeds."
   [pages]
   (let [bb-deps (edn/read-string (:out (p/shell {:out :string} "bb print-deps --format deps")))
-        build-deps (edn/read-string (slurp (str (fs/path auto-build-dir "deps.edn"))))]
+        build-deps (build-deps)]
     (:exit (p/shell {:continue true}
                     "clojure"
                     "-Sdeps"

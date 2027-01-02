@@ -117,7 +117,7 @@ A project that can't be pushed keeps its pins and still works; those depending o
 | =bb copy=          | Copies the files the projects share, listed in [[file:ext_src.edn][ext_src.edn]], from the commit of =auto_build= pinned |
 | =bb deps-check=    | =auto_build= up to date, refused towards =main= after 7 days or without an imposed commit, and conformity to the socle: the references of the specs to it exist, every requirement is treated; =bb socle= gives the entries to write |
 | =bb tidy=          | Nothing left behind once a work is over                             |
-| =bb vulns=         | Published vulnerabilities of the tools, of =auto_build= and of the third-party steps of the chain |
+| =bb vulns=         | Published vulnerabilities of the tools, of =auto_build=, of codox and of the third-party steps of the chain |
 | =bb resources=     | Every image is listed below, with its licence                       |
 | =bb docs=          | Writes the documentation in =target/site=, with =specy= and =clojure= |
 
