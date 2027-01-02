@@ -6,12 +6,12 @@ The socle sets rules for every project, and each project says how it applies the
 
 ## The steps
 
-1. **Read**: `bb decisions` writes two files in `target/decisions`: in the directory of a chantier, what it changes; at the root of the monorepo, everything that is published.
+1. **Read**: `bb decisions` writes two files in `target/decisions`: in the directory of a chantier, what it changes; at the root of the monorepo, everything that is published, and beside it what every chantier open changes.
 2. **Judge**: a review page shows them, and exports the opinions as JSON. That page is not in this repository.
 3. **Write back**: in the chantier, `bb decisions --apply <file>` has each project write its opinions beside the decisions they judge, by its own `bb socle --opinions`. A text corrected in the review is written in the spec first, agreed on as written.
 4. **Deliver**: nothing is committed. Look at the changes with git, commit them, then deliver, [as any change](livraison.html#reviewing-the-rules-before-delivering).
 
-> The two files describe private projects. They stay in `target`, ignored by git: never commit nor publish them, nor a page made from them.
+> These files describe private projects. They stay in `target`, ignored by git: never commit nor publish them, nor a page made from them.
 
 ## Where the data comes from
 
@@ -51,6 +51,15 @@ It also names the projects that lack commits published since: rebase them to rea
 |---|---|
 | `decisions.json` | every rule of the socle, with how each project it applies to applies it |
 | `propres.json` | the decisions of each project, those its specs present as a choice being marked |
+
+At the root, these are written too, all at once for the review page to miss no chantier:
+
+| File written | Content |
+|---|---|
+| `chantier-<name>-decisions.json`, `chantier-<name>-propres.json` | the same two files for each chantier open, even one that changes no spec |
+| `chantiers.json` | the names of the chantiers open: those with a directory in `chantiers` |
+
+The files of a chantier closed since are removed. When one chantier can't be read, nothing is written. `genere`, in each `decisions.json`, is the time it was read.
 
 In a chantier, both only have what it changes. To make the review up to date, run `bb decisions` again. `bb decisions <file>` writes elsewhere, `propres.json` going in the same directory.
 
@@ -93,4 +102,4 @@ A rule that is held is judged on its reason. When only its proof changes, the op
 
 ## What holds these rules
 
-The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008 to REQ-DEC-010, REQ-DEC-013 and REQ-DEC-014, in the system requirements of the monorepo.
+The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008 to REQ-DEC-010, and REQ-DEC-013 to REQ-DEC-016, in the system requirements of the monorepo.

@@ -10,7 +10,8 @@
    [clojure.test                    :refer [deftest is testing]]
    [tasks.clones                    :as clones]
    [tasks.decisions                 :as sut]
-   [tasks.spec-decisions            :as spec-decisions]))
+   [tasks.spec-decisions            :as spec-decisions])
+  (:import (java.time Duration Instant)))
 
 (def ^:private socle
   "// Inclut : aucun autre fichier
@@ -404,6 +405,25 @@ requirements \"R\" scoped-to R {
                (sort (map :project (:projets (written root "decisions.json"))))))
         (is (= ["r" "r"] (map :t (vals (:c (first (:regles (written root "decisions.json"))))))))
         (is (= ["Un."] (map :enonce (:app (written root "propres.json"))))))
+      (testing
+        "REQ-DEC-015: every chantier open is written beside it, one that changes no spec too, and their list"
+        (write! "{}" (dir "vide") "chantier.edn")
+        (write! "[]" root "target" "decisions" "chantier-ferme-propres.json")
+        (is (= 0 (run nil)) (str @said))
+        (is (= ["autre" "file" "vide"] (sort (written root "chantiers.json"))))
+        (is (= "file" (:chantier (written root "chantier-file-decisions.json"))))
+        (is (= [["Un de file."] ["Un d'autre."] []]
+               (for [c ["file" "autre" "vide"]]
+                 (map :enonce (:app (written root (str "chantier-" c "-propres.json")))))))
+        (is (not (fs/exists? (fs/path root "target" "decisions" "chantier-ferme-propres.json")))
+            "one closed since is no longer there")
+        (fs/delete-tree (dir "vide")))
+      (testing "REQ-DEC-016: with the day and the time they are read"
+        (is (every? #(< -60
+                        (.toSeconds (Duration/between (Instant/parse (:genere (written root %)))
+                                                      (Instant/now)))
+                        60)
+                    ["decisions.json" "chantier-file-decisions.json"])))
       (testing
         "REQ-DEC-009: in a chantier, only what it changes, the rules of the socle and their removals included"
         (is (= 0 (run "file")) (str @said))

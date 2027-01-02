@@ -44,12 +44,12 @@ monorepo aussi ; la racine ne sert qu'à lancer les commandes. Dans un chantier 
 - Ne rien épingler pour essayer : le chantier prend déjà ses clones.
 - Un projet qui manque s'ajoute par `bb add <projet>`.
 - Le but, les limites et les décisions du chantier sont dans ses issues GitHub : les y lire, et les y écrire.
-- Faire relire ses specs : `bb decisions`, puis mettre à jour la page avec `target/decisions/decisions.json` et
-  `propres.json`, sous les noms `chantier-<nom>-decisions.json` et `chantier-<nom>-propres.json`, et le nom du chantier dans
-  `chantiers.json`. Ne pas toucher aux autres fichiers de la page : chaque chantier a les siens.
+- Faire relire ses specs, et à chaque ouverture, livraison ou fermeture d'un chantier : `bb decisions` à la racine, puis mettre
+  à jour la page avec tous les fichiers de `target/decisions`, sous leurs noms, en retirant ceux des chantiers fermés. Ils sont
+  refaits en entier, pour tous les chantiers : ne pas les modifier à la main.
 - Un chantier se livre une seule fois, en entier, puis se ferme. Reprendre une livraison qui a échoué est la même livraison ;
   une correction trouvée ensuite a son propre chantier.
-- `bb close` supprime le chantier, seulement à la demande de l'utilisateur ; l'enlever alors de la page.
+- `bb close` supprime le chantier, seulement à la demande de l'utilisateur ; mettre alors la page à jour.
 
 Pièges :
 - zprint échoue dans un dossier sans `.zprintrc` au-dessus de lui.

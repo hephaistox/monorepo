@@ -91,6 +91,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | The commands in detail | `la` is switched off once production is healthy on its commit, and tried only once it is healthy | `socle:REQ-CHD-020`, `auto-build:REQ-SHP-015`, `auto-build:REQ-SHP-016` |
 | Reviewing the rules before delivering | Every rule, and how each project applies it, is gathered to be reviewed, as published | `REQ-DEC-001`, `REQ-DEC-004`, `REQ-DEC-008` |
 | Reviewing the rules before delivering | A chantier is reviewed apart: only what it changes, with the former text, and what another chantier changes too | `REQ-DEC-009`, `REQ-DEC-010` |
+| Reviewing the rules before delivering | At the root, every chantier open is gathered too, with the time it was read | `REQ-DEC-015`, `REQ-DEC-016` |
 | Reviewing the rules before delivering | An opinion is written beside its rule, and refused when the text changed since | `REQ-DEC-002`, `REQ-DEC-003`, `REQ-DEC-005` |
 | Reviewing the rules before delivering | A text corrected in the review is written in the spec with the agreement; left as it was when it changed since, or when specy refuses it | `REQ-DEC-013`, `REQ-DEC-014` |
 | Several projects at once: the chantier | The projects of `chantier.edn` take each other, and the socle, from their folder; nothing is changed in their files | `auto-build:REQ-DEV-011`, `auto-build:REQ-DEV-013`, `auto-build:REQ-DEV-015` |

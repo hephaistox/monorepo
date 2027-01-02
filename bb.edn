@@ -21,7 +21,7 @@
    :task (ts/copy! ".")}
   decisions
   {:doc
-   "Write how each project applies the socle, as published, to review it; in a chantier, what it changes"
+   "Write how each project applies the socle, as published, and what every chantier open changes, to review them; in a chantier, only what it changes"
    :requires [[auto-build.echo :refer [level1-header]] [tasks.decisions :as td]]
    :task (System/exit (td/run level1-header "." *command-line-args*))}
   delivery-check

@@ -3,8 +3,8 @@
   opinions of that review given back to the projects, that write them.
 
   The specs are the source: the text of a requirement is read in the socle, its status and why in the `specs/socle.edn` of
-  each project. `bb decisions` reads what is published, on GitHub; in a chantier, it reads its clones, and only tells what they
-  change (see [[read-clone]]). An opinion lives there too, in the entry it judges:
+  each project. `bb decisions` reads what is published, on GitHub, and every chantier open; in a chantier, it reads its clones, and only
+  tells what they change (see [[read-clone]]). An opinion lives there too, in the entry it judges:
   `:avis {:verdict :accord :le \"2026-12-26\" :lu \"…\"}`, `:refus` with its `:commentaire`. Its `:lu` is the
   `auto-build.tasks.socle-registry/digest` of what was read: an opinion on something changed since is no longer one.
 
@@ -393,10 +393,27 @@
   [config repo]
   (str "origin/" (propagate/target-branch config repo)))
 
+(defn- reader
+  "A function giving what [[read-clone]] does of the clone of a `repo` in a `dir`, each read once: every chantier is compared with all the
+  others. What is published is asked to GitHub first."
+  [{:keys [errorln]} config]
+  (let [clones (atom {})]
+    (fn [repo dir]
+      (-> clones
+          (swap! update
+            (str dir)
+            #(or %
+                 (delay (when-not (git dir "fetch" "-q" "origin")
+                          (errorln repo
+                                   "- GitHub does not answer, compared with what was last read"))
+                        (read-clone dir (arrival config repo)))))
+          (get (str dir))
+          deref))))
+
 (defn- elsewhere
   "What the other chantiers open in `root` change in the projects of `repos`: `{[project id] {chantier clone}}`, the id of a decision of
-  its specs or of a rule of the socle, and the clone being what [[read-clone]] gives."
-  [root config chantier repos]
+  its specs or of a rule of the socle, and the clone being what `read!` gives, see [[reader]]."
+  [root read! chantier repos]
   (reduce
    (fn [found
         [other
@@ -408,7 +425,7 @@
         (filter #(and (:chantier %) (not= chantier (:chantier %)) ((set repos) (:repo %))))
         (pmap (fn [{:keys [repo dir]
                     other :chantier}]
-                [other (read-clone dir (arrival config repo))]))
+                [other (read! repo dir)]))
         doall)))
 
 (defn- changed-rules
@@ -433,22 +450,18 @@
 
 (defn- of-chantier
   "What the `chantier`, whose clones are `dirs`, `{repo dir}`, changes, see [[data-of]]; `nil` when the socle can't be read. What another
-  chantier changes too has its name, in `:aussi`, and is told."
-  [{:keys [normalln errorln]} root chantier dirs]
-  (let [config (propagate/read-config root)
-        projects
-        (->> dirs
-             (pmap (fn [[repo dir]]
-                     (when-not (git dir "fetch" "-q" "origin")
-                       (errorln repo "- GitHub does not answer, compared with what was last read"))
-                     (when-let [{:keys [project registry]
-                                 :as clone}
-                                (read-clone dir (arrival config repo))]
-                       (assoc clone :issues (issues-of project registry)))))
-             (remove nil?)
-             (sort-by :project)
-             doall)
-        others (elsewhere root config chantier (keys dirs))
+  chantier changes too has its name, in `:aussi`, and is told. The clones are read by `read!`, see [[reader]]."
+  [{:keys [normalln errorln]} root read! chantier dirs]
+  (let [projects (->> dirs
+                      (pmap (fn [[repo dir]]
+                              (when-let [{:keys [project registry]
+                                          :as clone}
+                                         (read! repo dir)]
+                                (assoc clone :issues (issues-of project registry)))))
+                      (remove nil?)
+                      (sort-by :project)
+                      doall)
+        others (elsewhere root read! chantier (keys dirs))
         also (fn [project id] (sort (keys (others [project id]))))
         with-others (fn [found names]
                       (cond-> found
@@ -474,9 +487,13 @@
         (errorln "Changed too in" (str (str/join ", " aussi) ":") (or nom id) titre))
       (assoc data :chantier chantier))))
 
+(def ^:private chantiers-file
+  "The names of the chantiers open, for the review page."
+  "chantiers.json")
+
 (defn- save!
-  "Writes `data` in `file`, and the decisions of the projects themselves beside it. Returns an exit code."
-  [{:keys [normalln uri-str]} file data]
+  "Writes `data` in `file`, and the decisions of the projects themselves in `own`, beside it."
+  [{:keys [normalln uri-str]} file own data]
   (let [file (fs/absolutize file)
         propres (:propres data)]
     (doseq [{:keys [project etats]} (:projets data)
@@ -484,29 +501,81 @@
       (normalln project "-" b "-" (states s)))
     (fs/create-dirs (fs/parent file))
     (spit (str file) (json/generate-string (dissoc data :propres)))
-    (spit (str (fs/path (fs/parent file) own-file)) (json/generate-string propres))
+    (spit (str (fs/path (fs/parent file) own)) (json/generate-string propres))
     (normalln (count (:regles data))
               "decisions of" (count (:projets data))
               "projects written in" (uri-str (str file)))
     (normalln (count (mapcat val propres))
               "decisions of their own specs written beside it, in"
-              (uri-str own-file))
-    0))
+              (uri-str own))))
+
+(defn- chantier-title [chantier] (str "Decisions the chantier " chantier " changes"))
+
+(defn- of-chantiers
+  "What each chantier open in `root` changes, `[[chantier data]]`, data being `nil` for one that can't be read. They are read at the same
+  time: what is told of one starts with its name."
+  [printers root]
+  (let [works (filter :chantier (clones/works root))
+        dirs (group-by :chantier works)
+        read! (reader printers (propagate/read-config root))
+        named (fn [chantier]
+                (reduce (fn [told k] (update told k (fn [tell] (partial tell (str chantier ":")))))
+                        printers
+                        [:normalln :errorln]))]
+    (dorun (pmap (fn [{:keys [repo dir]}] (read! repo dir)) works))
+    (->> (clones/chantiers root)
+         (pmap (fn [chantier] [chantier
+                               (of-chantier (named chantier)
+                                            root
+                                            read!
+                                            chantier
+                                            (into {} (map (juxt :repo :dir)) (dirs chantier)))]))
+         doall)))
+
+(defn- save-all!
+  "Writes in `file` what is published, `data`, and beside it what each of the `chantiers`, `[[chantier data]]`, changes, and the list of
+  them, under the names the review page reads. Those of a chantier closed since are removed."
+  [{:keys [title normalln uri-str]
+    :as printers}
+   file
+   data
+   chantiers]
+  (let [dir (fs/parent (fs/absolutize file))]
+    (when (fs/exists? dir) (run! fs/delete (fs/glob dir "chantier-*.json")))
+    (title "Written for the review page")
+    (save! printers file own-file data)
+    (doseq [[chantier changed] chantiers
+            :let [named #(str "chantier-" chantier "-" %)]]
+      (save! printers (fs/path dir (named "decisions.json")) (named own-file) changed))
+    (spit (str (fs/path dir chantiers-file)) (json/generate-string (map first chantiers)))
+    (normalln (count chantiers) "chantiers open, listed in" (uri-str chantiers-file))))
 
 (defn write!
-  "Writes in `file` the decisions published by the projects of the monorepo in `root`, or what the `chantier` changes, its clones being
-  `dirs`, `{repo dir}`. Returns an exit code."
+  "Writes in `file` what the `chantier` changes, its clones being `dirs`, `{repo dir}`. Without one, the decisions published by the
+  projects of the monorepo in `root`, and beside them what every chantier open changes: all or nothing, for the review page to miss
+  none. Returns an exit code."
   [{:keys [title errorln]
     :as printers}
    root
    {:keys [chantier dirs]}
    file]
   (title (if chantier
-           (str "Decisions the chantier " chantier " changes")
+           (chantier-title chantier)
            "Decisions of the socle, and how each project applies them"))
-  (if-let [data (if chantier (of-chantier printers root chantier dirs) (published printers root))]
-    (save! printers file data)
-    (do (errorln "Can't read the socle and every project, nothing is written") 1)))
+  (let [open (when-not chantier (future (of-chantiers printers root)))
+        data
+        (if chantier
+          (of-chantier printers root (reader printers (propagate/read-config root)) chantier dirs)
+          (published printers root))
+        chantiers (when open @open)
+        unread (seq (map first (remove second chantiers)))]
+    (cond
+      (not data) (do (errorln "Can't read the socle and every project, nothing is written") 1)
+      unread
+      (do (errorln "Can't read the chantiers" (str (str/join ", " unread) ",") "nothing is written")
+          1)
+      chantier (do (save! printers file own-file data) 0)
+      :else (do (save-all! printers file data chantiers) 0))))
 
 ;; ********************************************************************************
 ;; *** Write back
@@ -709,7 +778,7 @@
         here (into {}
                    (for [[repo dir] dirs]
                      [(project-name dir) (or (read-clone dir (arrival config repo)) {:dir dir})]))
-        others (elsewhere root config chantier (keys dirs))
+        others (elsewhere root (reader printers config) chantier (keys dirs))
         {misplaced true
          reviews false}
         (group-by (fn [{:keys [data]}] (boolean (and (seq (:corrige data)) (nil? (:d data)))))
@@ -776,7 +845,8 @@
       :else (recur (rest args) (assoc opts :file arg)))))
 
 (defn run
-  "`bb decisions [<file>]` writes the decisions published, the ones of the projects themselves in [[own-file]] beside them. In a
+  "`bb decisions [<file>]` writes the decisions published, the ones of the projects themselves in [[own-file]] beside them, and what each
+  chantier open changes. In a
   `chantier`, `{:chantier :dir :dirs}`, its clones being `dirs`, `{repo dir}`, it writes what they change, in its directory `:dir`, and
   `bb decisions --apply <file>` writes back the opinions. Returns an exit code."
   ([printers root args] (run printers root args {}))
