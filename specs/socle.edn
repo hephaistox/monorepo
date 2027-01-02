@@ -513,8 +513,8 @@
    {:titre "Parcours de livraison commun"
     :statut :tenue
     :preuve
-    "Comparé le 2026-12-24 à la page. « Outillage » : bb local, bb bp (format, lint, test), bb la (un commit, une branche, main avancé sur ce commit), bb gha seul dans « Commit validation », protection de main, documentation. « Mises à jour automatiques » : « Dependencies » a ouvert la pull request 20, l'a vérifiée, puis a avancé main sur ce même commit (0e87cca) ; comparé de nouveau le 2026-12-29 aux règles de la page : mêmes commandes et mêmes contrôles sur GitHub"
-    :le "2026-12-29"
+    "Comparé le 2026-12-24 à la page. « Outillage » : bb local, bb bp (format, lint, test), bb la (un commit, une branche, main avancé sur ce commit), bb gha seul dans « Commit validation », protection de main, documentation. « Mises à jour automatiques » : « Dependencies » a ouvert la pull request 20, l'a vérifiée, puis a avancé main sur ce même commit (0e87cca) ; comparé de nouveau le 2026-12-29 aux règles de la page : mêmes commandes et mêmes contrôles sur GitHub ; comparé de nouveau le 2027-01-02 : bb prod fait publier la version par le workflow Release, et le label « bloquant » existe"
+    :le "2027-01-02"
     :lu "6dca66f26a08"
     :avis {:verdict :accord
            :le "2026-12-29"
@@ -522,7 +522,7 @@
     :document
     {:url
      "https://raw.githubusercontent.com/hephaistox/monorepo/main/docs/codox/livraison-exigences.md"
-     :lu "86ceb1da4661"}
+     :lu "f1d2146d6e69"}
     :raison
     "Le projet suit les étapes que la page décrit pour sa nature, avec les commandes communes d'auto-build"}
    "REQ-MAJ-001"
