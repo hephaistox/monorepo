@@ -65,7 +65,7 @@ requirements "État des projets" scoped-to EtatDesProjets {
      pour tous : faite, et à quelle heure, en cours, en échec, ou le nombre de commits qu'elle attend, sans rien modifier ni écrire dans un fichier."
     priority should
 
-  // avis : accord 2027-01-01 f2429c316e75
+  // avis : accord 2027-01-02 d0f234395b94
   REQ-VUE-005 "Issues du travail local visibles sur GitHub" : event-driven
     source "AC-001-05 ; auto-build#116, monorepo#44, monorepo#60 ; décision d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:run"
     :: "bb la le fait pour ce qu'il livre (auto-build:REQ-SHP-024). Dans un chantier, le travail reste des heures ou des
@@ -396,6 +396,7 @@ requirements "Chantier" scoped-to Chantier {
      présents dans plusieurs chantiers."
     priority must
 
+  // avis : accord 2027-01-02 b271dd02a598 — Je pense qu'il suffit d'écrire dans CLAUDE.md et que ça suffit, tu me le confirmes?
   REQ-CHA-025 "Livraison interrompue" : unwanted
     source "AC-009-19 ; monorepo#58 ; socle:REQ-DPT-022"
     :: "Les livraisons des projets sont des programmes à part : ils continuaient une fois la commande arrêtée, et livraient sans que
