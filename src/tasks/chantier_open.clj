@@ -456,8 +456,9 @@
                       (spit (str (fs/path dir "bb.edn")) (tasks-text chantier))
                       (spit (str (fs/path dir "CLAUDE.md")) (instructions chantier repos issues))
                       (build-chantier/read-file (str (fs/path dir build-chantier/filename)))))
-    ((:start! github) printers root (map :issue issues))
+    ;; first: it puts them in the project of GitHub, and only an issue there has a status
     ((:mark! github) printers root (into {} (map (fn [{:keys [issue]}] [issue chantier])) issues))
+    ((:start! github) printers root (map :issue issues))
     (normalln "Open. Its aim and its limits are to be written in its issues:"
               (str/join ", " (map (comp uri-str :url) issues)))
     (normalln "Then start Claude there:" (uri-str (str "cd " dir " && claude")))))
@@ -508,8 +509,9 @@
                                      (add-lines "Issues" (map issue-line new-issues))
                                      (add-lines "Projets" (map project-line repos))))))
          (catch Exception e (spit (str file) former) (throw e)))
-    ((:start! github) printers root (map :issue all))
+    ;; first: it puts them in the project of GitHub, and only an issue there has a status
     ((:mark! github) printers root (into {} (map (fn [{:keys [issue]}] [issue chantier])) all))
+    ((:start! github) printers root (map :issue all))
     (normalln "Added to" (str "`" chantier "`:") (str/join ", " repos))))
 
 (def usage

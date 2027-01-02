@@ -94,7 +94,8 @@
                                            (git (address repository) "branch" branch sha)
                                            (swap! linked assoc repo issue-id)
                                            true))
-                       :start! (fn [_ _ issues] (swap! started into issues))
+                       ;; as GitHub: an issue that is not in its project yet has no status to change
+                       :start! (fn [_ _ issues] (swap! started into (filter @marked issues)))
                        :mark! (fn [_ _ chantiers] (swap! marked merge chantiers))})]
     {:code code
      :printed (str/join "\n" @printed)
@@ -168,7 +169,7 @@
                 'com.github.hephaistox/agora (clone monorepo "file" "agora")}
                projects))))
     (testing
-      "REQ-CHA-015: each branch linked to the issue of its project, else to the first one; all are started"
+      "REQ-CHA-015: each branch linked to the issue of its project, else to the first one; all are started, once in the project of GitHub"
       (is (= {"auto_sim" "I12"
               "agora" "I3"
               "auto-socle" "I3"}
