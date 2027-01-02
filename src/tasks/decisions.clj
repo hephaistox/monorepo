@@ -22,7 +22,8 @@
    [tasks.projects                  :as projects]
    [tasks.propagate                 :as propagate]
    [tasks.spec-decisions            :as spec-decisions])
-  (:import (java.time LocalDate)))
+  (:import (java.time Instant LocalDate)
+           (java.time.temporal ChronoUnit)))
 
 (def default-file
   "Where the decisions are written: it tells private projects, so it is never committed nor published."
@@ -348,6 +349,8 @@
   [projects regles propres]
   {:propres propres
    :etat (str (LocalDate/now))
+   ;; the review page tells it: the opinions are given on what was read then
+   :genere (str (.truncatedTo (Instant/now) ChronoUnit/SECONDS))
    :projets (for [{:keys [project branch state sha]} projects]
               {:project project
                :branch branch
