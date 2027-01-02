@@ -7,6 +7,7 @@
    [clojure.string       :as str]
    [clojure.test         :refer [deftest is testing]]
    [tasks.chantier       :as sut]
+   [tasks.decisions      :as decisions]
    [tasks.la             :as la]
    [tasks.trials         :as trials]))
 
@@ -53,13 +54,14 @@
   [root & [task & args]]
   (let [printed (atom [])
         print! (fn [& texts] (swap! printed conj (str/join " " texts)) nil)
-        code (sut/run {:title print!
-                       :subtitle print!
-                       :normalln print!
-                       :errorln print!
-                       :uri-str echo/uri-str}
-                      root
-                      (when task (into [task "file"] args)))
+        code (with-redefs [sut/prepare-review! (constantly nil)]
+               (sut/run {:title print!
+                         :subtitle print!
+                         :normalln print!
+                         :errorln print!
+                         :uri-str echo/uri-str}
+                        root
+                        (when task (into [task "file"] args))))
         ran (fs/path root "chantiers" "file" "ran")]
     {:code code
      :printed (str/join "\n" @printed)
@@ -448,3 +450,38 @@
       (is (= 2 (count ran)))
       (is (str/includes? printed "In production: site"))
       (is (str/includes? printed "app - failed")))))
+
+(deftest review-test
+  (let [run (fn [code args decide]
+              (let [asked (atom [])
+                    printed (atom [])
+                    say #(swap! printed conj (str/join " " %&))]
+                (with-redefs [sut/run-command (constantly code)
+                              decisions/run (fn [printers root args]
+                                              (swap! asked conj [root args])
+                                              ((:normalln printers) "a detail")
+                                              (decide))]
+                  [(sut/run {:title say
+                             :normalln say
+                             :errorln say}
+                            "root"
+                            args)
+                   @asked
+                   (str/join "\n" @printed)])))]
+    (testing
+      "REQ-DEC-017 the review is prepared once a chantier is opened, completed, closed or delivered"
+      (doseq [args
+              [["open" "file" "lib"] ["add" "file" "lib"] ["close" "file"] ["la" "file" "--go"]]]
+        (let [[code asked printed] (run 0 args (constantly 0))]
+          (is (= [0 [["root" []]]] [code asked]) args)
+          (is (str/includes? printed "ask Claude"))
+          (is (not (str/includes? printed "a detail"))))))
+    (testing "REQ-DEC-017 nothing when it failed, or when nothing changed"
+      (is (= [1 []] (take 2 (run 1 ["open" "file"] (constantly 0)))))
+      (doseq [args [["la" "file"] ["test" "file"] ["list"]]]
+        (is (= [0 []] (take 2 (run 0 args (constantly 0)))) args)))
+    (testing "REQ-DEC-017 a failure is told, and the command still succeeds"
+      (doseq [decide [(constantly 1) #(throw (ex-info "no network" {}))]]
+        (let [[code _ printed] (run 0 ["close" "file"] decide)]
+          (is (= 0 code))
+          (is (str/includes? printed "Not prepared")))))))

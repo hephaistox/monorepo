@@ -44,7 +44,7 @@ monorepo aussi ; la racine ne sert qu'à lancer les commandes. Dans un chantier 
 - Ne rien épingler pour essayer : le chantier prend déjà ses clones.
 - Un projet qui manque s'ajoute par `bb add <projet>`.
 - Le but, les limites et les décisions du chantier sont dans ses issues GitHub : les y lire, et les y écrire.
-- Faire relire ses specs, et à chaque ouverture, livraison ou fermeture d'un chantier : `bb decisions` à la racine, puis mettre
+- Faire relire ses specs : `bb decisions` à la racine ; ouvrir, compléter, livrer ou fermer un chantier la lance seul. Puis mettre
   à jour la page avec tous les fichiers de `target/decisions`, sous leurs noms, en retirant ceux des chantiers fermés. Ils sont
   refaits en entier, pour tous les chantiers : ne pas les modifier à la main.
 - Un chantier se livre une seule fois, en entier, puis se ferme. Reprendre une livraison qui a échoué est la même livraison ;

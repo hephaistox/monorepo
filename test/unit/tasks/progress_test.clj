@@ -327,11 +327,10 @@
                              ["A"]
                              "arrived1"
                              runs-of))
-        h0 (sut/hour "2026-01-01T10:00:00Z")
         states [["build"
                  {:name "auto-build"
                   :target "main"
-                  :works [(work "one" "local1" 3) (work "two" "pushed1" 1)]}]
+                  :works [(assoc (work "one" "local1" 3) :dirty 2) (work "two" "pushed1" 1)]}]
                 ["app"
                  {:name "app"
                   :target "la"
@@ -341,26 +340,30 @@
                   :error "no"
                   :works [{:chantier "one"
                            :head "x"
-                           :commits 5}
-                          {:commits 9}]}]]
-        lines (sut/chantier-lines ["empty" "one" "two"] states false)
-        words #(clojure.string/split (clojure.string/trim %) #" {2,}")]
+                           :branch "elsewhere"
+                           :dirty 1
+                           :commits 0}
+                          {:commits 9}]}]
+                ["idle"
+                 {:name "idle"
+                  :target "main"
+                  :works [(work "one" "x" 0)]}]]
+        lines (sut/chantier-lines ["empty" "one" "two"] states false)]
     (testing
-      "REQ-VUE-007 each chantier open has its list, the work of each of its projects, step by step"
-      (is (= [["Chantier empty: nothing to deliver"]
-              ["Chantier one"]
-              ["to deliver" "push" "checks" "branch"]
-              ["build" "+3" "-" "-" "-"]
-              ["app" "+2" h0 (str "✓ " h2) "la"]
-              ["root" "+5" "-" "-" "-"]
-              ["Chantier two"]
-              ["to deliver" "push" "checks" "branch"]
-              ["build" "+1" h0 "✗" "-"]
-              ["app" "+4" "✓" "▶" "-"]]
-             (map words (remove #{""} lines)))))
+      "REQ-VUE-007 a line for each chantier open: its projects having work, with their branch, then the step reached, and the others counted"
+      (is
+       (=
+        [""
+         "Chantiers"
+         "empty  nothing to deliver, it can be closed"
+         (str
+          "one    build (one) +3, 2 not committed; app (one) ✓ la; root (elsewhere) 1 not committed; 1 without work")
+         (str "two    build (two) ✗ checks; app (two) +4")]
+        lines)))
     (testing "REQ-VUE-007 a step leads to GitHub, the one that failed to its run"
-      (is (some #(clojure.string/includes? % "]8;;run")
-                (sut/chantier-lines ["two"] states true))))))
+      (is (some #(clojure.string/includes? % "]8;;run") (sut/chantier-lines ["two"] states true))))
+    (testing "REQ-VUE-007 without a chantier, nothing"
+      (is (nil? (sut/chantier-lines [] states false))))))
 
 (deftest width-test
   (testing "REQ-VUE-004 a line holds in a terminal of 100 characters"

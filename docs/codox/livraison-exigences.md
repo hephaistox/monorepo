@@ -92,6 +92,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Reviewing the rules before delivering | Every rule, and how each project applies it, is gathered to be reviewed, as published | `REQ-DEC-001`, `REQ-DEC-004`, `REQ-DEC-008` |
 | Reviewing the rules before delivering | A chantier is reviewed apart: only what it changes, with the former text, and what another chantier changes too | `REQ-DEC-009`, `REQ-DEC-010` |
 | Reviewing the rules before delivering | At the root, every chantier open is gathered too, with the time it was read | `REQ-DEC-015`, `REQ-DEC-016` |
+| Reviewing the rules before delivering | Opening, completing, delivering or closing a chantier prepares the review | `REQ-DEC-017` |
 | Reviewing the rules before delivering | An opinion is written beside its rule, and refused when the text changed since | `REQ-DEC-002`, `REQ-DEC-003`, `REQ-DEC-005` |
 | Reviewing the rules before delivering | A text corrected in the review is written in the spec with the agreement; left as it was when it changed since, or when specy refuses it | `REQ-DEC-013`, `REQ-DEC-014` |
 | Several projects at once: the chantier | The projects of `chantier.edn` take each other, and the socle, from their folder; nothing is changed in their files | `auto-build:REQ-DEV-011`, `auto-build:REQ-DEV-013`, `auto-build:REQ-DEV-015` |
@@ -113,7 +114,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Several projects at once: the chantier | A chantier is closed on request, and only when nothing would be lost | `REQ-CHA-006`, `REQ-CHA-014` |
 | Several projects at once: the chantier | From the folder of a chantier, a command is about it, without naming it | `REQ-CHA-016` |
 | Where each project is | Each step of every project, up to production, is read when asked for, and never written | `REQ-VUE-004` |
-| Where each project is | Under the projects, each chantier open has its list: the commits to deliver of each of its projects, and how far they are | `REQ-VUE-007` |
+| Where each project is | Under the projects, a line for each chantier open: its projects with work, the commits to deliver or the step reached, the files not committed, and how many have no work | `REQ-VUE-007` |
 | If something goes wrong | Each command can be run alone, to resume after a failure | `auto-build:REQ-SHP-005`, `auto-build:REQ-SHP-008` |
 | If something goes wrong | A project that fails in a propagation keeps its former pins, and only those depending on it wait; its copy is kept | `REQ-PPG-007`, `REQ-PPG-012` |
 | If something goes wrong | `bb prod` can be run alone after a failure | `auto-build:REQ-SHP-008` |

@@ -6,7 +6,7 @@ The socle sets rules for every project, and each project says how it applies the
 
 ## The steps
 
-1. **Read**: `bb decisions` writes two files in `target/decisions`: in the directory of a chantier, what it changes; at the root of the monorepo, everything that is published, and beside it what every chantier open changes.
+1. **Read**: `bb decisions` writes two files in `target/decisions`: in the directory of a chantier, what it changes; at the root of the monorepo, everything that is published, and beside it what every chantier open changes. `bb chantier open`, `add` and `close`, and `bb la --go` in a chantier, do the latter by themselves once they succeed.
 2. **Judge**: a review page shows them, and exports the opinions as JSON. That page is not in this repository.
 3. **Write back**: in the chantier, `bb decisions --apply <file>` has each project write its opinions beside the decisions they judge, by its own `bb socle --opinions`. A text corrected in the review is written in the spec first, agreed on as written.
 4. **Deliver**: nothing is committed. Look at the changes with git, commit them, then deliver, [as any change](livraison.html#reviewing-the-rules-before-delivering).
@@ -102,4 +102,4 @@ A rule that is held is judged on its reason. When only its proof changes, the op
 
 ## What holds these rules
 
-The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008 to REQ-DEC-010, and REQ-DEC-013 to REQ-DEC-016, in the system requirements of the monorepo.
+The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008 to REQ-DEC-010, and REQ-DEC-013 to REQ-DEC-017, in the system requirements of the monorepo.

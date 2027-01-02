@@ -63,10 +63,11 @@
   [root & args]
   (let [printed (atom [])
         print! (fn [& texts] (swap! printed conj (str/join " " texts)) nil)]
-    {:code (chantier/run
-            (assoc (zipmap [:title :subtitle :normalln :errorln] (repeat print!)) :uri-str str)
-            root
-            args)
+    {:code (with-redefs [chantier/prepare-review! (constantly nil)]
+             (chantier/run
+              (assoc (zipmap [:title :subtitle :normalln :errorln] (repeat print!)) :uri-str str)
+              root
+              args))
      :printed (str/join "\n" @printed)}))
 
 (defn- keep!

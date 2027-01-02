@@ -264,44 +264,54 @@
                                 widths
                                 (concat row-urls (repeat nil))))))))
 
+(defn- work-text
+  "What the `work` of a chantier in the project `repo` is at, `url` being its page: its branch, then the commits to deliver, or the
+  step their delivery has reached, and the files not committed."
+  [{:keys [repo url branch commits dirty head pushed? checks arrived? target runs]} links?]
+  (let [to (fn [text address] (if links? (linked text address) text))
+        commit (str url "/commit/" head)]
+    (str (to repo url)
+         " ("
+         branch
+         ")"
+         (cond
+           (zero? commits) nil
+           arrived? (str " " (to (str "✓ " target) (str url "/tree/" target)))
+           ;; the checks of a commit that is not on its way are not asked for
+           (and pushed? (not= :missing (:state checks))) (str " "
+                                                              (to (str (mark checks) " checks")
+                                                                  (or (run-url checks runs)
+                                                                      (str commit "/checks"))))
+           :else (str " +" commits))
+         (when (pos? dirty) (str (if (zero? commits) " " ", ") dirty " not committed")))))
+
 (defn chantier-lines
-  "Under the projects, the lines of each of the `chantiers`, their names: one by project it has work for, from the `states`
-  `[repo state]`, with the commits to deliver, then the same steps as [[cells]], up to the branch of arrival. A chantier without
-  any work says so. The cells lead to GitHub when `links?`."
+  "Under the projects, a line for each of the `chantiers`, their names, aligned: its projects having work, from the `states`
+  `[repo state]`, see [[work-text]], then how many have none. Without any work, it can be closed. They lead to GitHub when `links?`."
   [chantiers states links?]
-  (mapcat (fn [chantier]
-            (let [works (for [[repo {:keys [name target works]}] states
-                              {:keys [commits]
-                               :as work}
-                              works
-                              :when (and (= chantier (:chantier work)) (pos? commits))]
-                          (assoc work
-                                 :repo repo
-                                 :target target
-                                 :url (str "https://github.com/hephaistox/" name)))]
-              (if (empty? works)
-                ["" (str "Chantier " chantier ": nothing to deliver")]
-                (into ["" (str "Chantier " chantier)]
-                      (table
-                       (cons ["" "to deliver" "push" "checks" "branch"]
-                             (for [{:keys [repo commits pushed? pushed checks arrived? target]}
-                                   works]
-                               [repo
-                                (str "+" commits)
-                                (if pushed? (or (hour pushed) "✓") "-")
-                                (if pushed? (mark checks) "-")
-                                (if arrived? target "-")]))
-                       (when links?
-                         (cons nil
-                               (for [{:keys [url head pushed? checks arrived? target runs]} works
-                                     :let [commit (str url "/commit/" head)]]
-                                 ;; not pushed, the commit has no page
-                                 (into [url nil]
-                                       (when pushed?
-                                         [commit
-                                          (or (run-url checks runs) (str commit "/checks"))
-                                          (when arrived? (str url "/tree/" target))]))))))))))
-   chantiers))
+  (when (seq chantiers)
+    (let [width (apply max (map count chantiers))]
+      (into ["" "Chantiers"]
+            (for [chantier chantiers
+                  :let [works (for [[repo {:keys [name target works]}] states
+                                    work works
+                                    :when (= chantier (:chantier work))]
+                                (merge {:dirty 0
+                                        :branch chantier}
+                                       work
+                                       {:repo repo
+                                        :target target
+                                        :url (str "https://github.com/hephaistox/" name)}))
+                        busy? (fn [{:keys [commits dirty]}] (or (pos? commits) (pos? dirty)))
+                        busy (filter busy? works)
+                        idle (- (count works) (count busy))]]
+              (str chantier
+                   (str/join (repeat (- width (count chantier)) " "))
+                   "  "
+                   (if (empty? busy)
+                     "nothing to deliver, it can be closed"
+                     (str (str/join "; " (map #(work-text % links?) busy))
+                          (when (pos? idle) (str "; " idle " without work"))))))))))
 
 (def answer-ms
   "How long a command is waited for: a connection cut while the computer slept never answers, and the table would stay as it
@@ -652,8 +662,8 @@
     (run! deref)))
 
 (defn works-of
-  "The clones of `repo` where work is done, among `works`, with their commits not on its `target` yet, `:commits`, and the last one,
-  `:head`. Nothing is asked to GitHub."
+  "The clones of `repo` where work is done, among `works`, with their commits not on its `target` yet, `:commits`, the last one, `:head`,
+  the `:branch` they are on, and how many files are not committed, `:dirty`. Nothing is asked to GitHub."
   [works repo target]
   (vec (for [{:keys [dir]
               :as work}
@@ -661,6 +671,9 @@
              :when (= repo (:repo work))]
          (assoc work
                 :head (sh dir "git" "rev-parse" "HEAD")
+                :branch (str/trim (sh dir "git" "rev-parse" "--abbrev-ref" "HEAD"))
+                :dirty (count (remove str/blank?
+                                      (str/split-lines (sh dir "git" "status" "--porcelain"))))
                 :commits (parse-long
                           (sh dir "git" "rev-list" "--count" (str "origin/" target "..HEAD")))))))
 

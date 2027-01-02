@@ -215,7 +215,7 @@ A change of a rule of the [socle](https://github.com/hephaistox/auto-socle), of 
 
 | Step | Command, in the folder of the chantier | Duration |
 | --- | --- | --- |
-| **Read** | `bb decisions`: gathers what the chantier adds, changes or removes, committed or not, with the former text. At the root of the monorepo, it gathers every rule, and how each project applies it, as published, and does the same for every chantier open | 19 s at the root, for 13 projects and 7 chantiers |
+| **Read** | `bb decisions`: gathers what the chantier adds, changes or removes, committed or not, with the former text. At the root of the monorepo, it gathers every rule, and how each project applies it, as published, and does the same for every chantier open. The commands that open, complete, deliver or close a chantier do it by themselves | 19 s at the root, for 13 projects and 7 chantiers |
 | **Judge** | in the review page: agreement or refusal, with a comment | you |
 | **Write back** | `bb decisions --apply <file>`: writes each opinion beside its rule, and each text corrected in the review in its spec. It refuses one given on a text that changed since | not timed |
 | **Commit** | `git commit`, the opinions only; they are delivered with the rest | – |
@@ -327,7 +327,7 @@ The delivery of 31 December 2026, eleven projects, landing left out, confirms th
 
 Under the table, what failed or runs is named.
 
-Then comes a list for each chantier open, a line for each of its projects with work to deliver: how many commits, then **push**, **checks** and **branch**, read as above. What follows, `la` and production, is in the table of the projects. A chantier without any work says so.
+Then comes a line for each chantier open: its projects with work, their branch between brackets, and how many commits are to deliver, **+3**, or the step reached once they leave, **▶ checks**, **✗ checks**, **✓ la**, read as above. Files not committed are counted: a delivery would refuse them. The projects without work are only counted, and a chantier without any work can be closed. What follows, `la` and production, is in the table of the projects.
 
 In the terminal, each cell is a link, if the terminal knows them: a step leads to its page on GitHub, or to the run that failed or runs; **la** and **prod** lead to the site itself, **version** to its tag.
 

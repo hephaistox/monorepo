@@ -471,10 +471,35 @@
                                       (seq only) (select-keys only)))
       :else (run-everywhere printers root chantier only task args))))
 
-(defn run
-  "`bb chantier`: opens a chantier or adds to it, see [[tasks.chantier-open]], lists them, see
-  [[tasks.chantier-list]], closes one, see [[tasks.chantier-close]], or runs the task of `cli-args` in its
-  projects, see [[run-task]]. Returns an exit code."
+(defn prepare-review!
+  "Prepares the review of every chantier open in `root`, see [[tasks.decisions]], once one was opened, completed, delivered or closed.
+  It is told when it fails, and what was done just before still is."
+  [{:keys [title normalln errorln]
+    :as printers}
+   root]
+  (title "Review page")
+  (let [silent (fn [& _])
+        why (try (when-not (= 0
+                              (decisions/run (merge printers
+                                                    {:title silent
+                                                     :subtitle silent
+                                                     :normalln silent})
+                                             root
+                                             []))
+                   "see above")
+                 (catch Exception e (or (ex-message e) (str (class e)))))]
+    (if why
+      (errorln "Not prepared:" why "- run `bb decisions` at the root")
+      (normalln
+       "Its files are ready in `target/decisions`, at the root: ask Claude to put them in the page"))))
+
+(defn- changes-review?
+  "Do these `cli-args` change what there is to review?"
+  [cli-args]
+  (or (contains? #{"open" "add" "close"} (first cli-args))
+      (and (= "la" (first cli-args)) (some #{"--go"} cli-args))))
+
+(defn- run-command
   [printers root cli-args]
   (cond
     (chantier-open/usage (first cli-args))
@@ -485,3 +510,12 @@
     (chantier-close/run printers root (second cli-args))
     (= "close" (first cli-args)) (do ((:errorln printers) "bb chantier close <name>") 2)
     :else (run-task printers root cli-args)))
+
+(defn run
+  "`bb chantier`: opens a chantier or adds to it, see [[tasks.chantier-open]], lists them, see
+  [[tasks.chantier-list]], closes one, see [[tasks.chantier-close]], or runs the task of `cli-args` in its
+  projects, see [[run-task]]. What is to review is prepared when it changed, see [[prepare-review!]]. Returns an exit code."
+  [printers root cli-args]
+  (let [code (run-command printers root cli-args)]
+    (when (and (= 0 code) (changes-review? cli-args)) (prepare-review! printers root))
+    code))

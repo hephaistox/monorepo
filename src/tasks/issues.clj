@@ -2,8 +2,8 @@
   "Shows on GitHub which issues are started or done, for every project, from the commits of the chantiers not delivered
   yet: `bb la` does it for the work it delivers, but a work kept on the computer is not seen before. Nothing is cloned.
 
-  Every open issue is in one project of the organization, [[board]], its field [[field]] telling which work it belongs to:
-  the missing ones are added, to be sorted by hand. It runs here and not on GitHub: the automatic addition of its projects
+  Every open issue is in one project of the organization, [[board]], its [[chantier-field]] telling which chantier treats it: the
+  missing ones are added. It runs here and not on GitHub: the automatic addition of its projects
   takes one repository each, set by hand, and a workflow would need one more token, opening the projects of the
   organization."
   (:require
@@ -23,10 +23,6 @@
   (vec (for [repo (projects/all config)] [repo (propagate/target-branch config repo)])))
 
 (def board "The title of the project of GitHub where every open issue is." "Toutes les issues")
-
-(def field "The field of the [[board]] telling which work an issue belongs to." "Projet")
-
-(def triage "The value of the [[field]] of the issues nobody has sorted yet." "À trier")
 
 (def chantier-field
   "The field of the [[board]] telling which chantier an issue is treated in, or was: a text, since the values of a list are
@@ -52,23 +48,11 @@
        (take-while #(not (str/starts-with? % "## ")))
        (keep #(second (re-find #"\]\((https://github\.com/[^)]+/issues/\d+)\)" %)))))
 
-(defn to-triage
-  "What to do for each issue of `issues`, as [[open-issues]] tells it, to be in the project `board-id` with a value of its
-  [[field]]: `{:add [issue] :sort [issue]}`, `:item` being the one of an issue there without a value. One already sorted is
-  left as it is."
+(defn missing
+  "Those of `issues`, as [[open-issues]] tells them, that are not in the project `board-id`."
   [board-id issues]
-  (reduce (fn [todo
-               {:keys [projectItems]
-                :as issue}]
-            (let [here (first (filter #(= board-id (get-in % [:project :id]))
-                                      (:nodes projectItems)))]
-              (cond
-                (nil? here) (update todo :add conj issue)
-                (nil? (get-in here [:fieldValueByName :name]))
-                (update todo :sort conj (assoc issue :item (:id here)))
-                :else todo)))
-          {:add []
-           :sort []}
+  (remove (fn [{:keys [projectItems]}]
+            (some #(= board-id (get-in % [:project :id])) (:nodes projectItems)))
           issues))
 
 (defn- graphql
@@ -97,7 +81,7 @@
         (apply
          graphql
          root
-         "query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){issues(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id url projectItems(first:20){nodes{id project{id} fieldValueByName(name:\"Projet\"){...on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}}"
+         "query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){issues(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id url projectItems(first:20){nodes{project{id}}}}}}}"
          (str "owner=" clones/organization)
          (str "name=" (clones/repository-name repo))
          (when after [(str "after=" after)]))
@@ -106,36 +90,23 @@
       (if (:hasNextPage pageInfo) (recur (:endCursor pageInfo) found) found))))
 
 (defn- find-board
-  "The project [[board]] of the organization: its `:id`, that of its [[field]], `:field`, that of its
-  [[chantier-field]], `:chantier`, `nil` without one, and that of
-  the value [[triage]], `:option`. `nil` without such a project, throws when it lacks one of them."
+  "The project [[board]] of the organization: its `:id`, and that of its [[chantier-field]], `:chantier`, `nil` without one. `nil`
+  without such a project."
   [root]
   (when-let
-    [{:keys [id]
-      :as found}
+    [{:keys [id fields]}
      (->>
        (graphql
         root
-        "query($owner:String!){organization(login:$owner){projectsV2(first:100){nodes{id title closed fields(first:50){nodes{...on ProjectV2SingleSelectField{id name options{id name}} ...on ProjectV2Field{id name}}}}}}}"
+        "query($owner:String!){organization(login:$owner){projectsV2(first:100){nodes{id title closed fields(first:50){nodes{...on ProjectV2Field{id name}}}}}}}"
         (str "owner=" clones/organization))
        :organization
        :projectsV2
        :nodes
        (filter #(and (= board (:title %)) (not (:closed %))))
        first)]
-    (let [;; asked by its name, GitHub refuses the whole question when one project lacks it
-          {:keys [options]
-           field-id :id}
-          (first (filter #(= field (:name %)) (get-in found [:fields :nodes])))
-          option (first (filter #(= triage (:name %)) options))]
-      (when-not option
-        (throw (ex-info (str "the project " board " has no field " field " with the value " triage)
-                        {})))
-      {:id id
-       :field field-id
-       :chantier (:id (first (filter #(= chantier-field (:name %))
-                                     (get-in found [:fields :nodes]))))
-       :option (:id option)})))
+    {:id id
+     :chantier (:id (first (filter #(= chantier-field (:name %)) (:nodes fields))))}))
 
 (defn- add!
   "Adds the `issue` to the project `id`. GitHub adds the sub-issues of an issue by itself: one there meanwhile is no failure."
@@ -219,26 +190,14 @@
                 text (written-issues (slurp (str notes)))]
             [(parse-issue text) (str (fs/file-name chantier))]))))
 
-(defn- sort-out!
-  "Puts each open issue of the project `repo` in the [[board]], with the value [[triage]] for those without one."
-  [{:keys [normalln]}
-   root
-   repo
-   {:keys [id option]
-    field-id :field}]
-  (let [issues (open-issues root repo)
-        {:keys [add]} (to-triage id issues)]
-    (doseq [issue add] (add! root id (:id issue)))
-    ;; read again: the items just added, by us or by GitHub, have no value yet
-    (doseq [{:keys [url item]} (:sort (to-triage id (if (seq add) (open-issues root repo) issues)))]
-      (graphql
-       root
-       "mutation($project:ID!,$item:ID!,$field:ID!,$option:String!){updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,value:{singleSelectOptionId:$option}}){projectV2Item{id}}}"
-       (str "project=" id)
-       (str "item=" item)
-       (str "field=" field-id)
-       (str "option=" option))
-      (normalln "Issue" url "- to sort"))))
+(defn- add-missing!
+  "Puts each open issue of the project `repo` in the [[board]], of this `id`."
+  [{:keys [normalln]} root repo id]
+  (doseq [{:keys [url]
+           issue :id}
+          (missing id (open-issues root repo))]
+    (add! root id issue)
+    (normalln "Issue" url "- added to" board)))
 
 (defn- on-github
   "`git` in the project `repo` as it is on GitHub, without a clone: its address, and no commit to deliver."
@@ -249,22 +208,22 @@
 (defn run
   "Updates the issues of each project, one after the other: GitHub slows down who writes too fast. Their commits to deliver are
   those of the chantiers open in `root`, see [[tasks.clones/works]], whose name is given to their issues. Returns an exit code, a failure
-  when the issues can't be sorted, or their chantier told."
+  when the issues can't be added, or their chantier told."
   [{:keys [title normalln errorln]
     :as printers}
    root]
   (let [all (projects (propagate/read-config root))
         works (group-by :repo (clones/works root))
         gh (partial ship/gh root)
-        sorted (do (title "Issues to sort")
-                   (try (if-let [found (find-board root)]
-                          (run! (fn [[repo]] (sort-out! printers root repo found)) all)
-                          (normalln "No project named" board "- nothing is sorted"))
-                        0
-                        (catch clojure.lang.ExceptionInfo e
-                          (errorln "The issues are not sorted:" (ex-message e))
-                          1)))]
-    ;; after: the status of those just sorted is set too
+        added (do (title "Issues to add to the project" board)
+                  (try (if-let [found (find-board root)]
+                         (run! (fn [[repo]] (add-missing! printers root repo (:id found))) all)
+                         (normalln "No project named" board "- nothing is added"))
+                       0
+                       (catch clojure.lang.ExceptionInfo e
+                         (errorln "The issues are not added:" (ex-message e))
+                         1)))]
+    ;; after: the status of those just added is set too
     (title "Issues started, and done but not delivered")
     (let [cited (doall
                  (for [[repo branch] all
@@ -277,4 +236,4 @@
                    (do (build-issues/update! printers gh issues)
                        (when chantier
                          (into {} (map (fn [issue] [issue chantier])) (keys issues))))))]
-      (if (mark! printers root (into (opened-for root) cited)) sorted 1))))
+      (if (mark! printers root (into (opened-for root) cited)) added 1))))
