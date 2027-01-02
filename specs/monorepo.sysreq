@@ -76,6 +76,7 @@ requirements "État des projets" scoped-to EtatDesProjets {
      celles que ces commits terminent, et retirer ces labels des issues fermées."
     priority should
 
+  // avis : accord 2027-01-02 8f741962ae10
   REQ-VUE-006 "Toutes les issues dans un seul projet" : event-driven
     depends-on REQ-VUE-005
     source "AC-001-06 ; monorepo#42 ; demandes d'Anthony Caumond du 2026-12-31 et du 2027-01-02 ; code : src/tasks/issues.clj"
@@ -88,7 +89,7 @@ requirements "État des projets" scoped-to EtatDesProjets {
      ouverte de ses projets et de lui-même qui n'y est pas."
     priority should
 
-  // avis : accord 2027-01-01 09a9a0eb331f
+  // avis : accord 2027-01-02 0f8cf4fbe1bb
   REQ-VUE-007 "Chantiers dans l'avancement" : event-driven
     depends-on REQ-VUE-004, REQ-CHA-012
     source "AC-001-07 ; monorepo#44, monorepo#56, monorepo#61 ; demandes d'Anthony Caumond du 2027-01-01 et du 2027-01-02"
@@ -359,7 +360,7 @@ requirements "Chantier" scoped-to Chantier {
      du chantier, donner à toutes le label et le statut « en cours », et les écrire dans le CLAUDE.md du chantier."
     priority must
 
-  // avis : accord 2027-01-01 5b2db0f95f4a
+  // avis : accord 2027-01-02 50ec0f5cdf4f
   REQ-CHA-017 "Chantier visible dans GitHub" : event-driven
     depends-on REQ-CHA-015, REQ-VUE-005, REQ-VUE-006
     source "AC-009-13 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
@@ -902,6 +903,7 @@ requirements "Décisions" scoped-to Decisions {
      laisser la spec telle quelle, et rendre un code d'échec."
     priority must
 
+  // avis : accord 2027-01-02 34bb19d94cb6
   REQ-DEC-017 "Relecture préparée par les commandes de chantier" : event-driven
     depends-on REQ-DEC-015, REQ-CHA-006, REQ-CHA-010, REQ-CHA-011
     source "AC-008-11 ; monorepo#67 ; demande d'Anthony Caumond du 2027-01-02"
@@ -913,6 +915,7 @@ requirements "Décisions" scoped-to Decisions {
      faire échouer la commande."
     priority should
 
+  // avis : accord 2027-01-02 6a809fac18a1
   REQ-DEC-018 "Règles vérifiées dans le code qui arrive" : event-driven
     depends-on REQ-DEC-001
     source "AC-008-12 ; monorepo#66 ; demande d'Anthony Caumond du 2027-01-02"
@@ -925,6 +928,7 @@ requirements "Décisions" scoped-to Decisions {
      changé, ou dont un constat est encore ouvert."
     priority should
 
+  // avis : accord 2027-01-02 a93b658679e1
   REQ-DEC-019 "Constat suivi jusqu'à sa correction" : event-driven
     depends-on REQ-DEC-018
     source "AC-008-12 ; monorepo#66 ; demande d'Anthony Caumond du 2027-01-02"

@@ -115,7 +115,7 @@ product "monorepo" {
     predicts "Projets alignés"
   }
 
-  // avis : accord 2027-01-01 4bb78b94f98b
+  // avis : accord 2027-01-02 828b0708cc78
   feature FEAT-001 "État des projets" {
     summary "Lister les projets, et dire pour l'un d'eux et ses dépendances ce qui n'est ni commité ni aligné"
     persona "Mainteneur des projets Hephaistox"
@@ -195,7 +195,7 @@ product "monorepo" {
     }
   }
 
-  // avis : accord 2027-01-02 431ecb23ec8e
+  // avis : accord 2027-01-02 bf5eba18eaf4
   feature FEAT-004 "Relecture des décisions" {
     summary "Réunir chaque décision du socle avec son application dans tous les projets, et garder dans les specs l'avis donné sur chacune"
     persona "Mainteneur des projets Hephaistox"
