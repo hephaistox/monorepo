@@ -188,7 +188,7 @@ requirements "Chantier" scoped-to Chantier {
      l'un d'eux échoue."
     priority must
 
-  // avis : accord 2027-01-01 b610da1a02d9
+  // avis : accord 2027-01-02 bfb4f19546eb
   REQ-CHA-023 "Sites livrés essayés un par un" : event-driven
     depends-on REQ-CHA-005, REQ-PPG-021
     source "AC-009-18 ; monorepo#46 ; demande d'Anthony Caumond du 2026-12-31"
@@ -586,7 +586,7 @@ requirements "Propagation" scoped-to Propagation {
      l'option --check est donnée."
     priority should
 
-  // avis : accord 2027-01-01 5f15b1511a07
+  // avis : accord 2027-01-02 25b969593210
   REQ-PPG-021 "Site statique dans les vagues, essayé sur le poste" : event-driven
     depends-on REQ-PPG-004, REQ-PPG-019
     source "AC-005-05 ; auto-build:REQ-SHP-021 ; monorepo#36 ; décision d'Anthony Caumond du 2026-12-29"
