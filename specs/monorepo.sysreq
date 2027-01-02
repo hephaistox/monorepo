@@ -861,6 +861,7 @@ requirements "Décisions" scoped-to Decisions {
      signaler dans la relecture de chacun, avec le nom des autres."
     priority must
 
+  // avis : accord 2027-01-02 ef7d9bdb813b
   REQ-DEC-015 "Tous les chantiers ouverts dans la relecture" : event-driven
     depends-on REQ-DEC-008, REQ-DEC-009
     source "AC-008-11 ; monorepo#64 ; demande d'Anthony Caumond du 2027-01-02"
@@ -871,6 +872,7 @@ requirements "Décisions" scoped-to Decisions {
      spec."
     priority must
 
+  // avis : accord 2027-01-02 5df70bb23cff
   REQ-DEC-016 "Heure de la lecture" : event-driven
     depends-on REQ-DEC-001
     source "AC-008-11 ; monorepo#62 ; demande d'Anthony Caumond du 2027-01-02"

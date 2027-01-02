@@ -195,7 +195,7 @@ product "monorepo" {
     }
   }
 
-  // avis : accord 2027-01-01 6d5adaa00c01
+  // avis : accord 2027-01-02 431ecb23ec8e
   feature FEAT-004 "Relecture des décisions" {
     summary "Réunir chaque décision du socle avec son application dans tous les projets, et garder dans les specs l'avis donné sur chacune"
     persona "Mainteneur des projets Hephaistox"
