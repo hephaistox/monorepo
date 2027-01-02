@@ -194,8 +194,8 @@ requirements "Chantier" scoped-to Chantier {
     source "AC-009-18 ; monorepo#46 ; demande d'Anthony Caumond du 2026-12-31"
     :: "Chaque site s'essayait à sa façon, et deux sites bien livrés ont été annoncés en échec, faute de terminal pour
         répondre (2026-12-31). Les sites statiques passent d'abord, servis sur le poste, puis les applications, dès que la
-        tourne avec le commit livré. Le navigateur s'ouvre de nouveau, ce qui avait été retiré (monorepo#39) : un seul site à
-        la fois, et seulement quand on est devant le terminal. Toute autre réponse que « ok » laisse le site à essayer : il
+        tourne avec le commit livré. Le navigateur s'ouvre sur un seul site à
+        la fois (monorepo#39), et seulement quand on est devant le terminal. Toute autre réponse que « ok » laisse le site à essayer : il
         se reprend en relançant la commande. Le résultat n'est pas gardé : bb prod demande son propre accord"
     "Quand des sites ont été livrés par un chantier ou une propagation lancés dans un terminal, le monorepo doit ouvrir
      chacun dans le navigateur, l'un après l'autre, les sites statiques puis les applications, et attendre une réponse
@@ -593,7 +593,7 @@ requirements "Propagation" scoped-to Propagation {
     :: "Un site part dès que possible, comme les autres projets. Il attend aussi ceux dont il copie des fichiers sans les
         épingler, auto-core : un fichier copié qui a changé le met en retard. Il suit le chemin d'une application, la puis
         main : son environnement d'essai est le poste, et bb prod, dans son dossier, fait la suite. Les sites sont listés par :sites,
-        dans projects.edn. Remplace la décision du 2026-12-25, qui les laissait hors des vagues. L'essai se fait avec ceux
+        dans projects.edn. L'essai se fait avec ceux
         des applications, un à la fois (REQ-CHA-023)"
     "Quand les projets dont un site statique dépend, ou dont il copie des fichiers, sont à jour, le monorepo doit le
      livrer comme les autres jusqu'à son essai sur le poste, laisser main telle quelle, et nommer à la fin de la propagation

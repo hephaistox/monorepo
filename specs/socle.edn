@@ -151,6 +151,13 @@
     "Seul le socle précède le monorepo, et il n'offre aucune fonction : aucune fonction écrite ici ne relève d'une bibliothèque placée avant lui (socle:REQ-COD-002)"
     :raison "Aucune fonction écrite sur place ne relève d'une bibliothèque placée avant le projet"
     :lu "638070d39d9a"}
+   "REQ-COD-004"
+   {:titre "Domaine métier indépendant de la technique"
+    :statut :sans-objet
+    :le "2027-01-02"
+    :raison
+    "Le projet n'a pas de domaine métier : c'est un outil, dont les règles portent sur les dépôts et leur livraison"
+    :lu "f4f412529a93"}
    "REQ-DPT-001"
    {:titre "Chaque changement vérifié"
     :statut :tenue
@@ -564,7 +571,7 @@
    {:titre "Failles cherchées à chaque changement des dépendances et chaque matin"
     :statut :tenue
     :preuve
-    "bb vulns, dans bb gha et vulnerabilities.yml à chaque push : outils, auto-build et ses dépendances, étapes tierces, outils non suivis nommés (REQ-OTL-003) ; test tasks.chain-test/gha-test"
+    "bb vulns, dans bb gha et vulnerabilities.yml à chaque push : outils, auto-build et ses dépendances, codox et les siennes (tasks.vulns-test), étapes tierces, outils non suivis nommés (REQ-OTL-003) ; test tasks.chain-test/gha-test"
     :le "2026-12-26"
     :avis {:verdict :accord
            :le "2026-12-26"
@@ -690,7 +697,7 @@
    {:titre "Tests par propriété pour ce qui vaut pour toute entrée"
     :statut :tenue
     :preuve
-    "Tests tasks.propagate-test/any-projects-test et layers-property-test : REQ-PPG-001, 003, 004, toutes celles valant pour toute entrée"
+    "Tests tasks.propagate-test/any-projects-test et layers-property-test (REQ-PPG-001, 003, 004) et tasks.shared-test/own-versions-property-test (REQ-PPG-014)"
     :le "2026-12-23"
     :avis {:verdict :accord
            :le "2026-12-28"
