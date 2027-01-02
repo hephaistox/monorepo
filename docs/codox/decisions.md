@@ -100,6 +100,21 @@ A rule that is held is judged on its reason. When only its proof changes, the op
 
 `--apply` never writes an opinion on something that changed: it leaves the entry as it is, names the decision and the project, writes the others, and fails. Run `bb decisions` again, and judge that decision again.
 
+## When the code contradicts a rule
+
+An opinion is about the rule and how it is applied, not about the code. An agent reads the code, in the cloud, one for each project:
+
+| Question | Answer |
+|---|---|
+| When it starts | when code arrives on `la` for an application or a static site, on `main` for a library or a tool |
+| What it reads | this project only, and the rules the change can touch: a proof naming a changed file, a classification changed, a finding still open |
+| Where its findings go | the audit issue of the project, and the review page, under « Contredites par le code » |
+| What it changes | nothing else: neither the code, nor the specs, nor the registry |
+
+Nothing is asked from whoever reviews: a finding is corrected in a chantier, and the agent ticks it at the next arrival of code.
+
+The agents are in [the scheduled tasks](https://claude.ai/code/routines), named « Audit <project> ». They all follow `tools/audit/consigne.md` and run `tools/audit/audit.py`, which they read beside the page, as `audit-consigne.md` and `audit.py.txt`: once one is changed here, send it there too.
+
 ## What holds these rules
 
-The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008 to REQ-DEC-010, and REQ-DEC-013 to REQ-DEC-017, in the system requirements of the monorepo.
+The requirements REQ-DEC-001 to REQ-DEC-006 and REQ-DEC-008 to REQ-DEC-010, and REQ-DEC-013 to REQ-DEC-019, in the system requirements of the monorepo.

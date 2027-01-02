@@ -222,6 +222,7 @@ A change of a rule of the [socle](https://github.com/hephaistox/auto-socle), of 
 
 - **A refusal** is a correction to make before `bb la`, not after.
 - **An agreement on a text that did not change** is not asked again.
+- **Once code arrived**, on `la` for an application or a site, on `main` for a library or a tool, an agent reads the project, and writes in its audit issue, and in the review page, each rule the code contradicts.
 
 [Reviewing the decisions](decisions.html) tells the details.
 

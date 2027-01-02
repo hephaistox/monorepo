@@ -95,6 +95,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Reviewing the rules before delivering | Opening, completing, delivering or closing a chantier prepares the review | `REQ-DEC-017` |
 | Reviewing the rules before delivering | An opinion is written beside its rule, and refused when the text changed since | `REQ-DEC-002`, `REQ-DEC-003`, `REQ-DEC-005` |
 | Reviewing the rules before delivering | A text corrected in the review is written in the spec with the agreement; left as it was when it changed since, or when specy refuses it | `REQ-DEC-013`, `REQ-DEC-014` |
+| Reviewing the rules before delivering | Once code arrived, an agent reads the project delivered, and writes in its audit issue each rule the code contradicts | `REQ-DEC-018`, `REQ-DEC-019` |
 | Several projects at once: the chantier | The projects of `chantier.edn` take each other, and the socle, from their folder; nothing is changed in their files | `auto-build:REQ-DEV-011`, `auto-build:REQ-DEV-013`, `auto-build:REQ-DEV-015` |
 | Several projects at once: the chantier | A chantier has its own folder, with a clone of each project on its branch; a project can be added later | `REQ-CHA-010`, `REQ-CHA-011` |
 | Several projects at once: the chantier | A chantier on a project all the others share has them all, so that they are tried together before | `REQ-CHA-020` |

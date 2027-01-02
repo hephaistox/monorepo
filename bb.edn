@@ -117,6 +117,7 @@
   test {:doc "Test the monorepo tasks"
         :extra-paths ["test/unit"]
         :requires [[clojure.test :as t]
+                   [tasks.audit-test]
                    [tasks.chain-test]
                    [tasks.chantier-clojure-test]
                    [tasks.chantier-close-test]
@@ -137,7 +138,8 @@
                    [tasks.spec-decisions-test]
                    [tasks.status-test]
                    [tasks.trials-test]]
-        :task (let [{:keys [fail error]} (t/run-tests 'tasks.chain-test
+        :task (let [{:keys [fail error]} (t/run-tests 'tasks.audit-test
+                                                      'tasks.chain-test
                                                       'tasks.chantier-clojure-test
                                                       'tasks.chantier-close-test
                                                       'tasks.chantier-list-test

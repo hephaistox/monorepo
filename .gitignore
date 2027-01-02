@@ -10,6 +10,7 @@ escaliers-blues
 himalaya
 backups
 .cpcache
+__pycache__
 target
 chantier.edn
 chantier.closed.edn
