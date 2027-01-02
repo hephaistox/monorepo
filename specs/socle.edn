@@ -110,7 +110,9 @@
     :preuve
     "`bb prod` lance le workflow Release et le suit ; `bb deploy` refuse de publier hors de la chaîne (auto-build:REQ-PUB-010) ; documentation.yml publie la documentation"
     :le "2027-01-01"
-    :avis {:verdict :accord, :le "2027-01-02", :lu "55fbcb94bf61"}
+    :avis {:verdict :accord
+           :le "2027-01-02"
+           :lu "55fbcb94bf61"}
     :raison
     "Déployer, publier une version et publier la documentation se font dans la chaîne ; une commande du poste ne fait que le demander et en suivre le résultat"
     :lu "878a3d637123"}
@@ -152,10 +154,13 @@
    "REQ-COD-004"
    {:titre "Domaine métier indépendant de la technique"
     :statut :sans-objet
+    :avis {:verdict :accord
+           :le "2027-01-02"
+           :lu "7a675c603cd1"}
     :raison
     "Le projet n'a pas de domaine métier : c'est un outil, dont les règles portent sur les dépôts et leur livraison"
     :le "2027-01-02"
-    :lu "f4f412529a93" :avis {:verdict :accord, :le "2027-01-02", :lu "7a675c603cd1"}}
+    :lu "f4f412529a93"}
    "REQ-DPT-001"
    {:titre "Chaque changement vérifié"
     :statut :tenue
@@ -380,7 +385,9 @@
     :lu "39741d4340b6"}
    "REQ-DPT-021" {:titre "Serveurs d'un poste propres à chaque clone"
                   :statut :sans-objet
-                  :avis {:verdict :accord, :le "2027-01-02", :lu "a8ad9654129c"}
+                  :avis {:verdict :accord
+                         :le "2027-01-02"
+                         :lu "a8ad9654129c"}
                   :raison
                   "Aucune commande du projet ne lance de serveur ni de base de données sur un poste"
                   :le "2027-01-01"
@@ -391,7 +398,9 @@
     :preuve
     "`bb la` et `bb propagate` arrêtent les livraisons lancées, et la commande suivante celles qu'un arrêt brutal a laissées (src/tasks/la.clj) : la-test/interrupted-test ; `bb progress` et l'essai d'un site arrêtent aussi leurs programmes (src/tasks/progress.clj, src/tasks/trials.clj)"
     :le "2027-01-02"
-    :avis {:verdict :accord, :le "2027-01-02", :lu "16d8f4864a76"}
+    :avis {:verdict :accord
+           :le "2027-01-02"
+           :lu "16d8f4864a76"}
     :raison
     "Une commande finie, interrompue ou en échec ne laisse tourner aucun programme qu'elle a lancé ; après un arrêt brutal, le lancement suivant arrête ce qui reste"
     :lu "f3875362f693"}
@@ -400,10 +409,13 @@
     :statut :tenue
     :preuve
     "Relecture du 2027-01-02 : les raisons écrites ou modifiées dans specs/socle.edn depuis l'arrivée de la règle ; les autres, déjà acceptées, ne sont pas à réécrire"
+    :le "2027-01-02"
+    :avis {:verdict :accord
+           :le "2027-01-02"
+           :lu "cba1de59efae"}
     :raison
     "Chaque raison écrite ou modifiée dans le registre est une phrase complète, avec des exemples concrets, qui dit ce que fait le projet et le relie à l'exigence : le mainteneur peut en juger sans ouvrir le code"
-    :le "2027-01-02"
-    :lu "766ac6f01586" :avis {:verdict :accord, :le "2027-01-02", :lu "cba1de59efae"}}
+    :lu "766ac6f01586"}
    "REQ-EXP-002"
    {:titre "Licence des ressources livrées"
     :statut :tenue
@@ -540,7 +552,9 @@
     :preuve
     "bb deps (bb.edn) met à jour auto-build et les outils, lancé par .github/workflows/dependencies.yml, qui le propose par une pull request (la 20, le 2026-12-24) ; .github/dependabot.yml, les étapes tierces"
     :le "2026-12-26"
-    :avis {:verdict :accord, :le "2027-01-02", :lu "139a950915d7"}
+    :avis {:verdict :accord
+           :le "2027-01-02"
+           :lu "139a950915d7"}
     :raison
     "La chaîne lance bb deps, qui passe chaque dépendance et chaque outil à sa dernière version admise, et les dépendances internes au dernier commit de leur main ; Dependabot fait de même pour npm et les étapes tierces"
     :lu "5a3e419f741d"}
@@ -687,7 +701,9 @@
    "REQ-SEC-025"
    {:titre "Réglages d'un poste gardés hors du clone"
     :statut :sans-objet
-    :avis {:verdict :accord, :le "2027-01-02", :lu "ee22ecd8fbff"}
+    :avis {:verdict :accord
+           :le "2027-01-02"
+           :lu "ee22ecd8fbff"}
     :raison
     "Les tâches du monorepo ne lisent ni secret ni réglage propre à un poste ; secrets/ garde ceux des projets, qu'il lie dans leurs clones sans les lire (REQ-CHA-018)"
     :le "2027-01-01"

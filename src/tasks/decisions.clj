@@ -581,6 +581,19 @@
 ;; *** Write back
 ;; ********************************************************************************
 
+(defn every-opinion
+  "The `reviews` with one review by text judged: the page keeps, in `:deja`, the opinions given on the other texts of a decision, the
+  published one and those of the chantiers. The last one given comes last. Each project writes only the one on its text."
+  [reviews]
+  (for [{:keys [data]
+         :as review}
+        reviews
+        opinion (concat (reverse (:deja data)) [(dissoc data :deja)])]
+    (assoc review
+           :data
+           (cond-> opinion
+             (:d data) (assoc :d (:d data))))))
+
 (defn entry-opinions
   "The opinions on the entries of each project in `reviews`, the decisions judged on the page: `[project id avis]` each.
   An agreement is on every project; a refusal on those it names (`:non`), or on all when it names none."
@@ -618,8 +631,9 @@
 
 (defn to-write
   "What each project has to write of the `reviews`, `{project {:rules :specs}}`, as `auto-build.tasks.opinions` reads it."
-  [reviews]
-  (let [rules (update-vals (group-by first (entry-opinions reviews))
+  [all]
+  (let [reviews (every-opinion all)
+        rules (update-vals (group-by first (entry-opinions reviews))
                            (partial mapv (fn [[_ id avis]] [id avis])))]
     (reduce (fn [by-project [[project file] opinions]]
               (assoc-in by-project [project :specs file] opinions))

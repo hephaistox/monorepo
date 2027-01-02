@@ -611,3 +611,29 @@ requirements \"R\" scoped-to R {
   (testing "REQ-DEC-008: a wrong use is told, not taken for a file; no branch is to be named"
     (doseq [args [["--apply"] ["--apply" "--x"] ["--branch" "b"] ["a" "b"]]]
       (is (:error (sut/parse-args args)) args))))
+
+(deftest every-opinion-test
+  (testing
+    "The published text and the one of a chantier were both judged: each opinion is given, the last one last"
+    (let [rule {:id "REQ-A-001"
+                :data {:v "accord"
+                       :le "2027-01-02"
+                       :lu {:agora "new"}
+                       :deja [{:v "refus"
+                               :c "non"
+                               :le "2027-01-01"
+                               :lu {:agora "old"}}]}}
+          own {:id "x"
+               :data {:v "accord"
+                      :le "2027-01-02"
+                      :lu {:agora "n"}
+                      :d {:p "agora"
+                          :f "specs/agora.sysreq"
+                          :id "x"}
+                      :deja [{:v "accord"
+                              :le "2027-01-01"
+                              :lu {:agora "o"}}]}}
+          {:strs [agora]} (sut/to-write [rule own])]
+      (is (= [["REQ-A-001" :refus "old"] ["REQ-A-001" :accord "new"]]
+             (map (fn [[id {:keys [verdict lu]}]] [id verdict lu]) (:rules agora))))
+      (is (= ["o" "n"] (map (comp :lu second) (get-in agora [:specs "specs/agora.sysreq"])))))))
