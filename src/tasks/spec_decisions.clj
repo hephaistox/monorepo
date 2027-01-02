@@ -12,13 +12,6 @@
    [auto-build.tasks.spec-choices   :as spec-choices]
    [clojure.string                  :as str]))
 
-(def kinds
-  "By extension of the files, the elements that are decisions."
-  {"sysreq" #{"requirement"}
-   "prd" #{"goal" "feature" "constraint" "open-question" "assumption" "hypothesis" "risk"}
-   "arch" #{"externalSystem" "container" "component" "environment"}
-   "domain" #{"entity" "aggregate" "invariant" "reaction"}})
-
 (defn- one-line
   [s]
   (some-> s
@@ -66,7 +59,8 @@
                            seq
                            (str/join " ; ")))
           bare (fn [k] (second (re-find (re-pattern (str "(?m)^ +" k " ([a-z-]+)\\s*$")) block)))]
-      {:enonce statement
+      ;; a value, a command, a link between components say it by their whole text
+      {:enonce (or statement (one-line block))
        :champs (remove (comp nil? second)
                        (concat (filter first found)
                                [["Exclu" (items "non-goals")]

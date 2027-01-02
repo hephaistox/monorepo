@@ -44,8 +44,9 @@
       (is (= ["FEAT-001" "S suite" [["Pourquoi" "V"] ["Exclu" "rien"] ["État" "proposed"]]]
              ((juxt :nom :enonce :champs) f)))))
   (testing "REQ-DEC-004: a container is judged without its components"
-    (let [[web route :as all] (sut/read-file "a.arch" arch)]
-      (is (= ["Web" "Route"] (map :nom all)))
+    (let [[system web route :as all] (sut/read-file "a.arch" arch)]
+      (is (= ["A" "Web" "Route"] (map :nom all)))
+      (is (= "architecture A" (:enonce system)) "without a statement, its text")
       (is (= "Le serveur" (:enonce web)))
       (is (not (str/includes? (:texte web) "Route")))
       (is (str/ends-with? (:texte route) "}"))))
