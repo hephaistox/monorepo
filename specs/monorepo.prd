@@ -133,8 +133,8 @@ product "monorepo" {
           AC-001-03 "Un projet inconnu est signalé, avec la liste de ceux qui existent"
           AC-001-04 "Pour tous les projets d'un coup : ce qui reste à livrer, ce qui est sur la, ce qui est en production"
           AC-001-05 "Pour tous les projets d'un coup : les issues démarrées, et celles traitées mais pas livrées, se voient dans les projets GitHub"
-          AC-001-06 "Toutes les issues ouvertes sont dans un seul projet GitHub ; son champ « Projet » dit de quel travail chacune relève, « À trier » tant que personne ne l'a rangée"
-          AC-001-07 "Sous les projets, l'avancement montre chaque chantier ouvert, et où en est son travail dans chacun de ses projets"
+          AC-001-06 "Toutes les issues ouvertes sont dans un seul projet GitHub ; son champ « Chantier » dit dans quel travail chacune est prise"
+          AC-001-07 "Sous les projets, l'avancement montre chaque chantier ouvert sur une ligne, avec où en est son travail dans ses projets"
           AC-001-08 "Aucune commande ne demande un clone à la racine : hors d'un chantier, un projet se lit sur GitHub"
         }
       }
@@ -217,6 +217,7 @@ product "monorepo" {
           AC-008-10 "Je corrige un texte directement dans la page ; il est recopié dans la spec, accepté, sans que je le relise"
           AC-008-07 "Dans un chantier, la relecture montre chaque projet tel qu'il est, commité ou non, avec sa branche et son état ; sans chantier, ce qui est publié"
           AC-008-11 "Tous les chantiers ouverts se relisent au même endroit, sans tenir leur liste à la main, et je sais de quand date ce que je lis"
+          AC-008-12 "Une règle déclarée respectée que le code contredit est signalée quand le code arrive, et suivie sans que j'aie à la chercher"
         }
       }
     }

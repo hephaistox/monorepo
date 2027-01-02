@@ -78,29 +78,29 @@ requirements "État des projets" scoped-to EtatDesProjets {
 
   REQ-VUE-006 "Toutes les issues dans un seul projet" : event-driven
     depends-on REQ-VUE-005
-    source "AC-001-06 ; monorepo#42 ; demandes d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:to-triage"
+    source "AC-001-06 ; monorepo#42 ; demandes d'Anthony Caumond du 2026-12-31 et du 2027-01-02 ; code : src/tasks/issues.clj"
     :: "Un projet GitHub par travail obligeait à en ouvrir une dizaine pour tout voir, et une issue créée dans un dépôt
-        n'était dans aucun. Un seul les contient toutes, le champ « Projet » les distingue, et une vue par valeur remplace
-        les anciens. GitHub y ajoute de lui-même les sous-issues : une issue déjà là n'est pas une erreur. L'ajout
-        automatique de GitHub se règle à la main, un dépôt par règle, et un workflow demanderait un jeton ouvrant les projets
-        de l'organisation : le poste a déjà la connexion"
+        n'était dans aucun. Un seul les contient toutes. Le champ « Chantier » (REQ-CHA-017) dit dans quel travail chacune est
+        prise ; un second champ, qui la rangerait par sujet, ferait double emploi. GitHub y ajoute de lui-même les sous-issues :
+        une issue déjà là n'est pas une erreur. L'ajout automatique de GitHub se règle à la main, un dépôt par règle, et un
+        workflow demanderait un jeton ouvrant les projets de l'organisation : le poste a déjà la connexion"
     "Quand on demande de mettre à jour les issues, le monorepo doit ajouter au projet « Toutes les issues » chaque issue
-     ouverte de ses projets et de lui-même qui n'y est pas, et donner la valeur « À trier » au champ « Projet » de celles
-     qui n'en ont pas."
+     ouverte de ses projets et de lui-même qui n'y est pas."
     priority should
 
   // avis : accord 2027-01-01 09a9a0eb331f
   REQ-VUE-007 "Chantiers dans l'avancement" : event-driven
     depends-on REQ-VUE-004, REQ-CHA-012
-    source "AC-001-07 ; monorepo#44, monorepo#56 ; demande d'Anthony Caumond du 2027-01-01"
-    :: "Une ligne par projet ne suit qu'un commit : quand deux chantiers livraient le monorepo ensemble, un seul se voyait.
-        Le travail d'un chantier est celui de sa branche. Les étapes se lisent comme celles du tableau des projets, jusqu'à la
-        branche d'arrivée : la suite, la et la production, ne dépend plus du chantier. Cette liste remplace les notes « chantier …:
-        N to deliver ». Un projet sans rien à livrer n'a pas de ligne, sinon un chantier sur auto-build en aurait
-        treize ; un chantier qui n'a rien du tout le dit"
-    "Quand on demande l'avancement, le monorepo doit afficher, sous les projets, une liste par chantier ouvert qui donne,
-     pour chacun de ses projets ayant du travail, le nombre de commits à livrer, puis où en est ce travail : poussé, contrôles,
-     arrivé sur la branche d'arrivée."
+    source "AC-001-07 ; monorepo#44, monorepo#56, monorepo#61 ; demandes d'Anthony Caumond du 2027-01-01 et du 2027-01-02"
+    :: "Le tableau des projets ne suit qu'un commit par projet : quand deux chantiers livrent le même, un seul s'y voit. Un tableau
+        par chantier ne tient pas dans la hauteur du terminal, et ne montre que des tirets tant que rien n'est livré : une
+        ligne suffit. L'étape atteinte porte le même signe que dans le tableau des projets. Une livraison refuserait les
+        changements non commités : on les voit avant. Un dépôt sans travail est seulement compté, sinon un chantier sur
+        auto-build en citerait treize"
+    "Quand on demande l'avancement, le monorepo doit afficher, sous les projets, une ligne par chantier ouvert, qui donne chacun
+     de ses dépôts ayant du travail, avec sa branche entre parenthèses, le nombre de commits à livrer ou, une fois la livraison
+     lancée, l'étape atteinte, et le nombre de fichiers non commités, puis compte ses autres dépôts, et dit si le chantier
+     peut être fermé."
     priority should
 
   // avis : accord 2027-01-01 7471b6fcea75
@@ -364,8 +364,8 @@ requirements "Chantier" scoped-to Chantier {
     depends-on REQ-CHA-015, REQ-VUE-005, REQ-VUE-006
     source "AC-009-13 ; monorepo#44 ; décision d'Anthony Caumond du 2027-01-01"
     :: "Sur GitHub, rien ne disait quelles issues un chantier traite. Un jalon appartient à un seul dépôt, un chantier en touche
-        plusieurs ; un projet GitHub par travail a été abandonné pour un seul (REQ-VUE-006). Un champ de ce projet suffit, à
-        côté de « Projet », qui dit le sujet durable d'une issue : un chantier est court. C'est un champ texte : une liste
+        plusieurs ; un projet GitHub par travail a été abandonné pour un seul (REQ-VUE-006). Un champ de ce projet suffit.
+        Une issue peut y porter le nom d'un chantier qui n'est pas encore ouvert. C'est un champ texte : une liste
         de choix se réécrit en entier à chaque ajout. La valeur reste une fois le chantier fermé, pour savoir ce qu'il a traité"
     "Quand on crée un chantier, qu'on lui ajoute un projet ou qu'on met à jour les issues, le monorepo doit donner son nom pour
      valeur au champ « Chantier » du projet « Toutes les issues », créé s'il manque, à chaque issue pour laquelle il est ouvert
@@ -901,4 +901,38 @@ requirements "Décisions" scoped-to Decisions {
     "Si le texte de la spec a changé depuis la relecture, ou si specy refuse le texte corrigé, alors le monorepo doit le dire,
      laisser la spec telle quelle, et rendre un code d'échec."
     priority must
+
+  REQ-DEC-017 "Relecture préparée par les commandes de chantier" : event-driven
+    depends-on REQ-DEC-015, REQ-CHA-006, REQ-CHA-010, REQ-CHA-011
+    source "AC-008-11 ; monorepo#67 ; demande d'Anthony Caumond du 2027-01-02"
+    :: "La relecture change quand un chantier s'ouvre, reçoit un projet, se livre ou se ferme : la demander à part, c'est l'oublier.
+        Le monorepo ne peut pas écrire dans la page en ligne, seule une session Claude le peut : il prépare les fichiers et le
+        dit. Un échec ici n'enlève rien à ce que la commande vient de faire"
+    "Quand un chantier vient d'être créé, complété d'un projet, livré ou fermé, le monorepo doit préparer la relecture de tous les
+     chantiers ouverts et dire qu'elle est à mettre dans la page. Si cette préparation échoue, alors il doit le dire, sans
+     faire échouer la commande."
+    priority should
+
+  REQ-DEC-018 "Règles vérifiées dans le code qui arrive" : event-driven
+    depends-on REQ-DEC-001
+    source "AC-008-12 ; monorepo#66 ; demande d'Anthony Caumond du 2027-01-02"
+    :: "Une règle déclarée respectée ne l'est que si le code le fait encore, et aucun test ne lit une preuve écrite en français.
+        Relire les treize projets à chaque changement répétait les mêmes constats, plusieurs fois pour une seule livraison :
+        seul le projet livré est lu, pour les seules règles que le changement peut toucher. Le code arrive sur la pour une
+        application ou un site, sur main pour une bibliothèque ou un outil"
+    "Quand du code arrive sur la branche d'arrivée d'un projet, un agent Claude doit lire ce projet, et lui seul, et vérifier que
+     le code fait ce que déclare son registre, pour chaque règle dont la preuve cite un fichier modifié, dont le classement a
+     changé, ou dont un constat est encore ouvert."
+    priority should
+
+  REQ-DEC-019 "Constat suivi jusqu'à sa correction" : event-driven
+    depends-on REQ-DEC-018
+    source "AC-008-12 ; monorepo#66 ; demande d'Anthony Caumond du 2027-01-02"
+    :: "Un constat que personne ne voit ne mène à rien. Une issue par projet, et non par constat, garde la liste courte. Un fichier
+        par projet : deux projets livrés ensemble ne s'effacent pas l'un l'autre. L'agent constate : corriger, ou classer
+        autrement, se décide dans un chantier"
+    "Quand l'agent trouve une règle contredite par le code, il doit l'écrire dans l'issue d'audit du projet, créée ou rouverte s'il le
+     faut, et dans la relecture, dans un fichier propre à ce projet. Quand un constat n'est plus vrai, il doit le cocher
+     dans l'issue et l'enlever de la relecture. Il ne doit modifier ni le code, ni les specs, ni le registre."
+    priority should
 }
