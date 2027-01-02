@@ -67,12 +67,13 @@ requirements "État des projets" scoped-to EtatDesProjets {
 
   // avis : accord 2027-01-01 f2429c316e75
   REQ-VUE-005 "Issues du travail local visibles sur GitHub" : event-driven
-    source "AC-001-05 ; auto-build#116, monorepo#44 ; décision d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:run"
+    source "AC-001-05 ; auto-build#116, monorepo#44, monorepo#60 ; décision d'Anthony Caumond du 2026-12-31 ; code : src/tasks/issues.clj:run"
     :: "bb la le fait pour ce qu'il livre (auto-build:REQ-SHP-024). Dans un chantier, le travail reste des heures ou des
         jours sur le poste : les issues traitées n'y étaient visibles nulle part. Une branche liée à une issue sur GitHub la
-        démarre aussi. Une issue fermée depuis GitHub, ou par une mise en production depuis la vigie, perd son label ici"
+        démarre aussi, et une issue ajoutée au CLAUDE.md d'un chantier ouvert. Une issue fermée depuis GitHub, ou par une mise en production depuis la vigie, perd son label ici"
     "Quand on le demande, le monorepo doit donner, dans chaque projet et dans lui-même, le label et le statut « en
-     cours » aux issues que citent, entre parenthèses dans leur titre, les commits pas encore livrés de ses chantiers ou du sien, ou auxquelles une branche est liée, « livraison en cours » à
+     cours » aux issues pour lesquelles un chantier est ouvert, à celles que citent, entre parenthèses dans leur titre, les commits pas encore
+     livrés de ses chantiers ou du sien, et à celles auxquelles une branche est liée, « livraison en cours » à
      celles que ces commits terminent, et retirer ces labels des issues fermées."
     priority should
 
@@ -393,6 +394,15 @@ requirements "Chantier" scoped-to Chantier {
     "Quand on demande les chantiers, le monorepo doit donner, pour chacun, ses projets, et pour chaque projet sa branche, ses commits
      à livrer, ses modifications non commitées et ses remises de côté, ou qu'il n'a rien ; puis nommer les projets
      présents dans plusieurs chantiers."
+    priority must
+
+  REQ-CHA-025 "Livraison interrompue" : unwanted
+    source "AC-009-19 ; monorepo#58 ; socle:REQ-DPT-022"
+    :: "Les livraisons des projets sont des programmes à part : ils continuaient une fois la commande arrêtée, et livraient sans que
+        rien ne le montre. Un commit déjà poussé n'est pas repris : l'annuler casserait les projets qui l'ont pris. Un arrêt brutal
+        ne laisse rien faire à la commande : la suivante arrête ce qui reste"
+    "Si la livraison d'un chantier est interrompue, alors le monorepo doit arrêter tous les programmes qu'elle a lancés, ne rien annuler
+     de ce qui est poussé, et dire pour chaque projet s'il est livré, poussé ou pas commencé."
     priority must
 }
 
