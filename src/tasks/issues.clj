@@ -207,7 +207,8 @@
 
 (defn run
   "Updates the issues of each project, one after the other: GitHub slows down who writes too fast. Their commits to deliver are
-  those of the chantiers open in `root`, see [[tasks.clones/works]], whose name is given to their issues. Returns an exit code, a failure
+  those of the chantiers open in `root`, see [[tasks.clones/works]], whose name is given to their issues; those written in the
+  `CLAUDE.md` of a chantier are started too, cited or not. Returns an exit code, a failure
   when the issues can't be added, or their chantier told."
   [{:keys [title normalln errorln]
     :as printers}
@@ -235,5 +236,10 @@
                              issues (build-issues/work git (str base "..HEAD"))]]
                    (do (build-issues/update! printers gh issues)
                        (when chantier
-                         (into {} (map (fn [issue] [issue chantier])) (keys issues))))))]
-      (if (mark! printers root (into (opened-for root) cited)) added 1))))
+                         (into {} (map (fn [issue] [issue chantier])) (keys issues))))))
+          opened (opened-for root)]
+      (build-issues/update!
+       printers
+       gh
+       (into {} (map #(vector % :started)) (keys (apply dissoc opened (mapcat keys cited)))))
+      (if (mark! printers root (into opened cited)) added 1))))

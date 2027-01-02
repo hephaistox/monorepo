@@ -326,6 +326,7 @@
                             :in :inherit
                             :out :string
                             :err :string
+                            :shutdown p/destroy-tree
                             :cmd args})
         answer (deref running ms nil)]
     (when-not answer

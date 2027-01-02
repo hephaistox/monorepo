@@ -109,6 +109,7 @@ If a requirement contradicts [the page](livraison.html), the requirement is the 
 | Several projects at once: the chantier | Each project is delivered by its own `bb la` as soon as those it depends on are pushed, and its branch moves after theirs; a failure only holds back those that depend on it | `REQ-CHA-005`, `REQ-OTL-007`, `auto-build:REQ-SHP-013`, `auto-build:REQ-SHP-017` |
 | Several projects at once: the chantier | Once all is delivered, the sites are opened one by one in a terminal, the static sites then the applications; `ok` says the trial is good | `REQ-CHA-023` |
 | Several projects at once: the chantier | At the end, the sites tried, those still to try with their address, and the failures are told apart; only a failure gives a code of failure | `REQ-CHA-024` |
+| Several projects at once: the chantier | A delivery interrupted stops every program it started, undoes nothing of what is pushed, and tells where each project is | `REQ-CHA-025` |
 | Several projects at once: the chantier | The socle does not leave while a project has not classified one of its rules: each would refuse it at once | `REQ-CHA-022` |
 | Several projects at once: the chantier | A project left on another branch than the one of the chantier is named, and nothing is delivered | `REQ-CHA-008`, `auto-build:REQ-DEV-017` |
 | Several projects at once: the chantier | The monorepo is in a chantier as a project is, and delivered after them all | `REQ-CHA-009` |

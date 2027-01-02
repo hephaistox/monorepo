@@ -384,17 +384,16 @@
                   :lu "391ceae17506"}
    "REQ-DPT-022"
    {:titre "Rien ne tourne après la commande"
-    :statut :ecart
-    :issue 58
-    :le "2027-01-01"
-    :lu "f3875362f693"
+    :statut :tenue
+    :preuve
+    "`bb la` et `bb propagate` arrêtent les livraisons lancées, et la commande suivante celles qu'un arrêt brutal a laissées (src/tasks/la.clj) : la-test/interrupted-test ; `bb progress` et l'essai d'un site arrêtent aussi leurs programmes (src/tasks/progress.clj, src/tasks/trials.clj)"
+    :le "2027-01-02"
     :avis {:verdict :accord
            :le "2027-01-01"
            :lu "aca159a2e45e"}
-    :detail
-    "Les programmes lancés par `bb la` (src/tasks/la.clj) et `bb progress` (src/tasks/progress.clj) ne sont pas arrêtés quand la commande reçoit un SIGTERM : une livraison interrompue continuerait"
     :raison
-    "Une commande finie, interrompue ou en échec ne laisse tourner aucun programme qu'elle a lancé ; après un arrêt brutal, le lancement suivant arrête ce qui reste"}
+    "Une commande finie, interrompue ou en échec ne laisse tourner aucun programme qu'elle a lancé ; après un arrêt brutal, le lancement suivant arrête ce qui reste"
+    :lu "f3875362f693"}
    "REQ-EXP-002"
    {:titre "Licence des ressources livrées"
     :statut :tenue

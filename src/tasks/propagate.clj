@@ -282,10 +282,12 @@
         ;; their tests would share the computer
         computer (java.util.concurrent.Semaphore. 1)
         say! (fn [f] (locking computer (f)))
+        _ (doseq [left (la/stop-left! (fs/parent (in-target "" "log")))]
+            (normalln "Stopped, left by a command killed:" (uri-str left)))
         ends (la/deliver-all!
               graph
               order
-              {}
+              {:on-interrupt (partial la/tell-interrupted! printers)}
               (fn [repo shas pushed! stopped?]
                 (if (waits-for repo)
                   :skipped

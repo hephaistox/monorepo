@@ -266,6 +266,8 @@
             libs (into {} (map (fn [[lib dir]] [(project-name dir) lib])) projects)
             ;; several are delivered at the same time: a line of one is not cut by another
             say! (fn [print! & texts] (locking root (apply print! texts)))
+            _ (doseq [left (la/stop-left! (fs/path dir "target"))]
+                (normalln "Stopped, left by a command killed:" (uri-str left)))
             _ (title "Delivery")
             results
             (la/deliver-all!
@@ -273,7 +275,8 @@
              (apply concat order)
              ;; the checks of the others read the socle published; the monorepo pins auto-build, and no project depends on it
              {:published (set [socle])
-              :lasts #{clones/monorepo}}
+              :lasts #{clones/monorepo}
+              :on-interrupt (partial la/tell-interrupted! printers)}
              (fn [r shas pushed! stopped?]
                ;; the socle keeps its pins: without a commit, it has nothing to deliver
                (if (and (= r socle) (empty? (get-in states [r :work])))

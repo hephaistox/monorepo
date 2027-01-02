@@ -258,6 +258,7 @@ When a change touches several projects, develop them together on your computer, 
 - **During the delivery, change nothing in the folders** of the projects not delivered yet, from another session either.
 - **You try the sites at the end**, and no project waits for you. Each one opens in your browser, one at a time: the static sites, served on your computer, then the applications, the first whose `la` runs the commit delivered first, for 20 min at most. Type `ok` when it is good; anything else leaves it to try. Nothing is kept of your answers: run again, the command asks for every site that production does not have yet. None is in production until `bb prod --go`.
 - **The last lines tell apart** the sites tried, those still to try, with their address, and the failures. A site that does not start on your computer is still to try, with the reason: `la` has it. Only a failure gives a code of failure.
+- **Interrupted**, by Ctrl-C for example, every delivery stops, and the command tells where each project is: delivered, pushed, or not. What is pushed stays. Killed without a chance to stop them, it is the next one that does. Run the same command again: it goes on with what is left.
 - **A failure** only holds back the projects that depend on it, stopped if they had started. Fix it and run the same command again: it goes on with what is left.
 
 **How long it takes.** The delivery of 28 December 2026, twelve projects, took **26 min**. The command then tested everything on the computer first, and waited for a whole wave to be over before pushing the next one:

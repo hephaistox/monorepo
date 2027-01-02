@@ -46,7 +46,10 @@
                 ["git@github.com:hephaistox/auto-socle.git" "origin/main"]
                 ["git@github.com:hephaistox/monorepo.git" "origin/main"]]
                @read-base))
-        (is (= [{["hephaistox" "site" "origin/la..HEAD"] :started}] @updated))
+        (testing "REQ-VUE-005: the issues a chantier is for are started, cited by a commit or not"
+          (is (= [{["hephaistox" "site" "origin/la..HEAD"] :started}
+                  {["hephaistox" "site" 7] :started}]
+                 @updated)))
         (testing
           "REQ-CHA-017: the chantier is told on the issues it is for, and those its commits cite"
           (is (= {["hephaistox" "site" "origin/la..HEAD"] "file"

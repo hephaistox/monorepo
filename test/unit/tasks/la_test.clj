@@ -1,10 +1,13 @@
 (ns tasks.la-test
   "The order of several deliveries, and what stops."
   (:require
-   [babashka.fs      :as fs]
-   [babashka.process :as p]
-   [clojure.test     :refer [deftest is testing]]
-   [tasks.la         :as sut])
+   [babashka.classpath :as classpath]
+   [babashka.fs        :as fs]
+   [babashka.process   :as p]
+   [clojure.edn        :as edn]
+   [clojure.string     :as str]
+   [clojure.test       :refer [deftest is testing]]
+   [tasks.la           :as sut])
   (:import (java.util.concurrent CountDownLatch TimeUnit)))
 
 (def ^:private graph
@@ -122,4 +125,84 @@
       (testing "REQ-CHA-024: one GitHub refuses has failed"
         (is (= [:failed nil] (deliver "echo Commit validation fails; exit 1" true)))
         (is (= :failed (first (deliver refused false)))))
+      (fs/delete-tree dir))))
+
+(defn- wait-until [f] (loop [n 200] (or (f) (when (pos? n) (Thread/sleep 50) (recur (dec n))))))
+
+(def ^:private interrupted-program
+  "Delivers, in the directory given: `pushed` once it is pushed, `tests` before, and `last`, that waits for both."
+  '(let
+    [dir (first *command-line-args*) path #(str dir "/" %)]
+    (tasks.la/deliver-all!
+     {"last" #{"pushed" "tests"}}
+     ["pushed" "tests" "last"]
+     {:on-interrupt (partial
+                     tasks.la/tell-interrupted!
+                     {:normalln println
+                      :title println})}
+     (fn
+      [repo _ pushed! stopped?]
+      (tasks.la/deliver!
+       {:args []
+        :dir dir
+        :env {"REPO" repo}
+        :log (path (str repo ".log"))
+        :told (path (str repo ".told"))}
+       pushed!
+       stopped?)))
+    (println "said after")))
+
+(defn- deliver-in
+  "Starts the [[interrupted-program]] in `dir`. Returns its process, once both deliveries run."
+  [dir]
+  (spit
+   (str (fs/path dir "bb.edn"))
+   (pr-str '{:tasks {la (do
+                         (when (= "pushed" (System/getenv "REPO")) (spit "pushed.told" "abc"))
+                         (spit (str (System/getenv "REPO") ".ready") "")
+                         (shell "sleep 60"))}}))
+  (let [running (p/process {:out (fs/file dir "out")
+                            :err :out}
+                           "bb"
+                           "-cp"
+                           (classpath/get-classpath)
+                           "-e"
+                           (str "(require 'tasks.la)" (pr-str interrupted-program))
+                           (str dir))]
+    (is (wait-until #(every? (fn [r] (fs/exists? (fs/path dir (str r ".ready"))))
+                             ["pushed" "tests"])))
+    running))
+
+(defn- deliveries
+  "The processes of the deliveries of `dir` still there."
+  [dir]
+  (for [f (fs/glob dir "*.run")
+        :let [handle (.orElse (java.lang.ProcessHandle/of (:pid (edn/read-string (slurp (str f)))))
+                              nil)]
+        :when (and handle (.isAlive ^java.lang.ProcessHandle handle))]
+    handle))
+
+(deftest interrupted-test
+  (testing
+    "REQ-CHA-025: interrupted, the command stops all it started, and tells where each project is"
+    (let [dir (fs/create-temp-dir)
+          running (deliver-in dir)]
+      (.destroy ^Process (:proc running))
+      (let [out (do @running (slurp (str (fs/path dir "out"))))]
+        (is (empty? (deliveries dir)))
+        (is (str/includes? out "pushed - pushed, its delivery is not finished"))
+        (is (str/includes? out "tests - started, nothing is pushed"))
+        (is (str/includes? out "last - not started"))
+        (is (not (str/includes? out "said after"))))
+      (fs/delete-tree dir)))
+  (testing
+    "REQ-CHA-025: what a command killed left is stopped by the next one, not what another one still runs"
+    (let [dir (fs/create-temp-dir)
+          running (deliver-in dir)]
+      (is (= [] (sut/stop-left! dir)))
+      (.destroyForcibly ^Process (:proc running))
+      (is (wait-until #(not (p/alive? running))))
+      (is (= 2 (count (deliveries dir))))
+      (is (= ["pushed.log" "tests.log"] (map fs/file-name (sut/stop-left! dir))))
+      (is (empty? (deliveries dir)))
       (fs/delete-tree dir))))
